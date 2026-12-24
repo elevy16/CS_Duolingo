@@ -184,3 +184,28 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
     expect(html).toContain('Streak freezes');
   });
 });
+
+describe('desktop layout fixes', () => {
+  it('sticky dashboard is opaque and stacked above the transformed path nodes', () => {
+    // Regression: zigzag topic nodes have transforms, which painted them
+    // over the sticky dashboard so text overlapped text while scrolling.
+    expect(styles).toContain('.dashboard { background: var(--surface); }');
+    expect(styles).toMatch(/\.dashboard \{\s+position: sticky; top: 12px; z-index: 30;/);
+    expect(styles).not.toMatch(/\.dashboard \{[^}]*background: transparent/);
+  });
+
+  it('continue and review deck sit side by side in a thinner dashboard', () => {
+    expect(styles).toContain('.dashboard-actions { flex-direction: row; align-items: stretch; }');
+    const html = renderToString(<App />);
+    expect(html).toContain('dashboard-actions');
+    expect(html).toContain('Review deck');
+  });
+
+  it('path panel stretches full width so the MFT path cannot squish left', () => {
+    // Regression: align-items: start survived from the old desktop grid
+    // into the flex column, shrink-wrapping the panel to banner width.
+    expect(styles).toContain('.home-layout { align-items: stretch; }');
+    expect(styles).toContain('.path-column { width: 100%; }');
+    expect(styles).toContain('.path-column .unit, .path-column .path { width: 100%; }');
+  });
+});

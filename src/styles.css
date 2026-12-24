@@ -481,3 +481,43 @@ body { background: #dbe4f0; }
   .interview-only-label { color: #f472b6; }
   .tag-chip.interview-only { background: #a31364; border-color: #a31364; }
 }
+
+/* --- Round 7: opaque sticky dashboard + full-width path panel ---
+   Two root causes. (1) Topic nodes carry a transform for the zigzag,
+   which creates a stacking context that painted them OVER the sticky
+   dashboard (z-index auto), so labels scrolled across its text and it
+   looked transparent. The dashboard now has an explicit opaque
+   background and a z-index above the path. (2) The old desktop grid
+   set align-items: start; when the layout became a flex column that
+   declaration survived, shrink-wrapping every child to its content
+   width at the left. All/Interview banners are long so it hid; MFT
+   category banners are short, so the whole panel squished left.
+   Stretch restores full panel width for every path mode. */
+.dashboard { background: var(--surface); }
+.dashboard-actions { flex-direction: row; align-items: stretch; }
+.dashboard-actions .primary {
+  flex: 1.15 1 0; width: auto; min-width: 0; margin: 0;
+  padding: 12px 10px;
+}
+.dashboard-secondary-row { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 8px; }
+.dashboard-secondary-row .secondary {
+  flex: 1; width: auto; min-width: 0; padding: 10px;
+}
+.dashboard .continue-main { font-size: 16px; }
+.dashboard .button-sub, .dashboard .continue-sub { font-size: 11px; }
+@media (min-width: 900px) {
+  .home-layout { align-items: stretch; }
+  .path-column { width: 100%; }
+  .path-column .unit, .path-column .path { width: 100%; }
+  .dashboard {
+    position: sticky; top: 12px; z-index: 30;
+    background: var(--surface);
+    box-shadow: 0 2px 4px rgba(22, 40, 63, 0.08), 0 14px 34px rgba(22, 40, 63, 0.16);
+    padding: 14px 20px; gap: 20px;
+  }
+  .dashboard-quest { flex: 0 1 210px; }
+  .dashboard .stats-row { gap: 10px; font-size: 15px; }
+  .dashboard-actions { flex: 1 1 480px; gap: 10px; }
+  .dashboard-secondary-row { flex-direction: row; gap: 10px; }
+  .dashboard-secondary-row .secondary { padding: 12px 10px; }
+}
