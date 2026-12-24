@@ -89,7 +89,7 @@ function Confetti({ burst }: { burst: number }) {
     if (!canvas || !ctx) return;
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    const colors = ['#0aa06e', '#7c3aed', '#c2187a', '#a21caf', '#d61c69', '#b832e0'];
+    const colors = ['#0aa06e', '#7c3aed', '#c2187a', '#047857', '#facc15', '#0369a1', '#dc2626'];
     const pieces = Array.from({ length: 90 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height * 0.3,
@@ -608,7 +608,7 @@ export default function App() {
                 if (categoryTopics.length === 0) return null;
                 return (
                   <section key={category} className="unit">
-                    <div className="unit-banner" style={{ background: units[categoryIndex % units.length].color }}>
+                    <div className="unit-banner" style={{ background: units[categoryIndex % units.length].color, color: units[categoryIndex % units.length].bannerText ?? '#fff' }}>
                       <h3>{category}</h3>
                       <p>{weight}</p>
                     </div>
@@ -631,7 +631,7 @@ export default function App() {
                 if (unitTopics.length === 0) return null;
                 return (
                   <section key={unit.id} className="unit">
-                    <div className="unit-banner" style={{ background: unit.color }}>
+                    <div className="unit-banner" style={{ background: unit.color, color: unit.bannerText ?? '#fff' }}>
                       <h3>Level {unit.level}: {unit.title}</h3>
                       <p>{unit.tagline}</p>
                     </div>

@@ -109,7 +109,7 @@ describe('topic tags and two paths', () => {
 describe('blueprint palette', () => {
   it('uses blueprint variables and keeps dark-mode inherit fix', () => {
     expect(styles).toContain('--navy: #1b3a5c');
-    expect(styles).toContain('background: #eceef7');
+    expect(styles).toContain('background: #dbe4f0');
     expect(styles).toMatch(/button, input, textarea, select \{[^}]*color: inherit/);
     expect(styles).toContain('color-scheme: dark');
   });
@@ -126,9 +126,12 @@ describe('round 3: banners, deck entry, continue button', () => {
       );
       return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
     };
-    for (const color of colors) {
-      // White banner text contrast at least 4.5:1.
-      expect(1.05 / (luminance(color) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    for (const unit of units) {
+      // Banner text (white, or navy on the yellow level) at least 4.5:1.
+      const text = luminance(unit.bannerText ?? '#ffffff');
+      const bg = luminance(unit.color);
+      const ratio = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -145,12 +148,15 @@ describe('round 3: banners, deck entry, continue button', () => {
 
 
 describe('round 4: palette, interview-only topics, transfer, freezes', () => {
-  it('banners are a happy purple/pink family, no burnt/mustard/dull hues', () => {
-    const banned = ['#0f766e', '#b84a1b', '#96600a', '#4338ca', '#be185d'];
+  it('banners are a rainbow journey on slate, keeping violet and pink', () => {
+    const banned = ['#0f766e', '#b84a1b', '#96600a', '#a21caf', '#d61c69', '#b832e0'];
     for (const unit of units) expect(banned).not.toContain(unit.color);
     expect(units.map((u) => u.color)).toEqual([
-      '#7c3aed', '#c2187a', '#a21caf', '#d61c69', '#5b5bd6', '#b832e0',
+      '#7c3aed', '#c2187a', '#047857', '#facc15', '#0369a1', '#dc2626',
     ]);
+    // True yellow level carries navy banner text, not white.
+    expect(units[3].bannerText).toBe('#1b3a5c');
+    expect(styles).toContain('background: #dbe4f0');
   });
 
   it('interview-only topics have full chunks and are labeled on the path', () => {

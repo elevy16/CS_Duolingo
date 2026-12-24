@@ -40,7 +40,7 @@
    "level": 3,
    "title": "Programming and OOP",
    "tagline": "How programs are organized, and what is really happening in memory while they run.",
-   "color": "#a21caf",
+   "color": "#047857",
    "dark": "#701a75",
    "checkpointTopicIds": [
     "polymorphism",
@@ -59,7 +59,7 @@
    "level": 4,
    "title": "Web, Data, and Systems",
    "tagline": "Databases, APIs, and the operating system underneath everything you build.",
-   "color": "#d61c69",
+   "color": "#facc15",
    "dark": "#9d1450",
    "checkpointTopicIds": [
     "sql",
@@ -68,14 +68,15 @@
     "processes-threads",
     "big-o",
     "polymorphism"
-   ]
+   ],
+   "bannerText": "#1b3a5c"
   },
   {
    "id": "mft-deep-end",
    "level": 5,
    "title": "The MFT Deep End",
    "tagline": "The MFT-only topics for the final stretch for the final stretch of MFT prep.",
-   "color": "#5b5bd6",
+   "color": "#0369a1",
    "dark": "#3f3fa3",
    "checkpointTopicIds": [
     "logic-sets",
@@ -99,7 +100,7 @@
    "level": 6,
    "title": "Completing the MFT Map",
    "tagline": "The rest of the ETS outline, so no category on the test is a surprise. MFT-only, for for the final stretch of MFT prep.",
-   "color": "#b832e0",
+   "color": "#dc2626",
    "dark": "#7e22a8",
    "checkpointTopicIds": [
     "relations-and-proofs",

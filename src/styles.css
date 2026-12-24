@@ -451,13 +451,13 @@ h1 { color: var(--ink); }
   .button-sub { color: var(--muted); }
 }
 
-/* --- Round 4: happy purple/pink banners, interview-only, transfer ---
-   Esther disliked the burnt orange, dull teal, and mustard amber. Level
-   banners now live in a bright violet/pink/orchid family (in curriculum
-   data, all white-text contrast checked), with periwinkle as the one
-   cooler note. The Blueprint base softens slightly toward lavender so
-   the pinks sit happily on it. */
-body { background: #eceef7; }
+/* --- Round 5: slate blue base, rainbow level journey ---
+   Esther kept Level 1 violet and Level 2 bright pink, rejected an
+   all-pink/purple set, and asked for genuinely different colors on a
+   slate blue background: violet, pink, emerald, true yellow (navy
+   banner text, since white on yellow is unreadable), sky blue,
+   coral-red. Banner colors live in curriculum data. */
+body { background: #dbe4f0; }
 .tag-chip.interview-only {
   color: #fff; background: #c2187a; border-color: #c2187a;
 }
@@ -474,7 +474,7 @@ body { background: #eceef7; }
 .import-confirm .button-row { margin-bottom: 0; }
 .import-confirm .primary { margin: 0; flex: 1; width: auto; }
 @media (prefers-color-scheme: dark) {
-  body { background: #141021; }
+  body { background: #0f1b2d; }
   .interview-only-note { color: #f9a8d4; }
   .interview-only-label { color: #f472b6; }
   .tag-chip.interview-only { background: #a31364; border-color: #a31364; }

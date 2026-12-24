@@ -52,6 +52,7 @@ export interface Unit {
   title: string;
   tagline: string;
   color: string;
+  bannerText?: string;
   dark: string;
   checkpointTopicIds: string[];
 }
