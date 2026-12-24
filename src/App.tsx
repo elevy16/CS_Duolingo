@@ -1,0 +1,525 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { topics, topicsInUnit, topicById, units } from './data/curriculum';
+import type { Chunk, Progress, Topic, Unit } from './lib/types';
+import {
+  DAILY_ROUND_GOAL,
+  chunksDoneCount,
+  completeChunk,
+  currentTopic,
+  dueReviews,
+  gradeReview,
+  heartsToday,
+  isTopicComplete,
+  loadProgress,
+  loseHeart,
+  rank,
+  recordError,
+  resolveError,
+  roundsToday,
+  saveProgress,
+  streak,
+  weakSpots,
+} from './lib/progress';
+import { chunkConcepts } from './lib/grading';
+import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
+
+type View =
+  | { name: 'home' }
+  | { name: 'topic'; topicId: string }
+  | { name: 'chunk'; topicId: string; chunkId: string }
+  | { name: 'review'; topicId: string }
+  | { name: 'checkpoint'; unitId: string };
+
+function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
+  const done = progress.topics[topic.id]?.chunksDone ?? {};
+  const n = topic.chunks.length;
+  const r = 34;
+  const circumference = 2 * Math.PI * r;
+  const segment = circumference / n;
+  return (
+    <svg viewBox="0 0 84 84" className="ring" aria-hidden="true">
+      {topic.chunks.map((chunk, i) => (
+        <circle
+          key={chunk.id}
+          cx="42"
+          cy="42"
+          r={r}
+          fill="none"
+          stroke={done[chunk.id] ? '#22c55e' : '#e5e7eb'}
+          strokeWidth="8"
+          strokeDasharray={`${Math.max(segment - 3, 1)} ${circumference - segment + 3}`}
+          strokeDashoffset={-i * segment + circumference / 4}
+          strokeLinecap="round"
+        />
+      ))}
+      <circle cx="42" cy="42" r="26" fill={color} />
+      <text x="42" y="48" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700">
+        {chunksDoneCount(progress, topic)}/{n}
+      </text>
+    </svg>
+  );
+}
+
+export default function App() {
+  const [progress, setProgress] = useState<Progress>(loadProgress);
+  const [view, setView] = useState<View>({ name: 'home' });
+  const [celebration, setCelebration] = useState('');
+  const currentRef = useRef<HTMLButtonElement | null>(null);
+  const [currentVisible, setCurrentVisible] = useState(true);
+
+  useEffect(() => saveProgress(progress), [progress]);
+  useEffect(() => window.scrollTo({ top: 0 }), [view]);
+
+  const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
+  const weak = useMemo(() => weakSpots(progress, topics), [progress]);
+  const current = useMemo(() => currentTopic(progress, topics), [progress]);
+  const rounds = roundsToday(progress);
+  const hearts = heartsToday(progress);
+  const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
+  const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
+  const banked = topics.filter((t) => progress.topics[t.id]?.bankedOn).length;
+
+  useEffect(() => {
+    const el = currentRef.current;
+    if (!el || view.name !== 'home') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setCurrentVisible(entry.isIntersecting),
+      { threshold: 0.4 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [view, current]);
+
+  function finishChunk(topic: Topic, chunk: Chunk) {
+    const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
+    setProgress((p) => completeChunk(p, topic, chunk.id));
+    setCelebration(
+      wasDone
+        ? 'Reviewed. Your green segment stays green.'
+        : chunk.kind === 'teachback'
+          ? `Topic banked. ${topic.short} joins your spaced-review queue tomorrow.`
+          : 'Segment green. That chunk is genuinely done.',
+    );
+    setView({ name: 'topic', topicId: topic.id });
+  }
+
+  const outcomeFor = (topic: Topic, chunk: Chunk) => ({
+    onComplete: () => finishChunk(topic, chunk),
+    onRightAnswer: () => setProgress((p) => ({ ...p, xp: p.xp + 5 })),
+    onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => {
+      setProgress((p) =>
+        recordError(loseHeart(p), {
+          topicId: topic.id,
+          topicTitle: topic.title,
+          question,
+          chosen,
+          correct,
+          explanation,
+          day: new Date().toISOString().slice(0, 10),
+        }),
+      );
+    },
+  });
+
+  if (view.name === 'chunk') {
+    const topic = topicById.get(view.topicId)!;
+    const chunk = topic.chunks.find((c) => c.id === view.chunkId)!;
+    return (
+      <main className="page">
+        <button className="link-button" onClick={() => setView({ name: 'topic', topicId: topic.id })}>
+          ← {topic.short}
+        </button>
+        <h2>{chunk.title}</h2>
+        <p className="hint">♥ {hearts} hearts today · {progress.xp} XP</p>
+        <ChunkPlayer
+          topic={topic}
+          chunk={chunk}
+          alreadyDone={Boolean(progress.topics[topic.id]?.chunksDone[chunk.id])}
+          outcome={outcomeFor(topic, chunk)}
+        />
+      </main>
+    );
+  }
+
+  if (view.name === 'review') {
+    const topic = topicById.get(view.topicId)!;
+    const teachback = topic.chunks.find((c) => c.kind === 'teachback')!;
+    return (
+      <main className="page">
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
+        <h2>Review: {topic.short}</h2>
+        <p className="hint">
+          Answer from memory first. Passing pushes the next review further out;
+          missing brings it back tomorrow and flags the topic as a weak spot.
+        </p>
+        <FreeTextCheck
+          topic={topic}
+          chunk={teachback}
+          prompt={topic.reviewQuestion}
+          concepts={chunkConcepts(topic, teachback, 5)}
+          keyPoints={topic.keyPoints.slice(0, 4)}
+          passLabel="Review passed"
+          onPass={() => {
+            setProgress((p) => gradeReview(p, topic, true));
+            setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
+            setView({ name: 'home' });
+          }}
+        />
+        <button
+          className="link-button danger"
+          onClick={() => {
+            setProgress((p) => gradeReview(p, topic, false));
+            setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
+            setView({ name: 'home' });
+          }}
+        >
+          I could not recall it — bring it back tomorrow
+        </button>
+      </main>
+    );
+  }
+
+  if (view.name === 'checkpoint') {
+    const unit = units.find((u) => u.id === view.unitId)!;
+    return (
+      <Checkpoint
+        unit={unit}
+        onExit={() => setView({ name: 'home' })}
+        onFinish={(score, total) => {
+          const passed = score / total >= 0.7;
+          setProgress((p) => {
+            const prev = p.checkpoints[unit.id] ?? { passed: false, best: 0, attempts: 0 };
+            return {
+              ...p,
+              xp: p.xp + (passed && !prev.passed ? 30 : 0),
+              checkpoints: {
+                ...p.checkpoints,
+                [unit.id]: {
+                  passed: prev.passed || passed,
+                  best: Math.max(prev.best, score),
+                  attempts: prev.attempts + 1,
+                },
+              },
+            };
+          });
+          setCelebration(
+            passed
+              ? `Checkpoint passed: ${score} of ${total}. Level ${unit.level} is genuinely yours.`
+              : `Checkpoint: ${score} of ${total}. The misses are in your error log; review them and retry.`,
+          );
+          setView({ name: 'home' });
+        }}
+        onWrong={(topic, question, chosen, correct, explanation) =>
+          setProgress((p) =>
+            recordError(loseHeart(p), {
+              topicId: topic.id, topicTitle: topic.title, question, chosen,
+              correct, explanation, day: new Date().toISOString().slice(0, 10),
+            }),
+          )
+        }
+      />
+    );
+  }
+
+  if (view.name === 'topic') {
+    const topic = topicById.get(view.topicId)!;
+    const done = progress.topics[topic.id]?.chunksDone ?? {};
+    return (
+      <main className="page">
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
+        <h2>{topic.title}</h2>
+        {celebration && <p className="banner celebration">{celebration}</p>}
+        <p className="lesson-text">{topic.why}</p>
+        <details className="reference">
+          <summary>The story version</summary>
+          {topic.story.split(/\n\n+/).map((para, i) => (
+            <p key={i} className="lesson-text">{para}</p>
+          ))}
+        </details>
+        <details className="reference">
+          <summary>Definition and example</summary>
+          <p className="lesson-text">{topic.definition}</p>
+          <p className="lesson-text">{topic.example}</p>
+        </details>
+        <h3>Chunks</h3>
+        <p className="hint">Green means you actually did that chunk. Tap any chunk to play or reread it.</p>
+        <div className="chunk-list">
+          {topic.chunks.map((chunk) => (
+            <button
+              key={chunk.id}
+              className={done[chunk.id] ? 'chunk-row done' : 'chunk-row'}
+              onClick={() => {
+                setCelebration('');
+                setView({ name: 'chunk', topicId: topic.id, chunkId: chunk.id });
+              }}
+            >
+              <span className="chunk-check">{done[chunk.id] ? '✓' : '○'}</span>
+              <span>{chunk.title}</span>
+              <span className="chunk-kind">{chunk.kind}</span>
+            </button>
+          ))}
+        </div>
+      </main>
+    );
+  }
+
+  // Home
+  const nextChunk = current?.chunks.find(
+    (c) => !progress.topics[current.id]?.chunksDone[c.id],
+  );
+  return (
+    <main className="page">
+      <header className="app-header">
+        <h1>CS Duolingo</h1>
+        <div className="stats-row">
+          <span>🔥 {streak(progress)}</span>
+          <span>♥ {hearts}</span>
+          <span>⭐ {progress.xp} XP</span>
+        </div>
+      </header>
+
+      {celebration && <p className="banner celebration">{celebration}</p>}
+
+      <section className="quest-card">
+        <h2>Today&apos;s quest</h2>
+        <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
+          {Array.from({ length: DAILY_ROUND_GOAL }, (_, i) => (
+            <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
+          ))}
+        </div>
+        <p className="lesson-text">
+          {rounds >= DAILY_ROUND_GOAL
+            ? 'That is enough for today. You crossed the finish line, so stopping here is a complete day. Another round is only if you actually want one.'
+            : `${rounds} of ${DAILY_ROUND_GOAL} small rounds done. Three rounds is a complete day; more is optional, never owed.`}
+        </p>
+        {reviews.length > 0 ? (
+          <button className="primary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
+            Review {reviews[0].topic.short}
+          </button>
+        ) : current && nextChunk ? (
+          <button
+            className="primary"
+            onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
+          >
+            Continue: {current.short} — {nextChunk.title}
+          </button>
+        ) : (
+          <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
+        )}
+      </section>
+
+      {(reviews.length > 0 || weak.length > 0) && (
+        <section>
+          <h3>Review</h3>
+          <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
+          <div className="chunk-list">
+            {reviews.map(({ topic, shaky }) => (
+              <button
+                key={topic.id}
+                className="chunk-row"
+                onClick={() => setView({ name: 'review', topicId: topic.id })}
+              >
+                <span>{topic.short}</span>
+                <span className="chunk-kind">{shaky ? 'weak spot · due' : 'due'}</span>
+              </button>
+            ))}
+            {weak
+              .filter((t) => !reviews.some((r) => r.topic.id === t.id))
+              .map((topic) => (
+                <button
+                  key={topic.id}
+                  className="chunk-row"
+                  onClick={() => setView({ name: 'topic', topicId: topic.id })}
+                >
+                  <span>{topic.short}</span>
+                  <span className="chunk-kind">weak spot</span>
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {units.map((unit) => {
+        const unitTopics = topicsInUnit(unit.id);
+        const checkpoint = progress.checkpoints[unit.id];
+        const unlocked = unitTopics.every((t) => isTopicComplete(progress, t));
+        return (
+          <section key={unit.id} className="unit">
+            <div className="unit-banner" style={{ background: unit.color }}>
+              <h3>Level {unit.level}: {unit.title}</h3>
+              <p>{unit.tagline}</p>
+            </div>
+            <div className="path">
+              {unitTopics.map((topic, i) => (
+                <button
+                  key={topic.id}
+                  ref={current?.id === topic.id ? currentRef : undefined}
+                  className="topic-node"
+                  style={{ transform: `translateX(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px)` }}
+                  onClick={() => {
+                    setCelebration('');
+                    setView({ name: 'topic', topicId: topic.id });
+                  }}
+                >
+                  <SegmentedRing topic={topic} progress={progress} color={unit.color} />
+                  <span className="topic-label">{topic.short}</span>
+                  {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
+                </button>
+              ))}
+              <button
+                className="checkpoint-node"
+                disabled={!unlocked}
+                onClick={() => setView({ name: 'checkpoint', unitId: unit.id })}
+              >
+                {checkpoint?.passed
+                  ? `✓ Checkpoint passed (${checkpoint.best} best)`
+                  : unlocked
+                    ? 'Checkpoint: mixed quiz, this level plus older topics'
+                    : 'Checkpoint unlocks when every topic in this level is complete'}
+              </button>
+            </div>
+          </section>
+        );
+      })}
+
+      <details className="reference">
+        <summary>Progress</summary>
+        <p className="lesson-text">
+          Rank: {rank(progress.xp).title}
+          {rank(progress.xp).nextAt ? ` · next rank at ${rank(progress.xp).nextAt} XP` : ''}
+        </p>
+        <p className="lesson-text">
+          {banked} of {topics.length} topics banked (teach-back passed) ·{' '}
+          {doneSegments} of {totalSegments} segments green. Green only ever
+          means a chunk you actually finished; delayed recall in reviews is
+          the stronger claim.
+        </p>
+        {progress.errors.filter((e) => !e.resolved).length > 0 && (
+          <>
+            <h4>Error log</h4>
+            {progress.errors
+              .filter((e) => !e.resolved)
+              .map((error) => (
+                <div key={error.id} className="error-entry">
+                  <p className="lesson-text">
+                    <strong>{error.topicTitle}:</strong> {error.question}
+                  </p>
+                  <p className="hint">You chose: {error.chosen} · Correct: {error.correct}</p>
+                  <p className="lesson-text">{error.explanation}</p>
+                  <button className="link-button" onClick={() => setProgress((p) => resolveError(p, error.id))}>
+                    I understand this now
+                  </button>
+                </div>
+              ))}
+          </>
+        )}
+      </details>
+
+      <details className="reference">
+        <summary>How this works</summary>
+        <p className="lesson-text">
+          Each topic is a circle of chunks: short lessons with clear
+          definitions before examples, flashcards, a matching game,
+          spot-the-mistake, practice questions, a teach-back in your own
+          words, and an interview challenge. A segment turns green only for
+          a chunk you actually finished.
+        </p>
+        <p className="lesson-text">
+          Passing a teach-back banks the topic and starts spaced review:
+          tomorrow, then 3 days, a week, and further out. Reviews are capped
+          at three a day so they never pile into debt. Three small rounds is
+          a complete day.
+        </p>
+        <p className="lesson-text">
+          Progress is saved only in this browser. Nothing is uploaded
+          anywhere.
+        </p>
+      </details>
+
+      {current && !currentVisible && (
+        <button
+          className="jump-pill"
+          onClick={() => currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+        >
+          ↓ Jump to {current.short}
+        </button>
+      )}
+    </main>
+  );
+}
+
+function Checkpoint({
+  unit,
+  onExit,
+  onFinish,
+  onWrong,
+}: {
+  unit: Unit;
+  onExit: () => void;
+  onFinish: (score: number, total: number) => void;
+  onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
+}) {
+  const questions = useMemo(
+    () =>
+      unit.checkpointTopicIds.flatMap((id) => {
+        const topic = topicById.get(id);
+        return topic && topic.questions[0] ? [{ topic, question: topic.questions[0] }] : [];
+      }),
+    [unit],
+  );
+  const [index, setIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const current = questions[index];
+
+  if (!current) {
+    return (
+      <main className="page">
+        <button className="link-button" onClick={onExit}>← Home</button>
+        <p className="lesson-text">No checkpoint questions available for this level yet.</p>
+      </main>
+    );
+  }
+  const { topic, question } = current;
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Level {unit.level} checkpoint</h2>
+      <p className="hint">Question {index + 1} of {questions.length} · {topic.short} · score {score}</p>
+      <p className="lesson-text prompt">{question.q}</p>
+      <div className="choices">
+        {question.choices.map((choice, i) => (
+          <button
+            key={i}
+            disabled={picked !== null}
+            className={picked === null ? 'choice' : i === question.answer ? 'choice right' : i === picked ? 'choice wrong' : 'choice'}
+            onClick={() => {
+              setPicked(i);
+              if (i === question.answer) setScore(score + 1);
+              else onWrong(topic, question.q, choice, question.choices[question.answer], question.explanation);
+            }}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className="reveal">
+          <p className="lesson-text">{question.explanation}</p>
+          <button
+            className="primary"
+            onClick={() => {
+              if (index + 1 >= questions.length) onFinish(score, questions.length);
+              else {
+                setIndex(index + 1);
+                setPicked(null);
+              }
+            }}
+          >
+            {index + 1 >= questions.length ? 'Finish checkpoint' : 'Next question'}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

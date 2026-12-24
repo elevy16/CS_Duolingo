@@ -1,1 +1,92 @@
-# CS_Duolingo
+# CS Duolingo
+
+A Duolingo-style game for learning computer science in small, honest chunks.
+
+I built this while preparing for the ETS Computer Science Major Field Test
+and for software engineering interviews at the same time. Practice questions
+never worked for me before I actually understood the material, and dense
+cheat sheets just overwhelmed me. What worked was learning one small topic
+at a time, out loud, in my own words — so I turned that into a game I would
+actually open every day.
+
+## What is in it
+
+- **41 topics across 6 levels**, covering the ETS Major Field Test outline
+  (programming, algorithms, systems, discrete math, software engineering,
+  information management, and the rest), ordered so the interviewable
+  material comes first and the MFT-only topics come last.
+- **383 chunks.** Every topic is a circle split into segments: short lesson
+  chunks, flashcards (198 cards), a matching game, spot-the-mistake,
+  practice questions (96, with explanations), a teach-back, and an interview
+  challenge.
+- **Honest progress.** A segment turns green only for a chunk you actually
+  finished. Rereading a green chunk is free and never takes progress away.
+  XP is just points; the app says so.
+- **Definitions before examples.** Every lesson defines its terms in full
+  sentences before using them, because using a word before explaining it is
+  where I used to get lost.
+- **Teach-back, not recitation.** Chunks end with one short question you can
+  answer out loud (Web Speech API microphone, with an editable transcript)
+  or by typing. Passing a topic's teach-back banks it.
+- **Spaced review with a cap.** Banked topics come back tomorrow, then in
+  3 days, a week, and further out. The daily queue is capped at three,
+  shakiest first, so reviews never pile up into debt. Misses go to an error
+  log and flag the topic as a weak spot until you clear them.
+- **A finish line, not a guilt ledger.** Three small rounds is a complete
+  day. After that the app tells you stopping is fine; another round is
+  optional, never owed. Hearts refill daily and running out never locks
+  you out of learning.
+- **Checkpoints** at the end of each level mix that level's questions with
+  older topics, the way a real test does.
+- **Installable PWA.** Add it to your iPhone Home Screen and it opens like
+  an app, works offline, and saves progress in your browser's localStorage.
+  Nothing is uploaded anywhere; there is no account and no backend.
+
+## How free-text answers are graded
+
+There is no server, so teach-backs and quick checks are graded in the
+browser by looking for the topic's own key terms (its flashcard vocabulary)
+inside your answer. Using most of the concepts a chunk taught, in your own
+words, passes. Anything less is never auto-passed and never auto-failed:
+the app reveals the key points and asks you to judge honestly — "I got it"
+or "Not yet." Choosing "Not yet" keeps the topic in your review queue,
+which is the point.
+
+## Tech stack
+
+- React 19 + TypeScript + Vite
+- `vite-plugin-pwa` for the manifest and offline service worker
+- Vitest for unit tests of the progress, review-scheduling, and grading logic
+- No backend, no database, no tracking. Curriculum ships as a typed JSON
+  data file (`src/data/curriculum.json`), extracted from the original
+  prototype by `scripts/extract-curriculum.py`, which whitelists content
+  fields only — a learner's personal progress is never part of the repo.
+
+## Run it
+
+```bash
+npm install
+npm run dev      # local development
+npm test         # unit tests
+npm run build    # production build in dist/
+npm run preview  # serve the production build
+```
+
+To use it on your phone, deploy `dist/` to any static host (GitHub Pages,
+Netlify, Vercel), open the URL in Safari, and choose Share → Add to Home
+Screen.
+
+## Roadmap
+
+- **Ask-a-tutor backend.** `src/config.ts` has a clearly marked
+  `ASK_TUTOR_ENDPOINT` stub. Point it at a small serverless function that
+  answers questions about the current chunk (API key kept server-side) and
+  the in-app "Ask a question about this chunk" box lights up. The app is
+  fully playable without it.
+- Cross-device progress sync (today progress lives in one browser).
+- More practice questions per topic, especially ETS-style pseudocode items.
+
+## Author
+
+Built by Esther Levy, CS senior, while studying for the Major Field Test
+and interviewing for her first software role.

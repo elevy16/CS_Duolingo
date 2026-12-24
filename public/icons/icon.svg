@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#16a34a"/>
+  <g fill="none" stroke-width="46" stroke-linecap="round">
+    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(-90 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(-50 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(-10 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(30 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(70 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(110 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(150 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(190 256 256)"/>
+    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(230 256 256)"/>
+  </g>
+  <circle cx="256" cy="256" r="66" fill="#ffffff"/>
+</svg>
