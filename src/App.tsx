@@ -31,6 +31,8 @@ type View =
   | { name: 'checkpoint'; unitId: string };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
+  // Segments use butt caps and a wide gap so each chunk is visibly separate
+  // and countable (e.g. Hash Maps' 11 chunks), not one smooth ring.
   const done = progress.topics[topic.id]?.chunksDone ?? {};
   const n = topic.chunks.length;
   const r = 34;
@@ -45,11 +47,11 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
           cy="42"
           r={r}
           fill="none"
-          stroke={done[chunk.id] ? '#22c55e' : '#e5e7eb'}
-          strokeWidth="8"
-          strokeDasharray={`${Math.max(segment - 3, 1)} ${circumference - segment + 3}`}
+          stroke={done[chunk.id] ? '#22c55e' : '#c3cad4'}
+          strokeWidth="9"
+          strokeDasharray={`${Math.max(segment - 6, 2)} ${circumference - segment + 6}`}
           strokeDashoffset={-i * segment + circumference / 4}
-          strokeLinecap="round"
+          strokeLinecap="butt"
         />
       ))}
       <circle cx="42" cy="42" r="26" fill={color} />
@@ -60,10 +62,80 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
   );
 }
 
+/**
+ * Lightweight canvas confetti, fired only for milestones: finishing a whole
+ * topic, passing a checkpoint, or completing the daily quest. Never per
+ * chunk. Skipped entirely when the user prefers reduced motion.
+ */
+let lastConfettiBurst = 0;
+
+function Confetti({ burst }: { burst: number }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    // Fire once per milestone, even though the overlay remounts per view.
+    if (burst === 0 || burst === lastConfettiBurst) return;
+    lastConfettiBurst = burst;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const colors = ['#22c55e', '#16a34a', '#f59e0b', '#38bdf8', '#f472b6'];
+    const pieces = Array.from({ length: 90 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * canvas.height * 0.3,
+      w: 6 + Math.random() * 6,
+      h: 8 + Math.random() * 8,
+      vy: 2 + Math.random() * 3,
+      vx: -1.5 + Math.random() * 3,
+      angle: Math.random() * Math.PI,
+      spin: -0.15 + Math.random() * 0.3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    let frame = 0;
+    let raf = 0;
+    const tick = () => {
+      frame += 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const piece of pieces) {
+        piece.x += piece.vx;
+        piece.y += piece.vy;
+        piece.angle += piece.spin;
+        ctx.save();
+        ctx.translate(piece.x, piece.y);
+        ctx.rotate(piece.angle);
+        ctx.fillStyle = piece.color;
+        ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+        ctx.restore();
+      }
+      if (frame < 150) raf = requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [burst]);
+  return <canvas ref={canvasRef} className="confetti" aria-hidden="true" />;
+}
+
+function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="trophy-icon" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 21h8" />
+      <path d="M12 17v4" />
+      <path d="M7 4h10v6a5 5 0 0 1-10 0V4z" />
+      <path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4" />
+      <path d="M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [view, setView] = useState<View>({ name: 'home' });
   const [celebration, setCelebration] = useState('');
+  const [confettiBurst, setConfettiBurst] = useState(0);
+  const fireConfetti = () => setConfettiBurst((b) => b + 1);
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const [currentVisible, setCurrentVisible] = useState(true);
 
@@ -92,7 +164,16 @@ export default function App() {
 
   function finishChunk(topic: Topic, chunk: Chunk) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
-    setProgress((p) => completeChunk(p, topic, chunk.id));
+    const next = completeChunk(progress, topic, chunk.id);
+    setProgress(next);
+    // Milestones only: whole topic finished, or the daily quest completed.
+    if (
+      !wasDone &&
+      (isTopicComplete(next, topic) ||
+        (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL))
+    ) {
+      fireConfetti();
+    }
     setCelebration(
       wasDone
         ? 'Reviewed. Your green segment stays green.'
@@ -126,6 +207,7 @@ export default function App() {
     const chunk = topic.chunks.find((c) => c.id === view.chunkId)!;
     return (
       <main className="page">
+        <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'topic', topicId: topic.id })}>
           ← {topic.short}
         </button>
@@ -146,6 +228,7 @@ export default function App() {
     const teachback = topic.chunks.find((c) => c.kind === 'teachback')!;
     return (
       <main className="page">
+        <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
         <h2>Review: {topic.short}</h2>
         <p className="hint">
@@ -160,7 +243,9 @@ export default function App() {
           keyPoints={topic.keyPoints.slice(0, 4)}
           passLabel="Review passed"
           onPass={() => {
-            setProgress((p) => gradeReview(p, topic, true));
+            const next = gradeReview(progress, topic, true);
+            setProgress(next);
+            if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
             setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
             setView({ name: 'home' });
           }}
@@ -168,7 +253,9 @@ export default function App() {
         <button
           className="link-button danger"
           onClick={() => {
-            setProgress((p) => gradeReview(p, topic, false));
+            const next = gradeReview(progress, topic, false);
+            setProgress(next);
+            if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
             setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
             setView({ name: 'home' });
           }}
@@ -202,6 +289,7 @@ export default function App() {
               },
             };
           });
+          if (passed) fireConfetti();
           setCelebration(
             passed
               ? `Checkpoint passed: ${score} of ${total}. Level ${unit.level} is genuinely yours.`
@@ -226,6 +314,7 @@ export default function App() {
     const done = progress.topics[topic.id]?.chunksDone ?? {};
     return (
       <main className="page">
+        <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
         <h2>{topic.title}</h2>
         {celebration && <p className="banner celebration">{celebration}</p>}
@@ -268,7 +357,8 @@ export default function App() {
     (c) => !progress.topics[current.id]?.chunksDone[c.id],
   );
   return (
-    <main className="page">
+    <main className="page home-page">
+        <Confetti burst={confettiBurst} />
       <header className="app-header">
         <h1>CS Duolingo</h1>
         <div className="stats-row">
@@ -280,6 +370,7 @@ export default function App() {
 
       {celebration && <p className="banner celebration">{celebration}</p>}
 
+      <div className="home-layout">
       <section className="quest-card">
         <h2>Today&apos;s quest</h2>
         <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
@@ -287,11 +378,7 @@ export default function App() {
             <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
           ))}
         </div>
-        <p className="lesson-text">
-          {rounds >= DAILY_ROUND_GOAL
-            ? 'That is enough for today. You crossed the finish line, so stopping here is a complete day. Another round is only if you actually want one.'
-            : `${rounds} of ${DAILY_ROUND_GOAL} small rounds done. Three rounds is a complete day; more is optional, never owed.`}
-        </p>
+        {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
         {reviews.length > 0 ? (
           <button className="primary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
             Review {reviews[0].topic.short}
@@ -309,7 +396,7 @@ export default function App() {
       </section>
 
       {(reviews.length > 0 || weak.length > 0) && (
-        <section>
+        <section className="review-section">
           <h3>Review</h3>
           <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
           <div className="chunk-list">
@@ -339,6 +426,7 @@ export default function App() {
         </section>
       )}
 
+      <div className="path-column">
       {units.map((unit) => {
         const unitTopics = topicsInUnit(unit.id);
         const checkpoint = progress.checkpoints[unit.id];
@@ -354,7 +442,7 @@ export default function App() {
                 <button
                   key={topic.id}
                   ref={current?.id === topic.id ? currentRef : undefined}
-                  className="topic-node"
+                  className={current?.id === topic.id ? 'topic-node current' : 'topic-node'}
                   style={{ transform: `translateX(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px)` }}
                   onClick={() => {
                     setCelebration('');
@@ -367,21 +455,32 @@ export default function App() {
                 </button>
               ))}
               <button
-                className="checkpoint-node"
+                className={
+                  checkpoint?.passed
+                    ? 'checkpoint-node passed'
+                    : unlocked
+                      ? 'checkpoint-node available'
+                      : 'checkpoint-node locked'
+                }
                 disabled={!unlocked}
                 onClick={() => setView({ name: 'checkpoint', unitId: unit.id })}
               >
-                {checkpoint?.passed
-                  ? `✓ Checkpoint passed (${checkpoint.best} best)`
-                  : unlocked
-                    ? 'Checkpoint: mixed quiz, this level plus older topics'
-                    : 'Checkpoint unlocks when every topic in this level is complete'}
+                <span className="checkpoint-badge"><TrophyIcon /></span>
+                <span>
+                  {checkpoint?.passed
+                    ? `Checkpoint passed (${checkpoint.best} best)`
+                    : unlocked
+                      ? 'Checkpoint: mixed quiz, this level plus older topics'
+                      : 'Checkpoint unlocks when every topic in this level is complete'}
+                </span>
               </button>
             </div>
           </section>
         );
       })}
+      </div>
 
+      <div className="reference-stack">
       <details className="reference">
         <summary>Progress</summary>
         <p className="lesson-text">
@@ -435,6 +534,8 @@ export default function App() {
           anywhere.
         </p>
       </details>
+      </div>
+      </div>
 
       {current && !currentVisible && (
         <button

@@ -126,3 +126,73 @@ hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
   .choice.wrong, .match.wrong { background: #450a0a; }
   .answer-box textarea, .tutor-note textarea { background: var(--soft); color: var(--ink); }
 }
+
+/* --- Design batch: quest, rings, checkpoint, confetti, desktop --- */
+body { background: #f4f6f3; }
+.quest-card, .reference { background: var(--surface); }
+.quest-complete { font-weight: 800; color: var(--green); margin: 10px 0 0; font-size: 17px; }
+.ring { transition: width 0.2s ease, height 0.2s ease; }
+.ring circle { transition: stroke 0.45s ease; }
+.topic-node.current .ring { width: 104px; height: 104px; }
+.topic-node.current .topic-label { font-size: 15px; }
+.confetti {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 50;
+}
+.banner.celebration { animation: celebration-pop 0.35s ease; }
+@keyframes celebration-pop {
+  from { transform: scale(0.97); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+.checkpoint-node {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  border-style: solid;
+}
+.checkpoint-badge {
+  flex: none; width: 52px; height: 52px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #d1d5db; color: #6b7280;
+}
+.trophy-icon { width: 28px; height: 28px; }
+.checkpoint-node.locked { background: var(--soft); color: var(--muted); }
+.checkpoint-node.available, .checkpoint-node.passed {
+  background: #fffbeb; border-color: #f59e0b; color: var(--ink);
+}
+.checkpoint-node.available .checkpoint-badge,
+.checkpoint-node.passed .checkpoint-badge {
+  background: #f59e0b; color: #fff;
+  box-shadow: 0 4px 0 #b45309;
+}
+.home-layout { display: flex; flex-direction: column; }
+.path-column { min-width: 0; }
+@media (min-width: 900px) {
+  .page { max-width: 680px; padding-top: 28px; }
+  .page.home-page { max-width: 1080px; }
+  .home-layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-areas:
+      "quest path"
+      "review path"
+      "refs path";
+    column-gap: 36px;
+    align-items: start;
+  }
+  .quest-card { grid-area: quest; margin-top: 0; position: sticky; top: 20px; }
+  .review-section { grid-area: review; }
+  .path-column { grid-area: path; }
+  .path-column .unit:first-child { margin-top: 0; }
+  .reference-stack { grid-area: refs; }
+  .app-header { margin-bottom: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner.celebration { animation: none; }
+  .ring, .ring circle { transition: none; }
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #0b1120; }
+  .checkpoint-node.available, .checkpoint-node.passed { background: #451a03; }
+  .checkpoint-badge { background: #374151; color: #9ca3af; }
+  .checkpoint-node.available .checkpoint-badge,
+  .checkpoint-node.passed .checkpoint-badge { background: #f59e0b; color: #fff; }
+}

@@ -28,3 +28,25 @@ describe('home screen', () => {
     expect(html.replace(/<!-- -->/g, '')).toContain('0 of 41 topics banked');
   });
 });
+
+describe('design batch', () => {
+  it('quest card has no explanatory sentence, checkpoint starts locked with trophy', () => {
+    const html = renderToString(<App />);
+    expect(html).not.toContain('never owed');
+    expect(html).not.toContain('small rounds done');
+    expect(html).toContain('checkpoint-node locked');
+    expect(html).toContain('trophy-icon');
+    expect(html).toContain('home-layout');
+    expect(html).toContain('path-column');
+  });
+
+  it('rings render one separated segment per chunk', () => {
+    const html = renderToString(<App />);
+    const segments = html.match(/stroke-dasharray/g) ?? [];
+    expect(segments.length).toBe(383);
+    expect(html).toContain('stroke-linecap="butt"');
+    expect(html).toContain('#c3cad4');
+    // Exactly one current topic gets the larger ring.
+    expect(html.match(/topic-node current/g)).toHaveLength(1);
+  });
+});
