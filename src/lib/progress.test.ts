@@ -7,6 +7,7 @@ import {
   currentTopic,
   dueReviews,
   emptyProgress,
+  gradeDeckSession,
   gradeReview,
   heartsToday,
   loadProgress,
@@ -14,6 +15,7 @@ import {
   mixedReviewTopic,
   recordMixedReview,
   recordError,
+  reviewDeck,
   roundsToday,
   streak,
   weakSpots,
@@ -203,5 +205,61 @@ describe('mixed daily round', () => {
     p = recordMixedReview(p, '2027-01-02');
     expect(mixedReviewTopic(p, [topic], '2027-01-02')).toBeNull();
     expect(mixedReviewTopic(p, [topic], '2027-01-03')?.id).toBe('hash-map');
+  });
+});
+
+describe('review deck', () => {
+  function bankedProgress() {
+    let p = emptyProgress();
+    const a = makeTopic('a');
+    const b = makeTopic('b');
+    const c = makeTopic('c'); // never banked
+    p = completeChunk(p, a, 'teachback', '2027-01-01');
+    p = completeChunk(p, b, 'teachback', '2027-01-01');
+    return { p, a, b, c };
+  }
+
+  it('deals only from banked topics, capped at ten, interleaved', () => {
+    const { p, a, b, c } = bankedProgress();
+    const deck = reviewDeck(p, [a, b, c]);
+    expect(deck.length).toBeLessThanOrEqual(10);
+    expect(deck.every((d) => d.topic.id !== 'c')).toBe(true);
+    expect(new Set(deck.map((d) => d.topic.id))).toEqual(new Set(['a', 'b']));
+    // Interleaved: first two cards come from different topics.
+    expect(deck[0].topic.id).not.toBe(deck[1].topic.id);
+    // Brand-new learner gets an empty deck, never unlearned cards.
+    expect(reviewDeck(emptyProgress(), [a, b, c])).toEqual([]);
+  });
+
+  it('puts shakiest topics first', () => {
+    const { p, a, b } = bankedProgress();
+    const shaky = gradeReview(p, b, false, '2027-01-02');
+    const deck = reviewDeck(shaky, [a, b]);
+    expect(deck[0].topic.id).toBe('b');
+  });
+
+  it('session counts one round, stretches recall, flags shaky, no farming', () => {
+    const { p, a, b } = bankedProgress();
+    const before = roundsToday(p, '2027-01-03');
+    const next = gradeDeckSession(
+      p,
+      [
+        { topicId: 'a', gotIt: true },
+        { topicId: 'a', gotIt: true },
+        { topicId: 'b', gotIt: false },
+      ],
+      '2027-01-03',
+    );
+    expect(roundsToday(next, '2027-01-03')).toBe(before + 1);
+    expect(next.topics['a'].reviewDue).toBe('2027-01-05'); // interval 1 -> 2
+    expect(next.topics['a'].shaky).toBe(false);
+    expect(next.topics['b'].shaky).toBe(true);
+    expect(next.topics['b'].reviewDue).toBe('2027-01-04'); // back tomorrow
+    // Second session same day: no extra round, XP, or scheduling change.
+    const again = gradeDeckSession(next, [{ topicId: 'a', gotIt: true }], '2027-01-03');
+    expect(roundsToday(again, '2027-01-03')).toBe(before + 1);
+    expect(again.xp).toBe(next.xp);
+    expect(again.topics['a'].reviewDue).toBe('2027-01-05');
+    void a; void b;
   });
 });

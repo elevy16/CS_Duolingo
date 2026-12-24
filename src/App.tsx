@@ -13,8 +13,10 @@ import {
   isTopicComplete,
   loadProgress,
   loseHeart,
+  gradeDeckSession,
   mixedReviewTopic,
   recordMixedReview,
+  reviewDeck,
   rank,
   recordError,
   resolveError,
@@ -31,7 +33,8 @@ type View =
   | { name: 'topic'; topicId: string }
   | { name: 'chunk'; topicId: string; chunkId: string }
   | { name: 'review'; topicId: string; mixed?: boolean }
-  | { name: 'checkpoint'; unitId: string };
+  | { name: 'checkpoint'; unitId: string }
+  | { name: 'deck' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -84,7 +87,7 @@ function Confetti({ burst }: { burst: number }) {
     if (!canvas || !ctx) return;
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    const colors = ['#0aa06e', '#24507e', '#d99a16', '#38bdf8', '#7fb3d9'];
+    const colors = ['#0aa06e', '#0f766e', '#b84a1b', '#6d4fc2', '#d99a16', '#be185d'];
     const pieces = Array.from({ length: 90 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height * 0.3,
@@ -292,6 +295,28 @@ export default function App() {
     );
   }
 
+
+  if (view.name === 'deck') {
+    return (
+      <ReviewDeck
+        progress={progress}
+        onExit={() => setView({ name: 'home' })}
+        onFinish={(results) => {
+          const next = gradeDeckSession(progress, results);
+          setProgress(next);
+          if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
+          const got = results.filter((r) => r.gotIt).length;
+          setCelebration(
+            results.length === 0
+              ? ''
+              : `Review deck done: ${got} of ${results.length} recalled. Shaky cards come back tomorrow.`,
+          );
+          setView({ name: 'home' });
+        }}
+      />
+    );
+  }
+
   if (view.name === 'checkpoint') {
     const unit = units.find((u) => u.id === view.unitId)!;
     return (
@@ -482,22 +507,36 @@ export default function App() {
               </button>
             ) : current && nextChunk ? (
               <button
-                className="primary"
+                className="primary continue-button"
                 onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
               >
-                Continue: {current.short} — {nextChunk.title}
+                <span className="continue-main">Continue {current.short}</span>
+                <span className="continue-sub">{nextChunk.title}</span>
               </button>
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            {mixed && rounds < DAILY_ROUND_GOAL && (
+            <div className="dashboard-secondary-row">
+              {mixed && rounds < DAILY_ROUND_GOAL && (
+                <button
+                  className="secondary"
+                  onClick={() => setView({ name: 'review', topicId: mixed.id, mixed: true })}
+                >
+                  Mixed review
+                  <span className="button-sub">{mixed.short}</span>
+                </button>
+              )}
               <button
-                className="secondary"
-                onClick={() => setView({ name: 'review', topicId: mixed.id, mixed: true })}
+                className="secondary review-deck-button"
+                disabled={banked === 0}
+                onClick={() => setView({ name: 'deck' })}
               >
-                Mixed review: {mixed.short}
+                Review deck
+                <span className="button-sub">
+                  {banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}
+                </span>
               </button>
-            )}
+            </div>
           </div>
         </section>
 
@@ -534,14 +573,14 @@ export default function App() {
 
         <div className="path-column">
           {pathMode === 'mft'
-            ? ETS_ORDER.map(({ category, weight }) => {
+            ? ETS_ORDER.map(({ category, weight }, categoryIndex) => {
                 const categoryTopics = topics.filter(
                   (t) => topicTags[t.id]?.ets === category,
                 );
                 if (categoryTopics.length === 0) return null;
                 return (
                   <section key={category} className="unit">
-                    <div className="unit-banner" style={{ background: '#24507e' }}>
+                    <div className="unit-banner" style={{ background: units[categoryIndex % units.length].color }}>
                       <h3>{category}</h3>
                       <p>{weight}</p>
                     </div>
@@ -550,7 +589,7 @@ export default function App() {
                         topicNode(
                           topic,
                           i,
-                          units.find((u) => u.id === topic.unit)?.color ?? '#24507e',
+                          units.find((u) => u.id === topic.unit)?.color ?? '#1b3a5c',
                         ),
                       )}
                     </div>
@@ -642,6 +681,72 @@ export default function App() {
         >
           ↓ Jump to {current.short}
         </button>
+      )}
+    </main>
+  );
+}
+
+
+/**
+ * Review deck session: up to ten flashcards, only from banked topics,
+ * shakiest first. The deck is dealt once when the session opens so
+ * answering a card never reshuffles the rest.
+ */
+function ReviewDeck({
+  progress,
+  onExit,
+  onFinish,
+}: {
+  progress: Progress;
+  onExit: () => void;
+  onFinish: (results: { topicId: string; gotIt: boolean }[]) => void;
+}) {
+  const [deck] = useState(() => reviewDeck(progress, topics));
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [results, setResults] = useState<{ topicId: string; gotIt: boolean }[]>([]);
+  const current = deck[index];
+
+  if (!current) {
+    return (
+      <main className="page">
+        <button className="link-button" onClick={onExit}>← Home</button>
+        <h2>Review deck</h2>
+        <p className="lesson-text">Learn a topic first. Banked topics deal their flashcards here.</p>
+      </main>
+    );
+  }
+
+  const answer = (gotIt: boolean) => {
+    const next = [...results, { topicId: current.topic.id, gotIt }];
+    if (index + 1 >= deck.length) onFinish(next);
+    else {
+      setResults(next);
+      setIndex(index + 1);
+      setFlipped(false);
+    }
+  };
+
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Review deck</h2>
+      <p className="hint">
+        Card {index + 1} of {deck.length} · {current.topic.short}
+      </p>
+      <button className="flashcard deck-card" onClick={() => setFlipped(!flipped)}>
+        <span className="flashcard-label">{flipped ? 'Meaning' : 'Term · tap to flip'}</span>
+        <span className="flashcard-text">{flipped ? current.card.back : current.card.front}</span>
+      </button>
+      {flipped && (
+        <div className="button-row deck-actions">
+          <button className="secondary deck-shaky" onClick={() => answer(false)}>
+            Still shaky
+          </button>
+          <button className="primary deck-got" onClick={() => answer(true)}>
+            Got it
+          </button>
+        </div>
       )}
     </main>
   );

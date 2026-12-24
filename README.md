@@ -36,7 +36,9 @@ actually open every day.
   model. The daily queue is capped at three, shakiest first, so reviews
   never pile up into debt, and one round a day is a mixed review drawn
   from older topics. Misses go to an error log and flag the topic as a
-  weak spot until you clear them.
+  weak spot until you clear them. A review deck deals up to ten flashcards
+  from banked topics only, shakiest first; "Got it" stretches that topic's
+  schedule, "Still shaky" brings it back tomorrow.
 - **Two paths, one curriculum.** Every topic is tagged with its ETS
   category and whether it is interview core, MFT-only, or both. The
   Interview Path surfaces what interviews ask; the MFT Path regroups

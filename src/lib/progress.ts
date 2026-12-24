@@ -1,4 +1,4 @@
-import type { Progress, Topic, TopicProgress } from './types';
+import type { Card, Progress, Topic, TopicProgress } from './types';
 
 export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
@@ -34,6 +34,7 @@ export function emptyProgress(): Progress {
     heartsByDay: {},
     checkpoints: {},
     mixedReviewDays: [],
+    reviewDeckDays: [],
   };
 }
 
@@ -218,6 +219,102 @@ export function recordMixedReview(prev: Progress, today = todayISO()): Progress 
   return p;
 }
 
+
+export const REVIEW_DECK_CAP = 10;
+
+export interface DeckCard {
+  topic: Topic;
+  card: Card;
+}
+
+/**
+ * The review deck: flashcards drawn ONLY from topics already banked
+ * (teach-back passed), so review never becomes guessing at unlearned
+ * material. Shakiest and longest-waiting topics deal first, interleaved
+ * round-robin so one topic cannot fill the whole session. Capped so a
+ * session stays one small round.
+ */
+export function reviewDeck(
+  p: Progress,
+  topics: Topic[],
+  cap = REVIEW_DECK_CAP,
+): DeckCard[] {
+  const banked = topics
+    .filter((t) => p.topics[t.id]?.bankedOn && t.cards.length > 0)
+    .sort((a, b) => {
+      const ta = p.topics[a.id];
+      const tb = p.topics[b.id];
+      return (
+        Number(tb.shaky) - Number(ta.shaky) ||
+        (ta.reviewDue ?? '9999').localeCompare(tb.reviewDue ?? '9999') ||
+        ta.ease - tb.ease
+      );
+    });
+  const deck: DeckCard[] = [];
+  for (let round = 0; deck.length < cap; round += 1) {
+    let dealt = false;
+    for (const topic of banked) {
+      if (deck.length >= cap) break;
+      // Rotate the starting card per topic so repeat sessions vary.
+      const card = topic.cards[(round + p.topics[topic.id].timesReviewed) % topic.cards.length];
+      if (round >= topic.cards.length) continue;
+      deck.push({ topic, card });
+      dealt = true;
+    }
+    if (!dealt) break;
+  }
+  return deck;
+}
+
+export interface DeckResult {
+  topicId: string;
+  gotIt: boolean;
+}
+
+/**
+ * Grade one finished review-deck session. Per topic: all cards recalled
+ * stretches the adaptive interval (more gently than a full teach-back
+ * review, because flashcards are lighter proof); any "still shaky" card
+ * flags the topic and brings its review back to tomorrow. The session
+ * counts as exactly one quest round, and only the first session each day
+ * moves scheduling or XP, so the deck cannot be farmed.
+ */
+export function gradeDeckSession(
+  prev: Progress,
+  results: DeckResult[],
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  if (results.length === 0 || p.reviewDeckDays.includes(today)) return p;
+  const byTopic = new Map<string, boolean>();
+  for (const r of results) {
+    byTopic.set(r.topicId, (byTopic.get(r.topicId) ?? true) && r.gotIt);
+  }
+  for (const [topicId, allGotIt] of byTopic) {
+    const tp = topicProgress(p, topicId);
+    if (!tp.bankedOn) continue;
+    tp.timesReviewed += 1;
+    if (allGotIt) {
+      tp.reviewIntervalDays = Math.min(
+        MAX_REVIEW_INTERVAL,
+        Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * 1.5)),
+      );
+      tp.ease = Math.min(MAX_EASE, tp.ease + 0.1);
+      tp.shaky = false;
+      tp.reviewDue = addDays(today, tp.reviewIntervalDays);
+    } else {
+      tp.ease = Math.max(MIN_EASE, tp.ease - 0.2);
+      tp.shaky = true;
+      tp.reviewIntervalDays = 1;
+      tp.reviewDue = addDays(today, 1);
+    }
+  }
+  p.xp += 10;
+  p.reviewDeckDays.push(today);
+  recordRound(p, today);
+  return p;
+}
+
 export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
   const unresolved = new Set(
     p.errors.filter((e) => !e.resolved).map((e) => e.topicId),
@@ -291,6 +388,7 @@ export function loadProgress(): Progress {
     if (parsed.version !== 1 && parsed.version !== 2) return emptyProgress();
     const migrated: Progress = { ...emptyProgress(), ...parsed, version: 2 };
     migrated.mixedReviewDays = parsed.mixedReviewDays ?? [];
+    migrated.reviewDeckDays = parsed.reviewDeckDays ?? [];
     for (const tp of Object.values(migrated.topics)) {
       tp.ease = tp.ease ?? INITIAL_EASE;
       tp.reviewStreak = tp.reviewStreak ?? 0;

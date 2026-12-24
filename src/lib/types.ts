@@ -100,4 +100,6 @@ export interface Progress {
   checkpoints: Record<string, { passed: boolean; best: number; attempts: number }>;
   /** ISO days on which the mixed-review round was completed. */
   mixedReviewDays: string[];
+  /** ISO days on which a review-deck session counted as a quest round. */
+  reviewDeckDays: string[];
 }

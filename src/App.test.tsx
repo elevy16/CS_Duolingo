@@ -111,3 +111,31 @@ describe('blueprint palette', () => {
     expect(styles).toContain('color-scheme: dark');
   });
 });
+
+describe('round 3: banners, deck entry, continue button', () => {
+  it('level banners are distinct vibrant hues with readable white text', () => {
+    const colors = units.map((u) => u.color);
+    expect(new Set(colors).size).toBe(6);
+    const luminance = (hex: string) => {
+      const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const linear = channels.map((c) =>
+        c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
+      );
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    for (const color of colors) {
+      // White banner text contrast at least 4.5:1.
+      expect(1.05 / (luminance(color) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('continue button has no em dash and deck starts honestly empty', () => {
+    const html = renderToString(<App />).replace(/<!-- -->/g, '');
+    expect(html).toContain('Continue Hash Maps');
+    expect(html).toContain('continue-sub');
+    expect(html).not.toContain('Continue:');
+    expect(html).not.toMatch(/Continue[^<]*—/);
+    expect(html).toContain('Review deck');
+    expect(html).toContain('Learn a topic first');
+  });
+});
