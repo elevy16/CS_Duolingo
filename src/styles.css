@@ -451,12 +451,14 @@ h1 { color: var(--ink); }
   .button-sub { color: var(--muted); }
 }
 
-/* --- Round 5: slate blue base, rainbow level journey ---
-   Esther kept Level 1 violet and Level 2 bright pink, rejected an
-   all-pink/purple set, and asked for genuinely different colors on a
-   slate blue background: violet, pink, emerald, true yellow (navy
-   banner text, since white on yellow is unreadable), sky blue,
-   coral-red. Banner colors live in curriculum data. */
+/* --- Round 6: designed palette on slate blue ---
+   Level journey: violet, bright pink, rose, emerald, sky, indigo.
+   A warm arc (violet to pink to rose) turns cool (emerald to sky to
+   indigo) and lands near the starting violet, so the path feels like
+   one designed loop rather than six unrelated swatches. Saturation
+   and white-text contrast are matched across banners so no level
+   shouts or sinks; no yellow, because it jarred against slate and
+   forced one banner into navy text. Banner colors live in data. */
 body { background: #dbe4f0; }
 .tag-chip.interview-only {
   color: #fff; background: #c2187a; border-color: #c2187a;

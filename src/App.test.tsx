@@ -127,8 +127,8 @@ describe('round 3: banners, deck entry, continue button', () => {
       return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
     };
     for (const unit of units) {
-      // Banner text (white, or navy on the yellow level) at least 4.5:1.
-      const text = luminance(unit.bannerText ?? '#ffffff');
+      // White banner text on every level, at least 4.5:1.
+      const text = luminance('#ffffff');
       const bg = luminance(unit.color);
       const ratio = (Math.max(text, bg) + 0.05) / (Math.min(text, bg) + 0.05);
       expect(ratio).toBeGreaterThanOrEqual(4.5);
@@ -148,14 +148,20 @@ describe('round 3: banners, deck entry, continue button', () => {
 
 
 describe('round 4: palette, interview-only topics, transfer, freezes', () => {
-  it('banners are a rainbow journey on slate, keeping violet and pink', () => {
-    const banned = ['#0f766e', '#b84a1b', '#96600a', '#a21caf', '#d61c69', '#b832e0'];
-    for (const unit of units) expect(banned).not.toContain(unit.color);
+  it('banners are a designed journey on slate, keeping violet and pink', () => {
+    // No yellow/mustard, burnt orange, or dull teal; no bannerText
+    // special case, white text carries every level.
+    const banned = [
+      '#0f766e', '#b84a1b', '#96600a', '#a21caf', '#d61c69', '#b832e0',
+      '#facc15', '#eab308', '#ca8a04', '#047857', '#0369a1', '#dc2626',
+    ];
+    for (const unit of units) {
+      expect(banned).not.toContain(unit.color);
+      expect(unit).not.toHaveProperty('bannerText');
+    }
     expect(units.map((u) => u.color)).toEqual([
-      '#7c3aed', '#c2187a', '#047857', '#facc15', '#0369a1', '#dc2626',
+      '#7c3aed', '#c2187a', '#d92b4f', '#12805c', '#1273b8', '#4263eb',
     ]);
-    // True yellow level carries navy banner text, not white.
-    expect(units[3].bannerText).toBe('#1b3a5c');
     expect(styles).toContain('background: #dbe4f0');
   });
 
