@@ -5,8 +5,8 @@
    "level": 1,
    "title": "Storage Structures",
    "tagline": "How computers hold onto things, and how fast they can find them again.",
-   "color": "#0f766e",
-   "dark": "#0a4f4a",
+   "color": "#7c3aed",
+   "dark": "#5b21b6",
    "checkpointTopicIds": [
     "hash-map",
     "linked-list",
@@ -22,8 +22,8 @@
    "level": 2,
    "title": "Algorithms",
    "tagline": "Recipes for solving problems, and how to tell a fast recipe from a slow one.",
-   "color": "#b84a1b",
-   "dark": "#7c2d12",
+   "color": "#c2187a",
+   "dark": "#8e1159",
    "checkpointTopicIds": [
     "big-o",
     "recursion",
@@ -40,8 +40,8 @@
    "level": 3,
    "title": "Programming and OOP",
    "tagline": "How programs are organized, and what is really happening in memory while they run.",
-   "color": "#6d4fc2",
-   "dark": "#4c348a",
+   "color": "#a21caf",
+   "dark": "#701a75",
    "checkpointTopicIds": [
     "polymorphism",
     "oop-pillars",
@@ -59,8 +59,8 @@
    "level": 4,
    "title": "Web, Data, and Systems",
    "tagline": "Databases, APIs, and the operating system underneath everything you build.",
-   "color": "#96600a",
-   "dark": "#664006",
+   "color": "#d61c69",
+   "dark": "#9d1450",
    "checkpointTopicIds": [
     "sql",
     "web-apis",
@@ -75,8 +75,8 @@
    "level": 5,
    "title": "The MFT Deep End",
    "tagline": "The MFT-only topics for the final stretch for the final stretch of MFT prep.",
-   "color": "#4338ca",
-   "dark": "#2e278c",
+   "color": "#5b5bd6",
+   "dark": "#3f3fa3",
    "checkpointTopicIds": [
     "logic-sets",
     "discrete-math",
@@ -99,8 +99,8 @@
    "level": 6,
    "title": "Completing the MFT Map",
    "tagline": "The rest of the ETS outline, so no category on the test is a surprise. MFT-only, for for the final stretch of MFT prep.",
-   "color": "#be185d",
-   "dark": "#831843",
+   "color": "#b832e0",
+   "dark": "#7e22a8",
    "checkpointTopicIds": [
     "relations-and-proofs",
     "probability-and-number-theory",
@@ -4924,6 +4924,346 @@
      "kind": "learn",
      "title": "Two pointers and the sliding window",
      "body": "Two pointers means keeping two indexes into the data and moving them with intent, often one at each end walking toward the middle. Checking whether a word is a palindrome works this way, comparing the outer letters and stepping inward, and finding two numbers that add to a target in a sorted list works by moving whichever pointer makes the sum closer.\n\nA sliding window is the close cousin, a range that slides across the data while you maintain something about its contents, like the longest stretch without repeated characters. The window grows on the right and shrinks on the left instead of restarting from scratch, which turns many O(n squared) scans into a single O(n) pass. Both patterns are interview favorites because they replace nested loops with one honest walk."
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ]
+  },
+  {
+   "id": "two-pointers-sliding-window",
+   "unit": "algorithms",
+   "title": "Two Pointers and Sliding Window",
+   "short": "Two Pointers & Window",
+   "mftCategory": "algorithms",
+   "definition": "Two pointers means using two indexes into the same data and moving them with intent, often one from each end toward the middle, or one slow and one fast in the same direction. A sliding window is a range between two pointers that grows on the right and shrinks on the left, so you maintain a moving stretch of data instead of restarting your work for every possible stretch. Both patterns turn a scan that looks like it needs nested loops into a single pass, because each element is visited only a small number of times.",
+   "story": "Interviewers love these two patterns because they look like magic until you see the trick, and then they look obvious. The trick is never throwing away work you already did. When a problem asks about pairs in sorted data, or about the longest or shortest stretch of something, your first thought should be whether two pointers or a window can walk through it once.",
+   "example": "In a sorted list, to find two numbers that add up to a target, put one pointer on the smallest number and one on the largest. If the sum is too small, move the left pointer right to make the sum bigger. If the sum is too big, move the right pointer left. Each move throws away a whole family of pairs at once, so one pass replaces checking every pair. For the longest stretch of a string with no repeated letters, grow a window on the right, and whenever a letter repeats inside the window, shrink from the left until it is gone. Each letter enters and leaves the window at most once, so the whole scan is O(n).",
+   "why": "This is an interview-only topic: the MFT outline does not name these patterns, but new-grad interviews ask them constantly, because they test whether you can see structure instead of brute force. Naming the pattern out loud, and saying why each pointer moves, is most of the credit.",
+   "keyPoints": [
+    "Two pointers are two indexes moving through the same data with intent, often from both ends inward on sorted data",
+    "On sorted data, a too-small pair sum means move the left pointer right, and a too-big sum means move the right pointer left",
+    "A sliding window is a moving range that grows on the right and shrinks on the left instead of restarting",
+    "Each element enters and leaves a sliding window at most once, which is why the scan is O(n)",
+    "Longest or shortest stretch problems, and pair problems on sorted data, are the classic signals for these patterns",
+    "Slow and fast pointers in the same direction can find middles and cycles without extra storage"
+   ],
+   "teachBackPrompt": "Teach it back to me in your own words. How do two pointers find a pair in sorted data, and how does a sliding window avoid restarting its work?",
+   "interviewQuestion": "Given a sorted array, how would you find two numbers that add up to a target in one pass, and why is it safe to move each pointer?",
+   "reviewQuestion": "Quick review, in full sentences. A problem asks for the longest stretch of a string with no repeated characters. Which pattern fits, and why is it O(n)?",
+   "cards": [
+    {
+     "front": "Two pointers",
+     "back": "Two indexes moving through the same data with intent, often from both ends toward the middle."
+    },
+    {
+     "front": "Sliding window",
+     "back": "A moving range that grows on the right and shrinks on the left instead of restarting."
+    },
+    {
+     "front": "Pair sum too small",
+     "back": "On sorted data, move the left pointer right so the sum gets bigger."
+    },
+    {
+     "front": "Pair sum too big",
+     "back": "On sorted data, move the right pointer left so the sum gets smaller."
+    },
+    {
+     "front": "Why a window is O(n)",
+     "back": "Each element enters and leaves the window at most once."
+    },
+    {
+     "front": "Slow and fast pointers",
+     "back": "Two pointers moving the same direction at different speeds, used for middles and cycle detection."
+    }
+   ],
+   "questions": [
+    {
+     "q": "In the sorted list [2, 5, 8, 11, 14], two pointers start at 2 and 14 and the target sum is 19. What happens first?",
+     "choices": [
+      "The sum is 16, too small, so the left pointer moves right to 5",
+      "The sum is 16, too small, so the right pointer moves left to 11",
+      "The pointers meet in the middle immediately",
+      "Both pointers move right together"
+     ],
+     "answer": 0,
+     "explanation": "The sum is 16, which is too small, so the left pointer moves right to 5 to make the sum bigger. Moving the right pointer left would only make the sum smaller, and on sorted data every pair using 2 with a smaller right value would be even smaller, so 2 can be safely discarded."
+    },
+    {
+     "q": "Why is it safe to discard the leftmost value when a pair sum is too small on sorted data?",
+     "choices": [
+      "Because the list is about to be sorted again",
+      "Because every other partner for it is smaller than the current right value, so all those sums are too small too",
+      "Because the leftmost value is always the answer",
+      "Because two pointers only work on even-length lists"
+     ],
+     "answer": 1,
+     "explanation": "The right pointer already holds the largest available partner. If even that sum is too small, no smaller partner can fix it, so the leftmost value belongs to no valid pair and can be discarded forever. That safe discarding is the whole engine of the pattern."
+    },
+    {
+     "q": "A sliding window scans a string of length n. Each character enters the window once and leaves at most once. What is the running time?",
+     "choices": [
+      "O(n squared), because the window keeps moving",
+      "O(log n)",
+      "O(n), because total pointer movement is bounded by a small multiple of n",
+      "O(1), because windows are fixed size"
+     ],
+     "answer": 2,
+     "explanation": "Both pointers only move forward, and each can move at most n steps in total. So the whole scan is O(n), even though the window grows and shrinks along the way. Restarting the scan for every starting position is what would make it O(n squared)."
+    },
+    {
+     "q": "Which problem is the clearest signal for a sliding window?",
+     "choices": [
+      "Find the longest stretch of a string with no repeated characters",
+      "Sort a list of names alphabetically",
+      "Check whether a binary tree is balanced",
+      "Find the shortest path in a weighted graph"
+     ],
+     "answer": 0,
+     "explanation": "Longest stretch with a condition on what is inside the stretch is the classic window signal. You grow the window while the condition holds and shrink it when it breaks, tracking the best length seen, all in one pass."
+    },
+    {
+     "q": "A window over [4, 1, 4, 2] must contain no repeated values. The window currently holds [4, 1] and the next value is the second 4. What should happen?",
+     "choices": [
+      "Restart the window from the second 4 and forget everything",
+      "Shrink from the left, removing the first 4 and the 1 if needed, until the window can accept the new 4",
+      "Stop, because repeats make the problem impossible",
+      "Sort the window"
+     ],
+     "answer": 1,
+     "explanation": "The window shrinks from the left until the repeated value is gone, then grows to include the new 4. Nothing restarts from scratch, which is exactly why each element leaves the window at most once and the scan stays linear."
+    }
+   ],
+   "spot": {
+    "options": [
+     "A sliding window is O(n) because each element enters and leaves the window at most once.",
+     "Two pointers on sorted data work because each move safely discards a whole family of pairs.",
+     "A sliding window restarts from the beginning every time the condition breaks, which is why it is fast."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake, because a sliding window never restarts. It shrinks from the left until the condition holds again and keeps going, and that refusal to restart is precisely what makes it O(n) instead of O(n squared)."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Two bookmarks, one book",
+     "body": "Two pointers means keeping two indexes into the same data and moving them on purpose, instead of using nested loops to try every combination.\n\nThe most common setup puts one pointer at each end of sorted data and walks them toward each other. A second setup moves both pointers in the same direction at different speeds, which is how you find the middle of a list or detect a cycle without extra storage."
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "The pair-sum walk",
+     "body": "Say the data is sorted and you want two numbers that add up to a target. Start with the smallest and the largest. If their sum is too small, the only way to grow it is to move the left pointer right. If their sum is too big, move the right pointer left.\n\nEach move is safe because of sortedness. When the sum with the largest partner is still too small, the smallest value cannot pair with anything, so discarding it loses nothing. One pass replaces checking every pair."
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "The window that never restarts",
+     "body": "A sliding window is a range between a left and a right pointer. You grow it on the right, adding elements, and shrink it on the left whenever the stretch breaks your condition, like containing a repeated letter.\n\nBecause both pointers only move forward, each element enters and leaves the window at most once. That is why longest-stretch and shortest-stretch problems that look like O(n squared) brute force collapse into a single O(n) pass."
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ]
+  },
+  {
+   "id": "dynamic-programming",
+   "unit": "algorithms",
+   "title": "Dynamic Programming",
+   "short": "Dynamic Programming",
+   "mftCategory": "algorithms",
+   "definition": "Dynamic programming solves a problem by breaking it into smaller subproblems that overlap, meaning the same smaller problem appears again and again inside bigger ones. Instead of recomputing each subproblem every time it appears, you solve it once, store the answer, and reuse it. Memoization is the top-down form, where recursion computes answers on demand and caches them. Tabulation is the bottom-up form, where you fill a table from the smallest subproblems upward. Both trade memory for enormous time savings.",
+   "story": "Dynamic programming has a scary name for a friendly idea: do not solve the same small problem twice. Interviewers reach for it when they want to see whether you notice repeated work hiding inside recursion. The moment you can say which subproblems overlap and how a big answer is built from smaller answers, you are most of the way there.",
+   "example": "Naive recursive Fibonacci recomputes the same values exponentially many times, because fib of a number needs the two before it, and each of those needs the two before them, with massive overlap. Storing each answer the first time it is computed, which is memoization, collapses the work to one computation per number, so the whole thing becomes linear. Climbing stairs is the same shape in disguise: the ways to reach step n are the ways to reach step n minus 1 plus the ways to reach step n minus 2. Knapsack is the two-dimensional version, where the table tracks the best value for each item and each capacity.",
+   "why": "This is an interview-only deep dive: the MFT names algorithmic strategies generally, and Algorithm Strategies already introduces dynamic programming, but interviews probe it much harder. Recognizing overlapping subproblems, stating the recurrence in words, and choosing memoization or tabulation is a core new-grad interview skill.",
+   "keyPoints": [
+    "Dynamic programming fits problems whose subproblems overlap, so the same smaller problem appears many times",
+    "Memoization is top-down: recursion computes each answer on demand and caches it for reuse",
+    "Tabulation is bottom-up: fill a table from the smallest subproblems up to the answer you want",
+    "The recurrence is the rule that builds a big answer from smaller answers, and stating it is the heart of the solution",
+    "Storing answers trades memory for time, often turning exponential recursion into polynomial work",
+    "Counting ways, best value under a limit, and longest or shortest something are classic dynamic programming signals"
+   ],
+   "teachBackPrompt": "Teach it back to me in your own words. What makes a problem fit dynamic programming, and how do memoization and tabulation differ?",
+   "interviewQuestion": "How do you recognize that a problem wants dynamic programming, and how would you explain your recurrence before writing code?",
+   "reviewQuestion": "Quick review, in full sentences. A recursive solution keeps recomputing the same smaller cases. What is that called, and what are the two ways to fix it?",
+   "cards": [
+    {
+     "front": "Overlapping subproblems",
+     "back": "The same smaller problem appears again and again inside bigger ones."
+    },
+    {
+     "front": "Memoization",
+     "back": "Top-down dynamic programming: recursion plus a cache of computed answers."
+    },
+    {
+     "front": "Tabulation",
+     "back": "Bottom-up dynamic programming: fill a table from smallest subproblems upward."
+    },
+    {
+     "front": "Recurrence",
+     "back": "The rule that builds a big answer out of smaller answers."
+    },
+    {
+     "front": "Base case in DP",
+     "back": "The smallest subproblem whose answer is known directly, where the table or recursion stops."
+    },
+    {
+     "front": "Knapsack",
+     "back": "Best value under a weight limit, solved with a table over items and capacities."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Naive recursive Fibonacci takes exponential time mainly because what?",
+     "choices": [
+      "Addition gets slower for large numbers",
+      "It recomputes the same subproblems over and over",
+      "The call stack is too deep to matter",
+      "Fibonacci numbers are not sorted"
+     ],
+     "answer": 1,
+     "explanation": "It recomputes the same subproblems exponentially many times, because each call branches into two smaller calls that overlap heavily. Storing each answer once, with memoization or tabulation, makes each number computed exactly once, so the total work becomes linear."
+    },
+    {
+     "q": "You climb stairs taking 1 or 2 steps at a time. The number of ways to reach step 5, given ways(3) is 3 and ways(4) is 5, is what?",
+     "choices": [
+      "15",
+      "8",
+      "5",
+      "25"
+     ],
+     "answer": 1,
+     "explanation": "The recurrence is ways(n) equals ways(n minus 1) plus ways(n minus 2), because your last move was either a single step from step 4 or a double step from step 3. So ways(5) is 5 plus 3, which is 8. Stating that recurrence in words is the heart of the solution."
+    },
+    {
+     "q": "Memoization and tabulation differ mainly in what way?",
+     "choices": [
+      "Memoization is top-down recursion with a cache, tabulation is bottom-up table filling",
+      "Memoization uses no memory",
+      "Tabulation only works on sorted data",
+      "Memoization is always faster"
+     ],
+     "answer": 0,
+     "explanation": "Memoization starts from the big problem and recurses down, caching answers as they are computed. Tabulation starts from the smallest subproblems and fills a table upward until it reaches the answer. They solve the same overlapping subproblems, just in opposite directions."
+    },
+    {
+     "q": "Which problem shape most strongly signals dynamic programming?",
+     "choices": [
+      "Counting the number of ways to reach a goal where smaller counts combine",
+      "Finding one element in sorted data",
+      "Reversing a linked list",
+      "Checking whether brackets are balanced"
+     ],
+     "answer": 0,
+     "explanation": "Counting ways, best value under a limit, and longest or shortest something, where the answer is built from overlapping smaller answers, are the classic signals. Sorted search wants binary search, and bracket checking wants a stack."
+    },
+    {
+     "q": "In knapsack, a table cell for the first 3 items and capacity 7 stores what?",
+     "choices": [
+      "The weight of the third item",
+      "The best total value achievable using some of the first 3 items within capacity 7",
+      "The number of items that fit exactly",
+      "The average value per unit weight"
+     ],
+     "answer": 1,
+     "explanation": "Each cell stores the best value for a smaller version of the problem: some of the first few items, within a smaller capacity. The final answer is built by deciding, for each item, whether taking it beats skipping it, reusing cells already computed."
+    }
+   ],
+   "spot": {
+    "options": [
+     "Dynamic programming trades memory for time by storing subproblem answers.",
+     "Memoization is the top-down form and tabulation is the bottom-up form.",
+     "Dynamic programming speeds up any slow recursion, even when no subproblem ever repeats."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake, because dynamic programming only helps when subproblems overlap and repeat. If every subproblem is distinct, storing answers saves nothing, and the honest name for that shape is usually divide and conquer."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Do not solve it twice",
+     "body": "Dynamic programming starts with a simple observation: some recursive problems ask the same smaller question over and over. Those repeated smaller questions are called overlapping subproblems.\n\nIf you solve each distinct subproblem once and store the answer, the repeated work disappears. That storage is the whole idea, and it trades memory for what is often an enormous saving in time."
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Memoization and tabulation",
+     "body": "Memoization is the top-down form. You write the natural recursion, but before computing, you check a cache, and after computing, you store the answer there.\n\nTabulation is the bottom-up form. You identify the smallest subproblems, whose answers you know directly, and fill a table upward until the cell you actually want is computed. Same answers, opposite direction, and tabulation avoids recursion depth entirely."
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Recognizing it in an interview",
+     "body": "Listen for counting the number of ways, best value under a limit, or longest and shortest something, especially when a greedy choice is not obviously safe. Then ask what the smaller version of the problem is, and how a big answer is built from smaller answers. That rule is the recurrence.\n\nSay the recurrence in plain words before writing code, name your base cases, and state the time and memory cost of the table. Interviewers are listening for exactly that structure."
     },
     {
      "id": "flashcards",

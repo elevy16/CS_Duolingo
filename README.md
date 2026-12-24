@@ -13,13 +13,13 @@ actually open every day.
 
 ## What is in it
 
-- **41 topics across 6 levels**, covering the ETS Major Field Test outline
+- **43 topics across 6 levels**, covering the ETS Major Field Test outline
   (programming, algorithms, systems, discrete math, software engineering,
   information management, and the rest), ordered so the interviewable
   material comes first and the MFT-only topics come last.
-- **383 chunks.** Every topic is a circle split into segments: short lesson
-  chunks, flashcards (198 cards), a matching game, spot-the-mistake,
-  practice questions (158, with explanations, many in trace-the-code MFT style), a teach-back, and an interview
+- **401 chunks.** Every topic is a circle split into segments: short lesson
+  chunks, flashcards (210 cards), a matching game, spot-the-mistake,
+  practice questions (168, with explanations, many in trace-the-code MFT style), a teach-back, and an interview
   challenge.
 - **Honest progress.** A segment turns green only for a chunk you actually
   finished. Rereading a green chunk is free and never takes progress away.
@@ -41,17 +41,25 @@ actually open every day.
   schedule, "Still shaky" brings it back tomorrow.
 - **Two paths, one curriculum.** Every topic is tagged with its ETS
   category and whether it is interview core, MFT-only, or both. The
-  Interview Path surfaces what interviews ask; the MFT Path regroups
-  everything by ETS category in test-weight order. Progress is shared.
+  Interview Path surfaces what interviews ask, including two
+  interview-only topics (Two Pointers & Sliding Window and Dynamic
+  Programming) that are labeled as such and stay off the MFT Path; the
+  MFT Path regroups the MFT material by ETS category in test-weight
+  order. Progress is shared.
 - **A finish line, not a guilt ledger.** Three small rounds is a complete
   day. After that the app tells you stopping is fine; another round is
   optional, never owed. Hearts refill daily and running out never locks
   you out of learning.
 - **Checkpoints** at the end of each level mix that level's questions with
   older topics, the way a real test does.
+- **Forgiving streak.** Finishing your quest on 7 days earns a streak
+  freeze (hold up to 2), and a freeze automatically covers a missed day,
+  so a rest day does not break the chain.
 - **Installable PWA.** Add it to your iPhone Home Screen and it opens like
   an app, works offline, and saves progress in your browser's localStorage.
   Nothing is uploaded anywhere; there is no account and no backend.
+  Progress can be exported to a JSON file and imported in another browser,
+  with a confirmation step before anything is overwritten.
 
 ## How free-text answers are graded
 

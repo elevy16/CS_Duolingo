@@ -15,6 +15,8 @@ import {
   loseHeart,
   gradeDeckSession,
   mixedReviewTopic,
+  exportProgress,
+  parseProgressImport,
   recordMixedReview,
   reviewDeck,
   rank,
@@ -87,7 +89,7 @@ function Confetti({ burst }: { burst: number }) {
     if (!canvas || !ctx) return;
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    const colors = ['#0aa06e', '#0f766e', '#b84a1b', '#6d4fc2', '#d99a16', '#be185d'];
+    const colors = ['#0aa06e', '#7c3aed', '#c2187a', '#a21caf', '#d61c69', '#b832e0'];
     const pieces = Array.from({ length: 90 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height * 0.3,
@@ -157,6 +159,8 @@ export default function App() {
     }
   };
   const [confettiBurst, setConfettiBurst] = useState(0);
+  const [pendingImport, setPendingImport] = useState<Progress | null>(null);
+  const [importError, setImportError] = useState('');
   const fireConfetti = () => setConfettiBurst((b) => b + 1);
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const [currentVisible, setCurrentVisible] = useState(true);
@@ -370,7 +374,15 @@ export default function App() {
         <h2>{topic.title}</h2>
         <p className="tag-row">
           <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
-          <span className="tag-chip">{audienceLabel(topicTags[topic.id]?.audience ?? 'both')}</span>
+          <span
+            className={
+              topicTags[topic.id]?.audience === 'interview'
+                ? 'tag-chip interview-only'
+                : 'tag-chip'
+            }
+          >
+            {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+          </span>
         </p>
         {celebration && <p className="banner celebration">{celebration}</p>}
         <p className="lesson-text">{topic.why}</p>
@@ -385,6 +397,12 @@ export default function App() {
           <p className="lesson-text">{topic.definition}</p>
           <p className="lesson-text">{topic.example}</p>
         </details>
+        {topicTags[topic.id]?.audience === 'interview' && (
+          <p className="hint interview-only-note">
+            Interview only: this pattern is interview prep, not MFT material,
+            so it stays off the MFT Path.
+          </p>
+        )}
         <h3>Chunks</h3>
         <p className="hint">Green means you actually did that chunk. Tap any chunk to play or reread it.</p>
         <div className="chunk-list">
@@ -425,13 +443,22 @@ export default function App() {
     >
       <SegmentedRing topic={topic} progress={progress} color={color} />
       <span className="topic-label">{topic.short}</span>
+      {topicTags[topic.id]?.audience === 'interview' && (
+        <span className="interview-only-label">interview only</span>
+      )}
       {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
     </button>
   );
 
   const checkpointNode = (unit: Unit) => {
     const checkpoint = progress.checkpoints[unit.id];
-    const unlocked = topicsInUnit(unit.id).every((t) => isTopicComplete(progress, t));
+    // Interview-only topics never gate a checkpoint, so adding them to a
+    // level cannot re-lock progress; a passed checkpoint stays passed.
+    const unlocked =
+      Boolean(checkpoint?.passed) ||
+      topicsInUnit(unit.id)
+        .filter((t) => topicTags[t.id]?.audience !== 'interview')
+        .every((t) => isTopicComplete(progress, t));
     return (
       <button
         className={
@@ -496,7 +523,8 @@ export default function App() {
             {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
           </div>
           <div className="stats-row">
-            <span>🔥 {streak(progress)}</span>
+            <span title="Day streak">🔥 {streak(progress)}</span>
+            <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
             <span>♥ {hearts}</span>
             <span>⭐ {progress.xp} XP</span>
           </div>
@@ -629,6 +657,85 @@ export default function App() {
               means a chunk you actually finished; delayed recall in reviews is
               the stronger claim.
             </p>
+            <p className="lesson-text">
+              Streak freezes: {progress.streakFreezes} held. Finish your
+              quest on 7 days to earn one, up to 2 at a time. A freeze
+              automatically covers a missed day, so a rest day does not
+              break your streak.
+            </p>
+            <div className="progress-transfer">
+              <button
+                className="secondary"
+                onClick={() => {
+                  const blob = new Blob([exportProgress(progress)], {
+                    type: 'application/json',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'cs-duolingo-progress.json';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                Export progress
+              </button>
+              <label className="secondary import-label">
+                Import progress
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="import-input"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    try {
+                      setPendingImport(parseProgressImport(await file.text()));
+                      setImportError('');
+                    } catch (err) {
+                      setPendingImport(null);
+                      setImportError(
+                        err instanceof Error ? err.message : 'That file could not be read.',
+                      );
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            {importError && <p className="hint import-error">{importError}</p>}
+            {pendingImport && (
+              <div className="reveal import-confirm">
+                <p className="lesson-text">
+                  Replace your current progress ({progress.xp} XP, {banked}{' '}
+                  topics banked) with the imported progress (
+                  {pendingImport.xp} XP,{' '}
+                  {
+                    topics.filter((t) => pendingImport.topics[t.id]?.bankedOn)
+                      .length
+                  }{' '}
+                  topics banked)? Your current progress will be overwritten.
+                </p>
+                <div className="button-row">
+                  <button
+                    className="secondary"
+                    onClick={() => setPendingImport(null)}
+                  >
+                    Keep mine
+                  </button>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setProgress(pendingImport);
+                      setPendingImport(null);
+                      setCelebration('Progress imported. Welcome back.');
+                    }}
+                  >
+                    Replace with import
+                  </button>
+                </div>
+              </div>
+            )}
             {progress.errors.filter((e) => !e.resolved).length > 0 && (
               <>
                 <h4>Error log</h4>
@@ -668,7 +775,8 @@ export default function App() {
             </p>
             <p className="lesson-text">
               Progress is saved only in this browser. Nothing is uploaded
-              anywhere.
+              anywhere. Export it from the Progress section above to move it
+              to another browser or keep a backup, and import it there.
             </p>
           </details>
         </div>

@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => ({
         description:
           'Learn computer science in small chunks: lessons, flashcards, practice, teach-backs, and spaced review.',
         theme_color: '#1b3a5c',
-        background_color: '#e8eef5',
+        background_color: '#eceef7',
         display: 'standalone',
         start_url: '.',
         scope: '.',

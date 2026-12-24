@@ -102,4 +102,10 @@ export interface Progress {
   mixedReviewDays: string[];
   /** ISO days on which a review-deck session counted as a quest round. */
   reviewDeckDays: string[];
+  /** Streak freeze tokens currently held (max 2). */
+  streakFreezes: number;
+  /** ISO days a freeze covered, so the streak survived a missed day. */
+  frozenDays: string[];
+  /** How many 7-quest-day freeze milestones have already been processed. */
+  freezeMilestonesAwarded: number;
 }

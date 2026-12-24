@@ -9,6 +9,9 @@ export const INITIAL_EASE = 2.5;
 export const MIN_EASE = 1.3;
 export const MAX_EASE = 3.0;
 export const MAX_REVIEW_INTERVAL = 60;
+/** Streak freezes: earn one per 7 quest-complete days, hold at most 2. */
+export const MAX_STREAK_FREEZES = 2;
+export const QUEST_DAYS_PER_FREEZE = 7;
 
 export function todayISO(now = new Date()): string {
   const y = now.getFullYear();
@@ -35,6 +38,9 @@ export function emptyProgress(): Progress {
     checkpoints: {},
     mixedReviewDays: [],
     reviewDeckDays: [],
+    streakFreezes: 0,
+    frozenDays: [],
+    freezeMilestonesAwarded: 0,
   };
 }
 
@@ -91,8 +97,53 @@ export function completeChunk(
 }
 
 export function recordRound(p: Progress, today = todayISO()): void {
+  // Coming back after a missed day: a held freeze covers the gap first,
+  // so today's round continues the streak instead of restarting it.
+  applyStreakFreezes(p, today);
   p.roundsByDay[today] = (p.roundsByDay[today] ?? 0) + 1;
   if (!p.activeDays.includes(today)) p.activeDays.push(today);
+  if (p.roundsByDay[today] === DAILY_ROUND_GOAL) {
+    // Quest just completed. Every 7 quest-complete days earns a freeze.
+    const questDays = Object.values(p.roundsByDay).filter(
+      (n) => n >= DAILY_ROUND_GOAL,
+    ).length;
+    const milestones = Math.floor(questDays / QUEST_DAYS_PER_FREEZE);
+    if (milestones > p.freezeMilestonesAwarded) {
+      p.streakFreezes = Math.min(
+        MAX_STREAK_FREEZES,
+        p.streakFreezes + (milestones - p.freezeMilestonesAwarded),
+      );
+      p.freezeMilestonesAwarded = milestones;
+    }
+  }
+}
+
+/**
+ * Cover missed days with held streak freezes, Duolingo-style, so a rest
+ * day (Shabbos, an exam day, a plain tired day) does not break the chain.
+ * A freeze is only spent when it actually bridges back to the existing
+ * streak: if the gap is longer than the freezes held, nothing is spent
+ * and the streak honestly ends. Mutates the passed progress object,
+ * which callers always clone first.
+ */
+export function applyStreakFreezes(p: Progress, today = todayISO()): void {
+  if (p.streakFreezes <= 0 || p.activeDays.length === 0) return;
+  const covered = new Set([...p.activeDays, ...p.frozenDays]);
+  const anchor = covered.has(today) ? today : addDays(today, -1);
+  // Most recent covered day at or before the anchor.
+  let cursor = anchor;
+  let missed = 0;
+  while (!covered.has(cursor)) {
+    missed += 1;
+    if (missed > p.streakFreezes) return; // gap too long; do not waste freezes
+    cursor = addDays(cursor, -1);
+  }
+  // Spend one freeze per missed day between that day and the anchor.
+  for (let i = 1; i <= missed; i += 1) {
+    const day = addDays(cursor, i);
+    if (!p.frozenDays.includes(day)) p.frozenDays.push(day);
+  }
+  p.streakFreezes -= missed;
 }
 
 export function roundsToday(p: Progress, today = todayISO()): number {
@@ -111,7 +162,7 @@ export function loseHeart(prev: Progress, today = todayISO()): Progress {
 
 /** Consecutive active days ending today, or yesterday if today is not done yet. */
 export function streak(p: Progress, today = todayISO()): number {
-  const days = new Set(p.activeDays);
+  const days = new Set([...p.activeDays, ...p.frozenDays]);
   let cursor = days.has(today) ? today : addDays(today, -1);
   let count = 0;
   while (days.has(cursor)) {
@@ -376,27 +427,95 @@ export function rank(xp: number): { title: string; nextAt: number | null } {
 const STORAGE_KEY = 'cs-duolingo-progress-v1';
 
 /**
- * Load saved progress, migrating older shapes forward. Version 1 progress
- * (fixed review ladder) gains adaptive ease/streak fields and the mixed
- * review log; nothing already earned is ever discarded.
+ * Migrate a parsed progress object of any known version to the current
+ * shape. Version 1 progress (fixed review ladder) gains adaptive
+ * ease/streak fields; later additions (mixed review, review deck, streak
+ * freezes) default in. Nothing already earned is ever discarded.
+ * Throws on anything that is not recognizably progress.
  */
-export function loadProgress(): Progress {
+export function migrateProgress(parsed: unknown): Progress {
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('That file does not contain CS Duolingo progress.');
+  }
+  const raw = parsed as Partial<Omit<Progress, 'version'>> & { version?: number };
+  if (raw.version !== 1 && raw.version !== 2) {
+    throw new Error('That progress file is from an unknown version.');
+  }
+  if (
+    typeof raw.xp !== 'number' ||
+    !raw.topics ||
+    typeof raw.topics !== 'object' ||
+    Array.isArray(raw.topics) ||
+    !Array.isArray(raw.activeDays)
+  ) {
+    throw new Error('That file does not contain CS Duolingo progress.');
+  }
+  const migrated: Progress = { ...emptyProgress(), ...raw, version: 2 };
+  migrated.errors = Array.isArray(raw.errors) ? raw.errors : [];
+  migrated.roundsByDay = raw.roundsByDay ?? {};
+  migrated.heartsByDay = raw.heartsByDay ?? {};
+  migrated.checkpoints = raw.checkpoints ?? {};
+  migrated.mixedReviewDays = raw.mixedReviewDays ?? [];
+  migrated.reviewDeckDays = raw.reviewDeckDays ?? [];
+  migrated.streakFreezes = Math.min(
+    MAX_STREAK_FREEZES,
+    Math.max(0, raw.streakFreezes ?? 0),
+  );
+  migrated.frozenDays = raw.frozenDays ?? [];
+  migrated.freezeMilestonesAwarded = raw.freezeMilestonesAwarded ?? 0;
+  for (const tp of Object.values(migrated.topics)) {
+    tp.ease = tp.ease ?? INITIAL_EASE;
+    tp.reviewStreak = tp.reviewStreak ?? 0;
+  }
+  return migrated;
+}
+
+export function loadProgress(today = todayISO()): Progress {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
-    const parsed = JSON.parse(raw) as Partial<Omit<Progress, 'version'>> & { version?: number };
-    if (parsed.version !== 1 && parsed.version !== 2) return emptyProgress();
-    const migrated: Progress = { ...emptyProgress(), ...parsed, version: 2 };
-    migrated.mixedReviewDays = parsed.mixedReviewDays ?? [];
-    migrated.reviewDeckDays = parsed.reviewDeckDays ?? [];
-    for (const tp of Object.values(migrated.topics)) {
-      tp.ease = tp.ease ?? INITIAL_EASE;
-      tp.reviewStreak = tp.reviewStreak ?? 0;
-    }
-    return migrated;
+    const p = migrateProgress(JSON.parse(raw));
+    // Opening the app after a missed day spends a freeze if one bridges
+    // the gap, so the streak shown is the forgiving one.
+    applyStreakFreezes(p, today);
+    return p;
   } catch {
     return emptyProgress();
   }
+}
+
+/** Serialize progress for download, wrapped so imports can recognize it. */
+export function exportProgress(p: Progress): string {
+  return JSON.stringify(
+    {
+      app: 'cs-duolingo',
+      kind: 'progress-export',
+      exportedAt: new Date().toISOString(),
+      progress: p,
+    },
+    null,
+    2,
+  );
+}
+
+/**
+ * Parse an exported progress file. Accepts the wrapped export format or a
+ * bare progress object, validates and migrates it, and throws a plain
+ * error for anything else. Never touches current progress: the caller
+ * confirms with the user before replacing anything.
+ */
+export function parseProgressImport(text: string): Progress {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('That file is not valid JSON, so it cannot be progress.');
+  }
+  const inner =
+    parsed && typeof parsed === 'object' && 'progress' in parsed
+      ? (parsed as { progress: unknown }).progress
+      : parsed;
+  return migrateProgress(inner);
 }
 
 export function saveProgress(p: Progress): void {

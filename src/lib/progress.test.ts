@@ -7,13 +7,17 @@ import {
   currentTopic,
   dueReviews,
   emptyProgress,
+  applyStreakFreezes,
+  exportProgress,
   gradeDeckSession,
   gradeReview,
   heartsToday,
   loadProgress,
   loseHeart,
   mixedReviewTopic,
+  parseProgressImport,
   recordMixedReview,
+  recordRound,
   recordError,
   reviewDeck,
   roundsToday,
@@ -261,5 +265,79 @@ describe('review deck', () => {
     expect(again.xp).toBe(next.xp);
     expect(again.topics['a'].reviewDue).toBe('2027-01-05');
     void a; void b;
+  });
+});
+
+
+describe('streak freezes', () => {
+  function questDay(p: ReturnType<typeof emptyProgress>, day: string) {
+    const next = structuredClone(p);
+    recordRound(next, day);
+    recordRound(next, day);
+    recordRound(next, day);
+    return next;
+  }
+
+  it('earns a freeze after 7 quest-complete days, capped at 2', () => {
+    let p = emptyProgress();
+    for (let i = 1; i <= 7; i++) p = questDay(p, `2027-01-0${i}`);
+    expect(p.streakFreezes).toBe(1);
+    for (let i = 8; i <= 21; i++) {
+      p = questDay(p, `2027-01-${String(i).padStart(2, '0')}`);
+    }
+    expect(p.streakFreezes).toBe(2); // capped, third milestone not stockpiled
+  });
+
+  it('a freeze covers a missed day so the streak survives', () => {
+    let p = emptyProgress();
+    p = completeChunk(p, topic, 'learn-1', '2027-01-01');
+    p = completeChunk(p, topic, 'teachback', '2027-01-02');
+    p.streakFreezes = 1;
+    // Jan 3 missed entirely; returning Jan 4 spends the freeze on Jan 3.
+    const back = structuredClone(p);
+    recordRound(back, '2027-01-04');
+    expect(back.frozenDays).toEqual(['2027-01-03']);
+    expect(back.streakFreezes).toBe(0);
+    expect(streak(back, '2027-01-04')).toBe(4);
+  });
+
+  it('does not waste freezes on a gap too long to bridge', () => {
+    let p = completeChunk(emptyProgress(), topic, 'learn-1', '2027-01-01');
+    p.streakFreezes = 1;
+    const later = structuredClone(p);
+    applyStreakFreezes(later, '2027-01-10');
+    expect(later.streakFreezes).toBe(1);
+    expect(later.frozenDays).toEqual([]);
+    expect(streak(later, '2027-01-10')).toBe(0);
+  });
+});
+
+describe('export and import progress', () => {
+  it('round-trips progress through export and import', () => {
+    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01');
+    p.streakFreezes = 1;
+    const restored = parseProgressImport(exportProgress(p));
+    expect(restored.xp).toBe(p.xp);
+    expect(restored.topics['hash-map'].bankedOn).toBe('2027-01-01');
+    expect(restored.streakFreezes).toBe(1);
+    expect(restored.version).toBe(2);
+  });
+
+  it('rejects invalid files instead of wiping progress', () => {
+    expect(() => parseProgressImport('not json')).toThrow();
+    expect(() => parseProgressImport('{"hello":"world"}')).toThrow();
+    expect(() => parseProgressImport('{"version":99,"xp":0,"topics":{},"activeDays":[]}')).toThrow();
+    expect(() => parseProgressImport('{"version":2,"xp":"lots","topics":{},"activeDays":[]}')).toThrow();
+  });
+
+  it('imports older progress and fills in new fields', () => {
+    const v1 = JSON.stringify({
+      version: 1, xp: 50, topics: {}, errors: [], activeDays: ['2027-01-01'],
+      roundsByDay: {}, heartsByDay: {}, checkpoints: {},
+    });
+    const restored = parseProgressImport(v1);
+    expect(restored.xp).toBe(50);
+    expect(restored.streakFreezes).toBe(0);
+    expect(restored.frozenDays).toEqual([]);
   });
 });

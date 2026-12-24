@@ -10,10 +10,10 @@ const styles = Object.values(
 describe('curriculum data', () => {
   it('ships the full curriculum with no personal progress attached', () => {
     expect(units).toHaveLength(6);
-    expect(topics).toHaveLength(41);
-    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(383);
-    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(158);
-    expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(198);
+    expect(topics).toHaveLength(43);
+    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(401);
+    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(168);
+    expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(210);
     for (const topic of topics) {
       expect(topic.chunks.length).toBeGreaterThanOrEqual(9);
       expect(topic.keyPoints.length).toBeGreaterThan(0);
@@ -29,7 +29,7 @@ describe('home screen', () => {
     expect(html).toContain('Hash Maps &amp; Sets');
     for (const unit of units) expect(html).toContain(unit.title);
     // Fresh learner: nothing banked, no green claimed.
-    expect(html.replace(/<!-- -->/g, '')).toContain('0 of 41 topics banked');
+    expect(html.replace(/<!-- -->/g, '')).toContain('0 of 43 topics banked');
   });
 });
 
@@ -47,7 +47,7 @@ describe('design batch', () => {
   it('rings render one separated segment per chunk', () => {
     const html = renderToString(<App />);
     const segments = html.match(/stroke-dasharray/g) ?? [];
-    expect(segments.length).toBe(383);
+    expect(segments.length).toBe(401);
     expect(html).toContain('stroke-linecap="butt"');
     expect(html).toContain('#b9c9da');
     // Exactly one current topic gets the larger ring.
@@ -67,8 +67,8 @@ describe('dark mode contrast', () => {
 });
 
 describe('topic tags and two paths', () => {
-  it('tags every one of the 41 topics with ETS category and audience', () => {
-    expect(Object.keys(topicTags)).toHaveLength(41);
+  it('tags every one of the 43 topics with ETS category and audience', () => {
+    expect(Object.keys(topicTags)).toHaveLength(43);
     const categories = new Set(ETS_ORDER.map((e) => e.category));
     for (const topic of topics) {
       const tags = topicTags[topic.id];
@@ -84,13 +84,16 @@ describe('topic tags and two paths', () => {
     expect(topicTags['digital-logic'].ets).toBe('Systems');
   });
 
-  it('interview path hides MFT-only topics, MFT path covers all 41', () => {
+  it('interview path hides MFT-only topics, MFT path hides interview-only', () => {
     const interview = topicsForPath(topics, 'interview');
     expect(interview.every((t) => topicTags[t.id].audience !== 'mft')).toBe(true);
     expect(interview.some((t) => t.id === 'hash-map')).toBe(true);
     expect(interview.some((t) => t.id === 'automata')).toBe(false);
+    expect(interview.some((t) => t.id === 'two-pointers-sliding-window')).toBe(true);
+    expect(interview.some((t) => t.id === 'dynamic-programming')).toBe(true);
     const mft = topicsForPath(topics, 'mft');
     expect(mft).toHaveLength(41);
+    expect(mft.every((t) => topicTags[t.id].audience !== 'interview')).toBe(true);
     // Heaviest ETS category (Programming) leads the MFT path.
     expect(topicTags[mft[0].id].ets).toBe('Programming');
   });
@@ -106,7 +109,7 @@ describe('topic tags and two paths', () => {
 describe('blueprint palette', () => {
   it('uses blueprint variables and keeps dark-mode inherit fix', () => {
     expect(styles).toContain('--navy: #1b3a5c');
-    expect(styles).toContain('background: #e8eef5');
+    expect(styles).toContain('background: #eceef7');
     expect(styles).toMatch(/button, input, textarea, select \{[^}]*color: inherit/);
     expect(styles).toContain('color-scheme: dark');
   });
@@ -137,5 +140,35 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).not.toMatch(/Continue[^<]*—/);
     expect(html).toContain('Review deck');
     expect(html).toContain('Learn a topic first');
+  });
+});
+
+
+describe('round 4: palette, interview-only topics, transfer, freezes', () => {
+  it('banners are a happy purple/pink family, no burnt/mustard/dull hues', () => {
+    const banned = ['#0f766e', '#b84a1b', '#96600a', '#4338ca', '#be185d'];
+    for (const unit of units) expect(banned).not.toContain(unit.color);
+    expect(units.map((u) => u.color)).toEqual([
+      '#7c3aed', '#c2187a', '#a21caf', '#d61c69', '#5b5bd6', '#b832e0',
+    ]);
+  });
+
+  it('interview-only topics have full chunks and are labeled on the path', () => {
+    for (const id of ['two-pointers-sliding-window', 'dynamic-programming']) {
+      const topic = topics.find((t) => t.id === id)!;
+      expect(topic.unit).toBe('algorithms');
+      expect(topicTags[id].audience).toBe('interview');
+      expect(topic.chunks.map((c) => c.kind)).toEqual([
+        'learn', 'learn', 'learn', 'flashcards', 'matching', 'spot',
+        'practice', 'teachback', 'interview',
+      ]);
+      expect(topic.questions.length).toBeGreaterThanOrEqual(4);
+      expect(topic.cards.length).toBeGreaterThanOrEqual(5);
+    }
+    const html = renderToString(<App />).replace(/<!-- -->/g, '');
+    expect(html).toContain('interview only');
+    expect(html).toContain('Export progress');
+    expect(html).toContain('Import progress');
+    expect(html).toContain('Streak freezes');
   });
 });

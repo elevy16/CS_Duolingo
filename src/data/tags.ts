@@ -54,6 +54,11 @@ export const topicTags: Record<string, TopicTags> = {
   sorting: { ets: 'Algorithms & Complexity', audience: 'both' },
   'algorithm-strategies': { ets: 'Algorithms & Complexity', audience: 'both' },
   'graph-algorithms': { ets: 'Algorithms & Complexity', audience: 'both' },
+  // Interview-only deep dives: patterns interviews ask constantly that the
+  // MFT outline does not name. Tagged Algorithms for completeness, but
+  // they never appear on the MFT Path.
+  'two-pointers-sliding-window': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'dynamic-programming': { ets: 'Algorithms & Complexity', audience: 'interview' },
   // Level 3 — programming and OOP.
   polymorphism: { ets: 'Programming', audience: 'both' },
   'oop-pillars': { ets: 'Programming', audience: 'both' },
@@ -97,7 +102,8 @@ export function topicsForPath(topics: Topic[], mode: PathMode): Topic[] {
   }
   if (mode === 'mft') {
     const order = new Map(ETS_ORDER.map((e, i) => [e.category, i]));
-    return [...topics].sort(
+    // Interview-only topics are not MFT material, so they stay off this path.
+    return topics.filter((t) => topicTags[t.id]?.audience !== 'interview').sort(
       (a, b) =>
         (order.get(topicTags[a.id]?.ets) ?? 99) -
         (order.get(topicTags[b.id]?.ets) ?? 99),
@@ -108,7 +114,7 @@ export function topicsForPath(topics: Topic[], mode: PathMode): Topic[] {
 
 export function audienceLabel(audience: Audience): string {
   return audience === 'interview'
-    ? 'Interview core'
+    ? 'Interview only'
     : audience === 'mft'
       ? 'MFT'
       : 'Interview + MFT';
