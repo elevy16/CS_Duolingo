@@ -1,5 +1,7 @@
 # CS Duolingo
 
+**Live app:** https://elevy16.github.io/CS_Duolingo/
+
 A Duolingo-style game for learning computer science in small, honest chunks.
 
 I built this while preparing for the ETS Computer Science Major Field Test
