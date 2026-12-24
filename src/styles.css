@@ -196,3 +196,75 @@ body { background: #f4f6f3; }
   .checkpoint-node.available .checkpoint-badge,
   .checkpoint-node.passed .checkpoint-badge { background: #f59e0b; color: #fff; }
 }
+
+/* --- Dark-mode contrast fix + desktop layout polish ---
+   Root cause of black-on-dark labels: buttons/form controls do not
+   inherit text color by default in Safari, and no color-scheme was
+   declared, so controls stayed light-themed while backgrounds went dark. */
+:root {
+  color-scheme: light;
+  --green-text: #15803d;
+  --card-shadow: 0 1px 2px rgba(31, 41, 55, 0.05), 0 8px 24px rgba(31, 41, 55, 0.06);
+}
+body { color: var(--ink); }
+button, input, textarea, select { color: inherit; font: inherit; }
+h1, .link-button, .banked, .quest-complete, .chunk-check { color: var(--green-text); }
+.secondary { color: var(--green-text); }
+.topic-label, .chunk-row, .choice, .match, .flashcard,
+.checkpoint-node, .reference summary, .stats-row { color: var(--ink); }
+.checkpoint-node.locked { color: var(--muted); }
+.unit-banner { box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.16); }
+.quest-card, .reference { box-shadow: var(--card-shadow); }
+.review-section {
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 16px; padding: 4px 16px 16px; margin: 0 0 16px;
+  box-shadow: var(--card-shadow);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #f3f6fb;
+    --muted: #a8b3c2;
+    --border: #2b3648;
+    --surface: #151d2e;
+    --soft: #1e293b;
+    --green-text: #4ade80;
+    --red: #f87171;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .primary:disabled { background: #334155; color: #94a3b8; }
+  .quest-bar { background: #2b3648; }
+  .checkpoint-badge { background: #2b3648; color: #a8b3c2; }
+}
+/* Desktop: tighter container, path panel fills its column, nodes travel
+   further and rings scale up so the main column feels designed. */
+@media (min-width: 900px) {
+  .page.home-page { max-width: 1000px; padding: 32px 24px 96px; }
+  .home-layout {
+    grid-template-columns: 308px minmax(0, 1fr);
+    column-gap: 28px;
+  }
+  .quest-card { padding: 20px; }
+  .path-column {
+    --travel: 1.85;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--card-shadow);
+    padding: 24px 28px 8px;
+  }
+  .path-column .unit { margin: 0 0 36px; }
+  .path-column .unit:last-child { margin-bottom: 12px; }
+  .unit-banner { padding: 16px 20px; border-radius: 14px; }
+  .path { gap: 22px; padding-top: 26px; }
+  .topic-node { width: 160px; }
+  .ring { width: 96px; height: 96px; }
+  .topic-node.current .ring { width: 118px; height: 118px; }
+  .topic-label { font-size: 15px; }
+  .topic-node.current .topic-label { font-size: 16px; }
+  .app-header h1 { font-size: 32px; }
+  .stats-row {
+    background: var(--surface); border: 2px solid var(--border);
+    border-radius: 999px; padding: 8px 16px; box-shadow: var(--card-shadow);
+  }
+}

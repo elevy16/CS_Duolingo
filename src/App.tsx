@@ -443,7 +443,7 @@ export default function App() {
                   key={topic.id}
                   ref={current?.id === topic.id ? currentRef : undefined}
                   className={current?.id === topic.id ? 'topic-node current' : 'topic-node'}
-                  style={{ transform: `translateX(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px)` }}
+                  style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
                   onClick={() => {
                     setCelebration('');
                     setView({ name: 'topic', topicId: topic.id });

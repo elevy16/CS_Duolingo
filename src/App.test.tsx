@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import App from './App';
 import { topics, units } from './data/curriculum';
+const styles = Object.values(
+  import.meta.glob('./styles.css', { query: '?raw', import: 'default', eager: true }),
+)[0] as string;
 
 describe('curriculum data', () => {
   it('ships the full curriculum with no personal progress attached', () => {
@@ -48,5 +51,16 @@ describe('design batch', () => {
     expect(html).toContain('#c3cad4');
     // Exactly one current topic gets the larger ring.
     expect(html.match(/topic-node current/g)).toHaveLength(1);
+  });
+});
+
+describe('dark mode contrast', () => {
+  it('buttons and form controls inherit themed text color', () => {
+    // Regression: Safari buttons default to black text, which was
+    // unreadable on dark-mode backgrounds (black-on-dark labels).
+    expect(styles).toMatch(/button, input, textarea, select \{[^}]*color: inherit/);
+    expect(styles).toContain('color-scheme: light');
+    expect(styles).toContain('color-scheme: dark');
+    expect(styles).toMatch(/\.topic-label,[^}]*color: var\(--ink\)/);
   });
 });
