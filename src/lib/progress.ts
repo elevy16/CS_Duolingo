@@ -4,6 +4,11 @@ export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
 export const HEARTS_PER_DAY = 5;
 export const REVIEW_INTERVALS = [1, 3, 7, 14, 30, 60];
+/** Adaptive review: intervals grow by a per-topic ease factor, Duolingo-style. */
+export const INITIAL_EASE = 2.5;
+export const MIN_EASE = 1.3;
+export const MAX_EASE = 3.0;
+export const MAX_REVIEW_INTERVAL = 60;
 
 export function todayISO(now = new Date()): string {
   const y = now.getFullYear();
@@ -20,7 +25,7 @@ export function addDays(iso: string, days: number): string {
 
 export function emptyProgress(): Progress {
   return {
-    version: 1,
+    version: 2,
     xp: 0,
     topics: {},
     errors: [],
@@ -28,6 +33,7 @@ export function emptyProgress(): Progress {
     roundsByDay: {},
     heartsByDay: {},
     checkpoints: {},
+    mixedReviewDays: [],
   };
 }
 
@@ -40,6 +46,8 @@ function topicProgress(p: Progress, topicId: string): TopicProgress {
       timesReviewed: 0,
       shaky: false,
       bankedOn: null,
+      ease: INITIAL_EASE,
+      reviewStreak: 0,
     };
   }
   return p.topics[topicId];
@@ -138,6 +146,14 @@ export function dueReviews(
     .slice(0, cap);
 }
 
+/**
+ * Grade a spaced review with a per-topic adaptive interval, modeled on how
+ * Duolingo schedules against estimated memory half-life: the interval is
+ * multiplied by this topic's ease factor, clean recalls raise the ease so
+ * solid topics stretch out fast, and misses shrink the ease and bring the
+ * topic back tomorrow. Passing a review that was overdue stretches a
+ * little further, because recalling after a longer gap is stronger proof.
+ */
 export function gradeReview(
   prev: Progress,
   topic: Topic,
@@ -148,17 +164,57 @@ export function gradeReview(
   const tp = topicProgress(p, topic.id);
   tp.timesReviewed += 1;
   if (passed) {
-    const idx = REVIEW_INTERVALS.indexOf(tp.reviewIntervalDays);
-    tp.reviewIntervalDays =
-      REVIEW_INTERVALS[Math.min(idx + 1, REVIEW_INTERVALS.length - 1)];
+    const overdue = tp.reviewDue !== null && tp.reviewDue < today;
+    const growth = tp.ease * (overdue ? 1.2 : 1);
+    tp.reviewIntervalDays = Math.min(
+      MAX_REVIEW_INTERVAL,
+      Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * growth)),
+    );
+    tp.ease = Math.min(MAX_EASE, tp.ease + 0.15);
+    tp.reviewStreak += 1;
     tp.shaky = false;
     p.xp += 15;
   } else {
-    tp.reviewIntervalDays = REVIEW_INTERVALS[0];
+    tp.reviewIntervalDays = 1;
+    tp.ease = Math.max(MIN_EASE, tp.ease - 0.3);
+    tp.reviewStreak = 0;
     tp.shaky = true;
   }
   tp.reviewDue = addDays(today, tp.reviewIntervalDays);
   recordRound(p, today);
+  return p;
+}
+
+/**
+ * The mixed daily round: interleaved retrieval from older banked topics,
+ * shakiest and longest-waiting first. Returns null for a brand-new learner
+ * with nothing banked yet, or once today's mixed round is done.
+ */
+export function mixedReviewTopic(
+  p: Progress,
+  topics: Topic[],
+  today = todayISO(),
+): Topic | null {
+  if (p.mixedReviewDays.includes(today)) return null;
+  const candidates = topics.filter((t) => {
+    const tp = p.topics[t.id];
+    return tp?.bankedOn && tp.bankedOn < today;
+  });
+  if (candidates.length === 0) return null;
+  return [...candidates].sort((a, b) => {
+    const ta = p.topics[a.id];
+    const tb = p.topics[b.id];
+    return (
+      Number(tb.shaky) - Number(ta.shaky) ||
+      (ta.reviewDue ?? '9999').localeCompare(tb.reviewDue ?? '9999') ||
+      ta.ease - tb.ease
+    );
+  })[0];
+}
+
+export function recordMixedReview(prev: Progress, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  if (!p.mixedReviewDays.includes(today)) p.mixedReviewDays.push(today);
   return p;
 }
 
@@ -222,12 +278,24 @@ export function rank(xp: number): { title: string; nextAt: number | null } {
 
 const STORAGE_KEY = 'cs-duolingo-progress-v1';
 
+/**
+ * Load saved progress, migrating older shapes forward. Version 1 progress
+ * (fixed review ladder) gains adaptive ease/streak fields and the mixed
+ * review log; nothing already earned is ever discarded.
+ */
 export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
-    const parsed = JSON.parse(raw) as Progress;
-    return parsed.version === 1 ? { ...emptyProgress(), ...parsed } : emptyProgress();
+    const parsed = JSON.parse(raw) as Partial<Omit<Progress, 'version'>> & { version?: number };
+    if (parsed.version !== 1 && parsed.version !== 2) return emptyProgress();
+    const migrated: Progress = { ...emptyProgress(), ...parsed, version: 2 };
+    migrated.mixedReviewDays = parsed.mixedReviewDays ?? [];
+    for (const tp of Object.values(migrated.topics)) {
+      tp.ease = tp.ease ?? INITIAL_EASE;
+      tp.reviewStreak = tp.reviewStreak ?? 0;
+    }
+    return migrated;
   } catch {
     return emptyProgress();
   }

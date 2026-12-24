@@ -19,7 +19,7 @@ actually open every day.
   material comes first and the MFT-only topics come last.
 - **383 chunks.** Every topic is a circle split into segments: short lesson
   chunks, flashcards (198 cards), a matching game, spot-the-mistake,
-  practice questions (96, with explanations), a teach-back, and an interview
+  practice questions (158, with explanations, many in trace-the-code MFT style), a teach-back, and an interview
   challenge.
 - **Honest progress.** A segment turns green only for a chunk you actually
   finished. Rereading a green chunk is free and never takes progress away.
@@ -30,10 +30,17 @@ actually open every day.
 - **Teach-back, not recitation.** Chunks end with one short question you can
   answer out loud (Web Speech API microphone, with an editable transcript)
   or by typing. Passing a topic's teach-back banks it.
-- **Spaced review with a cap.** Banked topics come back tomorrow, then in
-  3 days, a week, and further out. The daily queue is capped at three,
-  shakiest first, so reviews never pile up into debt. Misses go to an error
-  log and flag the topic as a weak spot until you clear them.
+- **Adaptive spaced review with a cap.** Each banked topic has its own
+  memory-strength estimate: clean recalls stretch the gap further, shaky
+  ones bring it back sooner, the same idea behind Duolingo's half-life
+  model. The daily queue is capped at three, shakiest first, so reviews
+  never pile up into debt, and one round a day is a mixed review drawn
+  from older topics. Misses go to an error log and flag the topic as a
+  weak spot until you clear them.
+- **Two paths, one curriculum.** Every topic is tagged with its ETS
+  category and whether it is interview core, MFT-only, or both. The
+  Interview Path surfaces what interviews ask; the MFT Path regroups
+  everything by ETS category in test-weight order. Progress is shared.
 - **A finish line, not a guilt ledger.** Three small rounds is a complete
   day. After that the app tells you stopping is fine; another round is
   optional, never owed. Hearts refill daily and running out never locks

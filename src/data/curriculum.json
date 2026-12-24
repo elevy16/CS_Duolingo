@@ -5,8 +5,8 @@
    "level": 1,
    "title": "Storage Structures",
    "tagline": "How computers hold onto things, and how fast they can find them again.",
-   "color": "#16a34a",
-   "dark": "#14532d",
+   "color": "#24507e",
+   "dark": "#16324f",
    "checkpointTopicIds": [
     "hash-map",
     "linked-list",
@@ -22,8 +22,8 @@
    "level": 2,
    "title": "Algorithms",
    "tagline": "Recipes for solving problems, and how to tell a fast recipe from a slow one.",
-   "color": "#0284c7",
-   "dark": "#0c4a6e",
+   "color": "#1f6f78",
+   "dark": "#12454b",
    "checkpointTopicIds": [
     "big-o",
     "recursion",
@@ -40,8 +40,8 @@
    "level": 3,
    "title": "Programming and OOP",
    "tagline": "How programs are organized, and what is really happening in memory while they run.",
-   "color": "#9333ea",
-   "dark": "#581c87",
+   "color": "#3a5a8c",
+   "dark": "#22395c",
    "checkpointTopicIds": [
     "polymorphism",
     "oop-pillars",
@@ -59,8 +59,8 @@
    "level": 4,
    "title": "Web, Data, and Systems",
    "tagline": "Databases, APIs, and the operating system underneath everything you build.",
-   "color": "#ea580c",
-   "dark": "#7c2d12",
+   "color": "#4a6a8a",
+   "dark": "#2c435c",
    "checkpointTopicIds": [
     "sql",
     "web-apis",
@@ -75,8 +75,8 @@
    "level": 5,
    "title": "The MFT Deep End",
    "tagline": "The MFT-only topics for the final stretch for the final stretch of MFT prep.",
-   "color": "#db2777",
-   "dark": "#831843",
+   "color": "#33415e",
+   "dark": "#1e2739",
    "checkpointTopicIds": [
     "logic-sets",
     "discrete-math",
@@ -99,8 +99,8 @@
    "level": 6,
    "title": "Completing the MFT Map",
    "tagline": "The rest of the ETS outline, so no category on the test is a surprise. MFT-only, for for the final stretch of MFT prep.",
-   "color": "#0f766e",
-   "dark": "#134e4a",
+   "color": "#2e7d6b",
+   "dark": "#1a4d41",
    "checkpointTopicIds": [
     "relations-and-proofs",
     "probability-and-number-theory",
@@ -227,6 +227,28 @@
      ],
      "answer": 0,
      "explanation": "That is a collision, and chaining stores both entries at the shared location so a lookup checks the short chain for the exact key. When collisions get frequent as the load factor rises, the table grows and rehashes everything into the bigger space."
+    },
+    {
+     "q": "Trace this pseudocode. counts is an empty hash map.\nfor word in [\"a\", \"b\", \"a\", \"a\", \"b\"]:\n    counts[word] = counts.get(word, 0) + 1\nWhat is counts[\"a\"] at the end?",
+     "choices": [
+      "1",
+      "2",
+      "3",
+      "5"
+     ],
+     "answer": 2,
+     "explanation": "The letter a appears three times in the list, so its count is incremented three times and ends at 3. The hash map remembers the running total for each key."
+    },
+    {
+     "q": "A hash table has 10 buckets and stores 8 items. What is its load factor?",
+     "choices": [
+      "0.08",
+      "0.8",
+      "1.25",
+      "8"
+     ],
+     "answer": 1,
+     "explanation": "Load factor is items divided by buckets, so 8 divided by 10 is 0.8. A high load factor means more collisions, which is why tables grow and rehash."
     }
    ],
    "spot": {
@@ -386,6 +408,28 @@
      ],
      "answer": 1,
      "explanation": "The copying happens rarely, because each doubling buys room for as many new items as the list already holds. Spread over all the cheap appends in between, the average cost per append stays constant, which is what amortized means."
+    },
+    {
+     "q": "A singly linked list is A -> B -> C -> D. You have a reference only to the head, A. Which operation is O(1)?",
+     "choices": [
+      "Deleting D",
+      "Inserting a new node right after A",
+      "Finding C",
+      "Reversing the list"
+     ],
+     "answer": 1,
+     "explanation": "Inserting after A only rewires two pointers, so it is O(1). Anything involving C or D first requires walking the list from the head."
+    },
+    {
+     "q": "Trace: head points to 5 -> 9 -> 2. You run: newNode.next = head; head = newNode, where newNode holds 7. What is the list now?",
+     "choices": [
+      "7 -> 5 -> 9 -> 2",
+      "5 -> 7 -> 9 -> 2",
+      "5 -> 9 -> 2 -> 7",
+      "7 -> 9 -> 2"
+     ],
+     "answer": 0,
+     "explanation": "The new node points at the old head and then becomes the head, so 7 is first and nothing is lost. Doing it in the other order would orphan the rest of the list."
     }
    ],
    "spot": {
@@ -519,6 +563,28 @@
      ],
      "answer": 1,
      "explanation": "The undo button behaves like a stack because your most recent action is the first one undone. That last in, first out order is the defining rule of a stack."
+    },
+    {
+     "q": "Trace a stack: push 4, push 7, pop, push 9, push 1, pop. What is on top now?",
+     "choices": [
+      "4",
+      "7",
+      "9",
+      "1"
+     ],
+     "answer": 2,
+     "explanation": "After the pushes and pops the stack holds 4, 9 from bottom to top, so 9 is on top. A stack always removes the most recently pushed item."
+    },
+    {
+     "q": "A printer processes jobs in the order they arrived, and a browser Back button returns to the most recent page. Which pairing is correct?",
+     "choices": [
+      "Printer: stack, Back button: queue",
+      "Printer: queue, Back button: stack",
+      "Both are stacks",
+      "Both are queues"
+     ],
+     "answer": 1,
+     "explanation": "First-come-first-served is a queue, which fits the printer. Most-recent-first is a stack, which fits the Back button."
     }
    ],
    "spot": {
@@ -646,6 +712,28 @@
      ],
      "answer": 2,
      "explanation": "The topmost node is called the root, and every search or walk through the tree begins there. Nodes with no children are called leaves."
+    },
+    {
+     "q": "A binary search tree contains 10 at the root, 5 on the left, 15 on the right, and 12 as the left child of 15. Searching for 12, which nodes do you visit?",
+     "choices": [
+      "10, 5, 12",
+      "10, 15, 12",
+      "15, 12",
+      "10, 15"
+     ],
+     "answer": 1,
+     "explanation": "12 is greater than 10, so go right to 15; 12 is less than 15, so go left to 12. Each comparison discards half the remaining tree."
+    },
+    {
+     "q": "A full binary tree has 7 leaves. How many internal nodes does it have?",
+     "choices": [
+      "6",
+      "7",
+      "8",
+      "14"
+     ],
+     "answer": 0,
+     "explanation": "In a full binary tree, internal nodes are always one fewer than leaves, so 7 leaves means 6 internal nodes."
     }
    ],
    "spot": {
@@ -773,6 +861,28 @@
      ],
      "answer": 2,
      "explanation": "Breadth-first search relies on a queue, because nodes should be visited in the order they were discovered. That first in, first out order is what keeps the search moving level by level."
+    },
+    {
+     "q": "A tree has root A, left child B, right child C, and B has left child D. What is the inorder traversal?",
+     "choices": [
+      "A, B, D, C",
+      "D, B, A, C",
+      "B, D, A, C",
+      "D, B, C, A"
+     ],
+     "answer": 1,
+     "explanation": "Inorder visits left subtree, then root, then right subtree: D, then B, then A, then C."
+    },
+    {
+     "q": "Which traversal uses a queue and visits nodes level by level?",
+     "choices": [
+      "Preorder",
+      "Inorder",
+      "Breadth-first search",
+      "Postorder"
+     ],
+     "answer": 2,
+     "explanation": "Breadth-first search uses a queue, so every node at one level is visited before any node at the next level down."
     }
    ],
    "spot": {
@@ -900,6 +1010,28 @@
      ],
      "answer": 1,
      "explanation": "It is a weighted graph, because the cities are nodes, the roads are edges, and each edge carries a number, its length. Navigation apps search exactly this kind of graph for the shortest route."
+    },
+    {
+     "q": "An undirected graph has vertices A, B, C, D and edges A-B, B-C, C-A, C-D. What is the degree of C?",
+     "choices": [
+      "2",
+      "3",
+      "4",
+      "1"
+     ],
+     "answer": 1,
+     "explanation": "C touches edges B-C, C-A, and C-D, so its degree is 3."
+    },
+    {
+     "q": "A graph is stored as an adjacency matrix with 1,000 vertices. Roughly how many entries does the matrix have?",
+     "choices": [
+      "1,000",
+      "10,000",
+      "1,000,000",
+      "It depends only on the edges"
+     ],
+     "answer": 2,
+     "explanation": "An adjacency matrix has one entry for every pair of vertices, so 1,000 vertices means 1,000,000 entries even if the graph has few edges. That is why sparse graphs use adjacency lists."
     }
    ],
    "spot": {
@@ -1031,6 +1163,28 @@
      ],
      "answer": 3,
      "explanation": "O(log n) grows slowest among these choices because the problem is cut in half at every step. Doubling the input adds only about one extra step."
+    },
+    {
+     "q": "Trace the running time: for i in range(n): for j in range(n): print(i, j). How many times does print run, and what is the Big O?",
+     "choices": [
+      "n times, O(n)",
+      "2n times, O(n)",
+      "n squared times, O(n^2)",
+      "n log n times, O(n log n)"
+     ],
+     "answer": 2,
+     "explanation": "The inner loop runs n times for each of the n outer iterations, so print runs n squared times, which is O(n^2)."
+    },
+    {
+     "q": "An algorithm takes 2 seconds on 1,000 items and is O(n log n). Roughly how long on 2,000 items?",
+     "choices": [
+      "About 2 seconds",
+      "About 4.4 seconds",
+      "About 8 seconds",
+      "About 20 seconds"
+     ],
+     "answer": 1,
+     "explanation": "Doubling n slightly more than doubles n log n work, so expect a bit over 4 seconds, not 8. Quadratic growth would have quadrupled it."
     }
    ],
    "spot": {
@@ -1158,6 +1312,28 @@
      ],
      "answer": 2,
      "explanation": "It recurses until the stack overflows, because every call adds another paused call to the stack and none of them ever finish. A base case only helps if each call moves closer to it."
+    },
+    {
+     "q": "Trace f(n): if n == 0: return 0; return n + f(n - 1). What is f(4)?",
+     "choices": [
+      "4",
+      "6",
+      "10",
+      "24"
+     ],
+     "answer": 2,
+     "explanation": "f(4) = 4 + 3 + 2 + 1 + 0 = 10. Each call waits for the smaller call beneath it, then adds its own n."
+    },
+    {
+     "q": "What goes wrong if a recursive function never reaches its base case?",
+     "choices": [
+      "It returns 0",
+      "The call stack grows until it overflows",
+      "It becomes a loop automatically",
+      "Nothing, it just runs slower"
+     ],
+     "answer": 1,
+     "explanation": "Every call adds a stack frame that never returns, so memory fills and the program crashes with a stack overflow."
     }
    ],
    "spot": {
@@ -1289,6 +1465,28 @@
      ],
      "answer": 0,
      "explanation": "About twenty checks are enough, because each check halves what remains and two to the twentieth power is about a million. That halving is exactly what O(log n) means."
+    },
+    {
+     "q": "Binary search for 7 in [1, 3, 5, 7, 9, 11, 13]. Which value is checked first?",
+     "choices": [
+      "1",
+      "5",
+      "7",
+      "13"
+     ],
+     "answer": 2,
+     "explanation": "The middle of seven elements is index 3, which holds 7, so it is found on the first check."
+    },
+    {
+     "q": "Binary search requires which precondition?",
+     "choices": [
+      "The data fits in cache",
+      "The data is sorted",
+      "The data has no duplicates",
+      "The data is stored in a linked list"
+     ],
+     "answer": 1,
+     "explanation": "Binary search discards half the data based on one comparison, which only works when the data is sorted. Duplicates are fine."
     }
    ],
    "spot": {
@@ -1440,6 +1638,28 @@
      ],
      "answer": 1,
      "explanation": "That property is stability, because equal items keep their original relative order. Merge sort is stable, while quick sort usually is not, which matters when you sort by one field after another."
+    },
+    {
+     "q": "After one full pass of bubble sort (largest bubbles to the end) on [5, 1, 4, 2], what is the list?",
+     "choices": [
+      "[1, 4, 2, 5]",
+      "[1, 2, 4, 5]",
+      "[5, 1, 4, 2]",
+      "[1, 5, 4, 2]"
+     ],
+     "answer": 0,
+     "explanation": "Swapping each out-of-order neighbor pair gives 1, 4, 2, then 5 settles at the end: [1, 4, 2, 5]. One pass guarantees only the last position."
+    },
+    {
+     "q": "Merge sort on 8 elements splits into halves. How many levels of splitting until pieces of size 1?",
+     "choices": [
+      "2",
+      "3",
+      "4",
+      "8"
+     ],
+     "answer": 1,
+     "explanation": "8 splits to 4, then 2, then 1, which is 3 levels. That log n depth is why merge sort is O(n log n)."
     }
    ],
    "spot": {
@@ -1573,6 +1793,17 @@
      ],
      "answer": 1,
      "explanation": "Code written for a general type keeps working when new subtypes appear, because each subtype brings its own behavior. You extend the program by adding classes instead of rewriting old code."
+    },
+    {
+     "q": "A variable of type Animal holds a Dog object, and both define speak(). Calling animal.speak() runs which version?",
+     "choices": [
+      "Animal's, because of the variable type",
+      "Dog's, because of the actual object",
+      "Neither, it is a compile error",
+      "Both, one after the other"
+     ],
+     "answer": 1,
+     "explanation": "This is dynamic dispatch: the method that runs is chosen by the real object at runtime, which is the heart of polymorphism."
     }
    ],
    "spot": {
@@ -1728,6 +1959,17 @@
      ],
      "answer": 0,
      "explanation": "A class is the blueprint describing what every instance has, and an object is one instance with its own actual values. The constructor runs when the object is created and sets up its starting state."
+    },
+    {
+     "q": "A BankAccount class keeps its balance private and only allows changes through deposit() and withdraw(). Which pillar is this?",
+     "choices": [
+      "Inheritance",
+      "Encapsulation",
+      "Polymorphism",
+      "Abstraction of hardware"
+     ],
+     "answer": 1,
+     "explanation": "Hiding internal state behind controlled methods is encapsulation. It stops outside code from putting the object into an invalid state."
     }
    ],
    "spot": {
@@ -1845,7 +2087,7 @@
    ],
    "questions": [
     {
-     "q": "In ETS pseudocode, what does x \u2190 5 mean?",
+     "q": "In ETS pseudocode, what does x ← 5 mean?",
      "choices": [
       "x is less than 5",
       "Store 5 in the variable x",
@@ -1865,6 +2107,28 @@
      ],
      "answer": 2,
      "explanation": "Total becomes 1 after the first addition, then 3, then 6. Tracing each step in order is what keeps the answer honest."
+    },
+    {
+     "q": "Trace: x = 3; y = 5; x = x + y; y = x - y; x = x - y. What are x and y at the end?",
+     "choices": [
+      "x = 3, y = 5",
+      "x = 5, y = 3",
+      "x = 8, y = 3",
+      "x = 5, y = 8"
+     ],
+     "answer": 1,
+     "explanation": "x becomes 8, then y = 8 - 5 = 3, then x = 8 - 3 = 5. The values have swapped without a temporary variable."
+    },
+    {
+     "q": "Trace: total = 0; for i from 1 to 4: if i is even: total = total + i. What is total?",
+     "choices": [
+      "4",
+      "6",
+      "10",
+      "2"
+     ],
+     "answer": 1,
+     "explanation": "Only 2 and 4 are even, so total ends at 6."
     }
    ],
    "spot": {
@@ -1992,6 +2256,17 @@
      ],
      "answer": 1,
      "explanation": "A reference stores the address where the object lives, like a note with a shelf number. Following that address is how the program reaches the object itself."
+    },
+    {
+     "q": "A function calls itself 1,000 times before returning. Where do those 1,000 waiting calls live?",
+     "choices": [
+      "The heap",
+      "The call stack",
+      "The disk",
+      "Registers only"
+     ],
+     "answer": 1,
+     "explanation": "Each call gets a stack frame holding its local variables and return address. That is why deep recursion risks a stack overflow."
     }
    ],
    "spot": {
@@ -2139,6 +2414,28 @@
      ],
      "answer": 0,
      "explanation": "Grouping by student collapses each student's lesson rows into one group, and COUNT summarizes how many rows each group holds. WHERE filters individual rows before grouping, which is why HAVING exists for filtering groups afterward."
+    },
+    {
+     "q": "Tables: Students(id, name) has 3 rows. Enrollments(student_id, course) has 5 rows, all matching a student. SELECT * FROM Students JOIN Enrollments ON Students.id = Enrollments.student_id returns how many rows?",
+     "choices": [
+      "3",
+      "5",
+      "8",
+      "15"
+     ],
+     "answer": 1,
+     "explanation": "An inner join produces one row per matching pair. Each of the 5 enrollments matches exactly one student, so there are 5 rows."
+    },
+    {
+     "q": "Which query finds students with more than 2 enrollments?",
+     "choices": [
+      "SELECT student_id FROM Enrollments WHERE COUNT(*) > 2",
+      "SELECT student_id FROM Enrollments GROUP BY student_id HAVING COUNT(*) > 2",
+      "SELECT student_id FROM Enrollments ORDER BY COUNT(*) > 2",
+      "SELECT DISTINCT student_id FROM Enrollments"
+     ],
+     "answer": 1,
+     "explanation": "Filtering on an aggregate needs HAVING after GROUP BY. WHERE runs before grouping and cannot see COUNT(*)."
     }
    ],
    "spot": {
@@ -2292,6 +2589,28 @@
      ],
      "answer": 1,
      "explanation": "PUT is idempotent, meaning repeating it has the same effect as doing it once. POST is not idempotent, because sending a creation request twice can create two records."
+    },
+    {
+     "q": "A client requests a page that does not exist. Which HTTP status code should the server return?",
+     "choices": [
+      "200",
+      "301",
+      "404",
+      "500"
+     ],
+     "answer": 2,
+     "explanation": "404 means Not Found: the server understood the request but the resource does not exist. 500 means the server itself failed."
+    },
+    {
+     "q": "Which HTTP method is idempotent, meaning repeating it has the same effect as doing it once?",
+     "choices": [
+      "POST",
+      "PUT",
+      "Neither POST nor PUT",
+      "Both POST and PUT"
+     ],
+     "answer": 1,
+     "explanation": "PUT replaces a resource with the same content each time, so repeating it changes nothing further. POST typically creates a new resource each time."
     }
    ],
    "spot": {
@@ -2425,6 +2744,17 @@
      ],
      "answer": 1,
      "explanation": "That is a race condition, because the outcome depends on which thread happens to win the race to the shared data. Locks exist to make such updates take turns safely."
+    },
+    {
+     "q": "Two threads in one process both increment a shared counter 1,000 times without locking, and the final value is 1,742. What happened?",
+     "choices": [
+      "The counter overflowed",
+      "A race condition lost some increments",
+      "Threads cannot share memory",
+      "The CPU was too slow"
+     ],
+     "answer": 1,
+     "explanation": "Increment is read, add, write. When threads interleave, one overwrites the other's update, so increments are lost. That is a race condition."
     }
    ],
    "spot": {
@@ -2552,6 +2882,28 @@
      ],
      "answer": 1,
      "explanation": "The intersection contains only the elements that appear in both sets. The union is the operation that collects everything in either one."
+    },
+    {
+     "q": "Set A = {1, 2, 3} and set B = {3, 4}. What is A intersect B?",
+     "choices": [
+      "{1, 2, 3, 4}",
+      "{3}",
+      "{1, 2}",
+      "Empty set"
+     ],
+     "answer": 1,
+     "explanation": "The intersection keeps only elements in both sets, which is just 3."
+    },
+    {
+     "q": "P is true and Q is false. What is P AND (NOT Q)?",
+     "choices": [
+      "True",
+      "False",
+      "Undefined",
+      "Depends on P"
+     ],
+     "answer": 0,
+     "explanation": "NOT Q is true, and true AND true is true."
     }
    ],
    "spot": {
@@ -2679,6 +3031,28 @@
      ],
      "answer": 1,
      "explanation": "There are six outfits, because combined choices multiply, and three times two is six. Addition would be for choosing one item or the other, not both together."
+    },
+    {
+     "q": "How many ways can 4 students be arranged in a line?",
+     "choices": [
+      "4",
+      "12",
+      "16",
+      "24"
+     ],
+     "answer": 3,
+     "explanation": "There are 4 choices for first place, then 3, then 2, then 1, which is 4 factorial, or 24."
+    },
+    {
+     "q": "In an induction proof, what does the inductive step show?",
+     "choices": [
+      "The statement is true for n = 1",
+      "If the statement holds for k, it holds for k + 1",
+      "The statement holds for all even n",
+      "The statement is false for large n"
+     ],
+     "answer": 1,
+     "explanation": "The base case starts the chain, and the inductive step shows each case implies the next, covering every n."
     }
    ],
    "spot": {
@@ -2806,6 +3180,17 @@
      ],
      "answer": 1,
      "explanation": "NP-complete problems are the hardest in NP, so a fast algorithm for any one of them would unlock fast algorithms for all of them. That is why they are treated as practically hard."
+    },
+    {
+     "q": "A problem is in NP. What does that guarantee?",
+     "choices": [
+      "It can be solved in polynomial time",
+      "A proposed solution can be verified in polynomial time",
+      "It cannot be solved at all",
+      "It needs exponential space"
+     ],
+     "answer": 1,
+     "explanation": "NP means solutions are checkable quickly, not necessarily findable quickly. Whether every NP problem is also in P is the open P vs NP question."
     }
    ],
    "spot": {
@@ -2933,6 +3318,17 @@
      ],
      "answer": 2,
      "explanation": "Balanced parentheses of any depth need counting, which requires memory beyond a finite set of states. That is why a stack-based machine is needed for that job."
+    },
+    {
+     "q": "A deterministic finite automaton is in state q1 reading input 0, and its transition table says delta(q1, 0) = q2. What happens?",
+     "choices": [
+      "It might stay in q1 or move to q2",
+      "It moves to q2, the only possible next state",
+      "It halts and accepts",
+      "It pushes q2 on a stack"
+     ],
+     "answer": 1,
+     "explanation": "Deterministic means exactly one next state for each state and input symbol, so it moves to q2. A stack belongs to a pushdown automaton."
     }
    ],
    "spot": {
@@ -3060,6 +3456,28 @@
      ],
      "answer": 1,
      "explanation": "Cache keeps recently used data close to the CPU, because main memory cannot keep up with how fast the CPU works. Programs tend to reuse recent data, so the cache usually has what is needed."
+    },
+    {
+     "q": "A CPU repeatedly fetches an instruction, decodes it, and executes it. Which register holds the address of the next instruction?",
+     "choices": [
+      "The accumulator",
+      "The program counter",
+      "The stack pointer",
+      "The instruction cache"
+     ],
+     "answer": 1,
+     "explanation": "The program counter points at the next instruction to fetch, and jumps work by changing its value."
+    },
+    {
+     "q": "Which memory is fastest but smallest?",
+     "choices": [
+      "RAM",
+      "SSD",
+      "CPU cache",
+      "Hard disk"
+     ],
+     "answer": 2,
+     "explanation": "Cache sits closest to the CPU, so it is the fastest and the smallest. Each level down the hierarchy trades speed for size."
     }
    ],
    "spot": {
@@ -3187,6 +3605,28 @@
      ],
      "answer": 1,
      "explanation": "Deadlock is a circle of waiting, where each process holds something the next one needs. Since nobody releases anything, nobody can ever move forward."
+    },
+    {
+     "q": "A process is waiting for disk input and cannot run. Which state is it in?",
+     "choices": [
+      "Running",
+      "Ready",
+      "Blocked (waiting)",
+      "Terminated"
+     ],
+     "answer": 2,
+     "explanation": "Blocked means it is waiting on an event like I/O. Ready means it could run and is only waiting for CPU time."
+    },
+    {
+     "q": "Virtual memory lets a program use more memory than the machine physically has by using what?",
+     "choices": [
+      "Extra registers",
+      "Disk space as backing store for pages",
+      "A second CPU",
+      "Compressed instructions"
+     ],
+     "answer": 1,
+     "explanation": "Pages not currently needed are stored on disk and swapped in on demand, so the address space can exceed physical RAM."
     }
    ],
    "spot": {
@@ -3314,6 +3754,28 @@
      ],
      "answer": 1,
      "explanation": "DNS translates the names humans remember into the IP addresses computers use. Without it, you would have to memorize numbers for every website."
+    },
+    {
+     "q": "Which protocol guarantees delivery and ordering, at the cost of overhead?",
+     "choices": [
+      "UDP",
+      "TCP",
+      "IP alone",
+      "DNS"
+     ],
+     "answer": 1,
+     "explanation": "TCP acknowledges, retransmits, and reorders data so the receiver gets a reliable stream. UDP skips all that for speed."
+    },
+    {
+     "q": "A browser needs the IP address for example.com before it can connect. Which service does it ask?",
+     "choices": [
+      "DHCP",
+      "DNS",
+      "NAT",
+      "ARP"
+     ],
+     "answer": 1,
+     "explanation": "DNS is the phone book of the internet: it turns a name like example.com into the IP address needed to connect. DHCP assigns addresses to devices on a local network."
     }
    ],
    "spot": {
@@ -3461,6 +3923,17 @@
      ],
      "answer": 0,
      "explanation": "That is a one-to-many relationship, because one student has many lessons while each lesson belongs to one student. The many side carries the foreign key, which is how modeling decisions become table design."
+    },
+    {
+     "q": "A bank transfer debits one account and credits another. Which ACID property ensures both happen or neither does?",
+     "choices": [
+      "Atomicity",
+      "Consistency",
+      "Isolation",
+      "Durability"
+     ],
+     "answer": 0,
+     "explanation": "Atomicity means the transaction is all-or-nothing, so money cannot vanish halfway through the transfer."
     }
    ],
    "spot": {
@@ -3614,6 +4087,17 @@
      ],
      "answer": 1,
      "explanation": "A design pattern is a named, reusable solution to a recurring design problem. The name lets a whole team refer to the idea in two words."
+    },
+    {
+     "q": "A test checks that the login page, database, and email service work together. What kind of test is this?",
+     "choices": [
+      "Unit test",
+      "Integration test",
+      "Syntax check",
+      "Load test"
+     ],
+     "answer": 1,
+     "explanation": "Unit tests check one piece alone. Integration tests check that pieces work together, which is what this describes."
     }
    ],
    "spot": {
@@ -3747,6 +4231,17 @@
      ],
      "answer": 1,
      "explanation": "Static typing catches type errors at compile time, before the program ever runs. Dynamic typing waits until runtime, which is more flexible but lets some errors hide longer."
+    },
+    {
+     "q": "In a language with static typing, when is a type error like adding a string to an integer usually caught?",
+     "choices": [
+      "At compile time, before running",
+      "Only when that line runs",
+      "Never",
+      "At install time"
+     ],
+     "answer": 0,
+     "explanation": "Static typing checks types before the program runs. Dynamically typed languages discover the same error at runtime."
     }
    ],
    "spot": {
@@ -3874,6 +4369,17 @@
      ],
      "answer": 1,
      "explanation": "A sequential circuit's output depends on stored state as well as current inputs, which is how circuits remember. Combinational circuits depend only on the inputs right now."
+    },
+    {
+     "q": "An AND gate receives inputs 1 and 0. Its output is:",
+     "choices": [
+      "1",
+      "0",
+      "Undefined",
+      "Both 0 and 1"
+     ],
+     "answer": 1,
+     "explanation": "AND outputs 1 only when every input is 1. With a 0 input, the output is 0."
     }
    ],
    "spot": {
@@ -4037,6 +4543,28 @@
      ],
      "answer": 1,
      "explanation": "An uncaught exception travels up through the callers looking for a catch block, and if none exists the program crashes. Handling errors where you know how to recover is the skill being tested."
+    },
+    {
+     "q": "Trace: let x = 10; function f() { let x = 5; return x; } What does f() return, and what is x outside?",
+     "choices": [
+      "5, and outside x is 5",
+      "5, and outside x is still 10",
+      "10, and outside x is 10",
+      "An error, x is declared twice"
+     ],
+     "answer": 1,
+     "explanation": "The inner let x is a separate variable scoped to the function. It shadows the outer x inside f, and the outer x is untouched."
+    },
+    {
+     "q": "An async function returns a promise that later rejects, and there is no catch handler. What happens?",
+     "choices": [
+      "The program ignores it silently by design",
+      "An unhandled rejection is reported",
+      "The promise becomes fulfilled",
+      "The function reruns automatically"
+     ],
+     "answer": 1,
+     "explanation": "A rejected promise with no catch is an unhandled rejection, which runtimes report because the error went nowhere."
     }
    ],
    "spot": {
@@ -4176,6 +4704,17 @@
      ],
      "answer": 1,
      "explanation": "Counting letter frequencies with a hash map is O(n), because each letter is counted once and the counts are compared at the end. Comparing every letter with every other letter is O(n squared) for the same answer."
+    },
+    {
+     "q": "In Java, String s = \"cat\"; s.concat(\"s\"); System.out.println(s); What prints?",
+     "choices": [
+      "cats",
+      "cat",
+      "An error",
+      "s"
+     ],
+     "answer": 1,
+     "explanation": "Strings are immutable, so concat returns a new string that is thrown away here. s still holds cat."
     }
    ],
    "spot": {
@@ -4328,6 +4867,28 @@
      ],
      "answer": 0,
      "explanation": "A sliding window fixes it, because the window grows on the right and shrinks on the left while you track what is inside. Each character enters and leaves the window at most once, so the whole scan is O(n)."
+    },
+    {
+     "q": "Dynamic programming speeds up recursion mainly by doing what?",
+     "choices": [
+      "Using more threads",
+      "Storing results of subproblems so each is solved once",
+      "Sorting the input first",
+      "Avoiding base cases"
+     ],
+     "answer": 1,
+     "explanation": "Memoization or tabulation reuses subproblem answers instead of recomputing them, turning exponential recursion into polynomial work."
+    },
+    {
+     "q": "A greedy algorithm makes which kind of choice at each step?",
+     "choices": [
+      "The choice that looks best right now",
+      "Every possible choice, then compares",
+      "A random choice",
+      "The choice from the last run"
+     ],
+     "answer": 0,
+     "explanation": "Greedy picks the locally best option and never revisits it. That is fast, but only correct when local best leads to global best."
     }
    ],
    "spot": {
@@ -4477,6 +5038,17 @@
      ],
      "answer": 1,
      "explanation": "An edge forms a cycle exactly when its endpoints are already connected through earlier edges. Union-find tracks those groups, so Kruskal can test each candidate edge almost instantly."
+    },
+    {
+     "q": "Dijkstra's algorithm finds shortest paths but fails when the graph has what?",
+     "choices": [
+      "Cycles",
+      "Negative edge weights",
+      "More than 100 vertices",
+      "Undirected edges"
+     ],
+     "answer": 1,
+     "explanation": "Dijkstra assumes once the smallest distance is settled it cannot improve. A negative edge can break that assumption."
     }
    ],
    "spot": {
@@ -4626,6 +5198,17 @@
      ],
      "answer": 0,
      "explanation": "A trie is built for that, because words sharing a beginning share the first part of their letter path. Everything under the node for the typed prefix is a possible completion, so suggestions come from one small subtree."
+    },
+    {
+     "q": "A min-heap's root holds 3. After inserting 1, where does 1 end up?",
+     "choices": [
+      "It stays a leaf",
+      "It bubbles up to become the new root",
+      "It replaces the largest element",
+      "Heaps reject smaller values"
+     ],
+     "answer": 1,
+     "explanation": "In a min-heap the smallest value belongs at the root, so 1 swaps upward until it gets there."
     }
    ],
    "spot": {
@@ -4759,6 +5342,17 @@
      ],
      "answer": 2,
      "explanation": "You prove if not B then not A, because that statement is logically equivalent to if A then B. Sometimes the contrapositive is far easier to show directly."
+    },
+    {
+     "q": "A relation is reflexive, symmetric, and transitive. What is it called?",
+     "choices": [
+      "A function",
+      "An equivalence relation",
+      "A total order",
+      "An injection"
+     ],
+     "answer": 1,
+     "explanation": "Those three properties define an equivalence relation, which partitions a set into equivalence classes."
     }
    ],
    "spot": {
@@ -4886,6 +5480,17 @@
      ],
      "answer": 1,
      "explanation": "Five, because 29 contains four whole groups of six, which is 24, leaving a remainder of 5. Modulo always reports that remainder."
+    },
+    {
+     "q": "Two fair coins are flipped. What is the probability both land heads?",
+     "choices": [
+      "1/2",
+      "1/4",
+      "1/3",
+      "3/4"
+     ],
+     "answer": 1,
+     "explanation": "The flips are independent, so multiply: one half times one half is one quarter."
     }
    ],
    "spot": {
@@ -5013,6 +5618,28 @@
      ],
      "answer": 1,
      "explanation": "Each hex digit maps to exactly four bits, so a byte is always two hex digits. That makes long bit patterns compact without losing the direct connection to binary."
+    },
+    {
+     "q": "What is the binary number 1011 in decimal?",
+     "choices": [
+      "9",
+      "11",
+      "13",
+      "1011"
+     ],
+     "answer": 1,
+     "explanation": "1011 means 8 + 0 + 2 + 1, which is 11."
+    },
+    {
+     "q": "Why can 0.1 + 0.2 give 0.30000000000000004 in floating point?",
+     "choices": [
+      "A bug in the language",
+      "Decimals like 0.1 have no exact binary representation, so they are stored as close approximations",
+      "The CPU rounds randomly",
+      "Addition is not supported for decimals"
+     ],
+     "answer": 1,
+     "explanation": "Floating point stores binary fractions, and 0.1 cannot be represented exactly, so tiny rounding errors appear in the sum."
     }
    ],
    "spot": {
@@ -5140,6 +5767,17 @@
      ],
      "answer": 0,
      "explanation": "Breaking any one of the four conditions prevents deadlock, because all four must hold at once for the circle to freeze. Real systems often attack hold and wait or circular wait by ordering resource requests."
+    },
+    {
+     "q": "Two processes each hold one lock and wait for the other's lock forever. This is:",
+     "choices": [
+      "Starvation",
+      "Deadlock",
+      "A race condition",
+      "Thrashing"
+     ],
+     "answer": 1,
+     "explanation": "Each waits on the other and neither can proceed, which is the circular wait at the heart of deadlock."
     }
    ],
    "spot": {
@@ -5267,6 +5905,17 @@
      ],
      "answer": 1,
      "explanation": "Consistency and availability, because when the network splits, a system can refuse requests to stay consistent or answer with possibly stale data to stay available. It cannot guarantee both during the split."
+    },
+    {
+     "q": "The CAP theorem says a distributed system under a network partition must trade off which two?",
+     "choices": [
+      "Speed and cost",
+      "Consistency and availability",
+      "Memory and disk",
+      "Security and usability"
+     ],
+     "answer": 1,
+     "explanation": "When the network splits, a system can refuse requests to stay consistent, or answer and risk stale data. It cannot fully have both."
     }
    ],
    "spot": {
@@ -5394,6 +6043,17 @@
      ],
      "answer": 1,
      "explanation": "The public key, because anyone may lock a message with it while only the matching private key unlocks it. The private key never leaves the owner."
+    },
+    {
+     "q": "Why are passwords stored as salted hashes instead of encrypted?",
+     "choices": [
+      "Hashing is faster to reverse",
+      "A hash cannot be reversed to the password, and the salt defeats precomputed rainbow tables",
+      "Encryption is illegal for passwords",
+      "Hashes take more space"
+     ],
+     "answer": 1,
+     "explanation": "Verification only needs to compare hashes, so the original never needs recovering. A unique salt per user makes precomputed attacks useless."
     }
    ],
    "spot": {
@@ -5521,6 +6181,17 @@
      ],
      "answer": 1,
      "explanation": "It memorized the training data, including its noise, instead of the underlying pattern. That is why training accuracy looks great while new examples fail."
+    },
+    {
+     "q": "In machine learning, a model performs perfectly on training data but poorly on new data. This is:",
+     "choices": [
+      "Underfitting",
+      "Overfitting",
+      "Regularization",
+      "Cross-validation"
+     ],
+     "answer": 1,
+     "explanation": "The model memorized the training examples, including their noise, instead of learning the general pattern. That is overfitting."
     }
    ],
    "spot": {
@@ -5648,6 +6319,17 @@
      ],
      "answer": 1,
      "explanation": "It remembers the closest surface drawn at each pixel, so a nearer triangle correctly covers a farther one regardless of drawing order. That solves the hidden surface problem."
+    },
+    {
+     "q": "A button that deletes everything sits right next to the Save button with the same color and size. Which HCI principle does this violate?",
+     "choices": [
+      "Error prevention and clear affordances",
+      "Fitts's law only",
+      "Color theory",
+      "Accessibility of fonts"
+     ],
+     "answer": 0,
+     "explanation": "Dangerous actions should be visually distinct and harder to trigger by accident. Identical neighboring buttons invite costly slips."
     }
    ],
    "spot": {

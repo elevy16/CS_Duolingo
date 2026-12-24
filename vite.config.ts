@@ -16,8 +16,8 @@ export default defineConfig(({ mode }) => ({
         short_name: 'CS Duolingo',
         description:
           'Learn computer science in small chunks: lessons, flashcards, practice, teach-backs, and spaced review.',
-        theme_color: '#16a34a',
-        background_color: '#ffffff',
+        theme_color: '#1b3a5c',
+        background_color: '#e8eef5',
         display: 'standalone',
         start_url: '.',
         scope: '.',

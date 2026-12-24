@@ -9,7 +9,10 @@ import {
   emptyProgress,
   gradeReview,
   heartsToday,
+  loadProgress,
   loseHeart,
+  mixedReviewTopic,
+  recordMixedReview,
   recordError,
   roundsToday,
   streak,
@@ -135,5 +138,70 @@ describe('concept grading', () => {
     const result = gradeConcepts('It is fast and good for stuff.', ['Hash map', 'Key', 'Collision']);
     expect(result.passed).toBe(false);
     expect(result.missed).toHaveLength(3);
+  });
+});
+
+describe('adaptive review', () => {
+  it('stretches faster for clean recalls and slows after a miss', () => {
+    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01');
+    p = gradeReview(p, topic, true, '2027-01-02');
+    const firstInterval = p.topics['hash-map'].reviewIntervalDays;
+    expect(firstInterval).toBe(3); // 1 day * ease 2.5, rounded
+    p = gradeReview(p, topic, true, '2027-01-05');
+    // Ease rose after the clean recall, so growth beats the old ladder.
+    expect(p.topics['hash-map'].reviewIntervalDays).toBeGreaterThan(7);
+    expect(p.topics['hash-map'].reviewStreak).toBe(2);
+    const easeBeforeMiss = p.topics['hash-map'].ease;
+    p = gradeReview(p, topic, false, '2027-01-20');
+    expect(p.topics['hash-map'].reviewIntervalDays).toBe(1);
+    expect(p.topics['hash-map'].ease).toBeLessThan(easeBeforeMiss);
+    expect(p.topics['hash-map'].reviewStreak).toBe(0);
+  });
+
+  it('migrates version 1 progress without losing anything', () => {
+    const v1 = {
+      version: 1,
+      xp: 120,
+      topics: {
+        'hash-map': {
+          chunksDone: { 'learn-1': '2027-01-01', teachback: '2027-01-01' },
+          reviewDue: '2027-01-02',
+          reviewIntervalDays: 1,
+          timesReviewed: 0,
+          shaky: false,
+          bankedOn: '2027-01-01',
+        },
+      },
+      errors: [],
+      activeDays: ['2027-01-01'],
+      roundsByDay: { '2027-01-01': 2 },
+      heartsByDay: {},
+      checkpoints: {},
+    };
+    const store = new Map([['cs-duolingo-progress-v1', JSON.stringify(v1)]]);
+    // @ts-expect-error minimal localStorage stub for the test
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+    const p = loadProgress();
+    expect(p.version).toBe(2);
+    expect(p.xp).toBe(120);
+    expect(p.topics['hash-map'].bankedOn).toBe('2027-01-01');
+    expect(p.topics['hash-map'].ease).toBeGreaterThan(0);
+    expect(p.mixedReviewDays).toEqual([]);
+  });
+});
+
+describe('mixed daily round', () => {
+  it('is null for a brand-new learner and picks older banked topics', () => {
+    expect(mixedReviewTopic(emptyProgress(), [topic], '2027-01-02')).toBeNull();
+    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01');
+    // Banked today does not count as older material yet.
+    expect(mixedReviewTopic(p, [topic], '2027-01-01')).toBeNull();
+    expect(mixedReviewTopic(p, [topic], '2027-01-02')?.id).toBe('hash-map');
+    p = recordMixedReview(p, '2027-01-02');
+    expect(mixedReviewTopic(p, [topic], '2027-01-02')).toBeNull();
+    expect(mixedReviewTopic(p, [topic], '2027-01-03')?.id).toBe('hash-map');
   });
 });

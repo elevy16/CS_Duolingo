@@ -78,10 +78,17 @@ export interface TopicProgress {
   /** True after a failed review or an unresolved practice miss. */
   shaky: boolean;
   bankedOn: string | null;
+  /**
+   * Adaptive-review memory strength for this topic. Clean recalls raise it
+   * (intervals stretch faster); misses lower it (intervals grow slowly).
+   */
+  ease: number;
+  /** Consecutive passed reviews; resets on a miss. */
+  reviewStreak: number;
 }
 
 export interface Progress {
-  version: 1;
+  version: 2;
   xp: number;
   topics: Record<string, TopicProgress>;
   errors: ErrorEntry[];
@@ -91,4 +98,6 @@ export interface Progress {
   roundsByDay: Record<string, number>;
   heartsByDay: Record<string, number>;
   checkpoints: Record<string, { passed: boolean; best: number; attempts: number }>;
+  /** ISO days on which the mixed-review round was completed. */
+  mixedReviewDays: string[];
 }

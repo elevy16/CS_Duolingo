@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicsInUnit, topicById, units } from './data/curriculum';
+import { ETS_ORDER, audienceLabel, topicTags, topicsForPath, type PathMode } from './data/tags';
 import type { Chunk, Progress, Topic, Unit } from './lib/types';
 import {
   DAILY_ROUND_GOAL,
@@ -12,6 +13,8 @@ import {
   isTopicComplete,
   loadProgress,
   loseHeart,
+  mixedReviewTopic,
+  recordMixedReview,
   rank,
   recordError,
   resolveError,
@@ -27,7 +30,7 @@ type View =
   | { name: 'home' }
   | { name: 'topic'; topicId: string }
   | { name: 'chunk'; topicId: string; chunkId: string }
-  | { name: 'review'; topicId: string }
+  | { name: 'review'; topicId: string; mixed?: boolean }
   | { name: 'checkpoint'; unitId: string };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
@@ -47,7 +50,7 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
           cy="42"
           r={r}
           fill="none"
-          stroke={done[chunk.id] ? '#22c55e' : '#c3cad4'}
+          stroke={done[chunk.id] ? '#0aa06e' : '#b9c9da'}
           strokeWidth="9"
           strokeDasharray={`${Math.max(segment - 6, 2)} ${circumference - segment + 6}`}
           strokeDashoffset={-i * segment + circumference / 4}
@@ -81,7 +84,7 @@ function Confetti({ burst }: { burst: number }) {
     if (!canvas || !ctx) return;
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    const colors = ['#22c55e', '#16a34a', '#f59e0b', '#38bdf8', '#f472b6'];
+    const colors = ['#0aa06e', '#24507e', '#d99a16', '#38bdf8', '#7fb3d9'];
     const pieces = Array.from({ length: 90 }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height * 0.3,
@@ -134,6 +137,22 @@ export default function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [view, setView] = useState<View>({ name: 'home' });
   const [celebration, setCelebration] = useState('');
+  const [pathMode, setPathMode] = useState<PathMode>(() => {
+    try {
+      const saved = localStorage.getItem('cs-duolingo-path');
+      return saved === 'interview' || saved === 'mft' ? saved : 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const choosePath = (mode: PathMode) => {
+    setPathMode(mode);
+    try {
+      localStorage.setItem('cs-duolingo-path', mode);
+    } catch {
+      // Private mode: the choice just will not persist.
+    }
+  };
   const [confettiBurst, setConfettiBurst] = useState(0);
   const fireConfetti = () => setConfettiBurst((b) => b + 1);
   const currentRef = useRef<HTMLButtonElement | null>(null);
@@ -144,7 +163,12 @@ export default function App() {
 
   const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
   const weak = useMemo(() => weakSpots(progress, topics), [progress]);
-  const current = useMemo(() => currentTopic(progress, topics), [progress]);
+  const pathTopics = useMemo(() => topicsForPath(topics, pathMode), [pathMode]);
+  const current = useMemo(
+    () => currentTopic(progress, pathTopics),
+    [progress, pathTopics],
+  );
+  const mixed = useMemo(() => mixedReviewTopic(progress, topics), [progress]);
   const rounds = roundsToday(progress);
   const hearts = heartsToday(progress);
   const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
@@ -230,7 +254,7 @@ export default function App() {
       <main className="page">
         <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
-        <h2>Review: {topic.short}</h2>
+        <h2>{view.mixed ? 'Mixed review' : 'Review'}: {topic.short}</h2>
         <p className="hint">
           Answer from memory first. Passing pushes the next review further out;
           missing brings it back tomorrow and flags the topic as a weak spot.
@@ -243,7 +267,8 @@ export default function App() {
           keyPoints={topic.keyPoints.slice(0, 4)}
           passLabel="Review passed"
           onPass={() => {
-            const next = gradeReview(progress, topic, true);
+            const graded = gradeReview(progress, topic, true);
+            const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
             if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
             setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
@@ -253,7 +278,8 @@ export default function App() {
         <button
           className="link-button danger"
           onClick={() => {
-            const next = gradeReview(progress, topic, false);
+            const graded = gradeReview(progress, topic, false);
+            const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
             if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
             setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
@@ -317,6 +343,10 @@ export default function App() {
         <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
         <h2>{topic.title}</h2>
+        <p className="tag-row">
+          <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
+          <span className="tag-chip">{audienceLabel(topicTags[topic.id]?.audience ?? 'both')}</span>
+        </p>
         {celebration && <p className="banner celebration">{celebration}</p>}
         <p className="lesson-text">{topic.why}</p>
         <details className="reference">
@@ -356,185 +386,253 @@ export default function App() {
   const nextChunk = current?.chunks.find(
     (c) => !progress.topics[current.id]?.chunksDone[c.id],
   );
+
+  const topicNode = (topic: Topic, i: number, color: string) => (
+    <button
+      key={topic.id}
+      ref={current?.id === topic.id ? currentRef : undefined}
+      className={current?.id === topic.id ? 'topic-node current' : 'topic-node'}
+      style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
+      onClick={() => {
+        setCelebration('');
+        setView({ name: 'topic', topicId: topic.id });
+      }}
+    >
+      <SegmentedRing topic={topic} progress={progress} color={color} />
+      <span className="topic-label">{topic.short}</span>
+      {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
+    </button>
+  );
+
+  const checkpointNode = (unit: Unit) => {
+    const checkpoint = progress.checkpoints[unit.id];
+    const unlocked = topicsInUnit(unit.id).every((t) => isTopicComplete(progress, t));
+    return (
+      <button
+        className={
+          checkpoint?.passed
+            ? 'checkpoint-node passed'
+            : unlocked
+              ? 'checkpoint-node available'
+              : 'checkpoint-node locked'
+        }
+        disabled={!unlocked}
+        onClick={() => setView({ name: 'checkpoint', unitId: unit.id })}
+      >
+        <span className="checkpoint-badge"><TrophyIcon /></span>
+        <span>
+          {checkpoint?.passed
+            ? `Checkpoint passed (${checkpoint.best} best)`
+            : unlocked
+              ? 'Checkpoint: mixed quiz, this level plus older topics'
+              : 'Checkpoint unlocks when every topic in this level is complete'}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <main className="page home-page">
-        <Confetti burst={confettiBurst} />
+      <Confetti burst={confettiBurst} />
       <header className="app-header">
         <h1>CS Duolingo</h1>
-        <div className="stats-row">
-          <span>🔥 {streak(progress)}</span>
-          <span>♥ {hearts}</span>
-          <span>⭐ {progress.xp} XP</span>
+        <div className="path-toggle" role="tablist" aria-label="Learning path">
+          {(
+            [
+              ['all', 'All'],
+              ['interview', 'Interview Path'],
+              ['mft', 'MFT Path'],
+            ] as [PathMode, string][]
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              role="tab"
+              aria-selected={pathMode === mode}
+              className={pathMode === mode ? 'path-tab active' : 'path-tab'}
+              onClick={() => choosePath(mode)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </header>
 
       {celebration && <p className="banner celebration">{celebration}</p>}
 
       <div className="home-layout">
-      <section className="quest-card">
-        <h2>Today&apos;s quest</h2>
-        <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
-          {Array.from({ length: DAILY_ROUND_GOAL }, (_, i) => (
-            <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
-          ))}
-        </div>
-        {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
-        {reviews.length > 0 ? (
-          <button className="primary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
-            Review {reviews[0].topic.short}
-          </button>
-        ) : current && nextChunk ? (
-          <button
-            className="primary"
-            onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
-          >
-            Continue: {current.short} — {nextChunk.title}
-          </button>
-        ) : (
-          <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
-        )}
-      </section>
-
-      {(reviews.length > 0 || weak.length > 0) && (
-        <section className="review-section">
-          <h3>Review</h3>
-          <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
-          <div className="chunk-list">
-            {reviews.map(({ topic, shaky }) => (
-              <button
-                key={topic.id}
-                className="chunk-row"
-                onClick={() => setView({ name: 'review', topicId: topic.id })}
-              >
-                <span>{topic.short}</span>
-                <span className="chunk-kind">{shaky ? 'weak spot · due' : 'due'}</span>
+        <section className="quest-card dashboard">
+          <div className="dashboard-quest">
+            <h2>Today&apos;s quest</h2>
+            <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
+              {Array.from({ length: DAILY_ROUND_GOAL }, (_, i) => (
+                <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
+              ))}
+            </div>
+            {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
+          </div>
+          <div className="stats-row">
+            <span>🔥 {streak(progress)}</span>
+            <span>♥ {hearts}</span>
+            <span>⭐ {progress.xp} XP</span>
+          </div>
+          <div className="dashboard-actions">
+            {reviews.length > 0 ? (
+              <button className="primary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
+                Review {reviews[0].topic.short}
               </button>
-            ))}
-            {weak
-              .filter((t) => !reviews.some((r) => r.topic.id === t.id))
-              .map((topic) => (
+            ) : current && nextChunk ? (
+              <button
+                className="primary"
+                onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
+              >
+                Continue: {current.short} — {nextChunk.title}
+              </button>
+            ) : (
+              <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
+            )}
+            {mixed && rounds < DAILY_ROUND_GOAL && (
+              <button
+                className="secondary"
+                onClick={() => setView({ name: 'review', topicId: mixed.id, mixed: true })}
+              >
+                Mixed review: {mixed.short}
+              </button>
+            )}
+          </div>
+        </section>
+
+        {(reviews.length > 0 || weak.length > 0) && (
+          <section className="review-section">
+            <h3>Review</h3>
+            <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
+            <div className="chunk-list">
+              {reviews.map(({ topic, shaky }) => (
                 <button
                   key={topic.id}
                   className="chunk-row"
-                  onClick={() => setView({ name: 'topic', topicId: topic.id })}
+                  onClick={() => setView({ name: 'review', topicId: topic.id })}
                 >
                   <span>{topic.short}</span>
-                  <span className="chunk-kind">weak spot</span>
+                  <span className="chunk-kind">{shaky ? 'weak spot · due' : 'due'}</span>
                 </button>
               ))}
-          </div>
-        </section>
-      )}
-
-      <div className="path-column">
-      {units.map((unit) => {
-        const unitTopics = topicsInUnit(unit.id);
-        const checkpoint = progress.checkpoints[unit.id];
-        const unlocked = unitTopics.every((t) => isTopicComplete(progress, t));
-        return (
-          <section key={unit.id} className="unit">
-            <div className="unit-banner" style={{ background: unit.color }}>
-              <h3>Level {unit.level}: {unit.title}</h3>
-              <p>{unit.tagline}</p>
-            </div>
-            <div className="path">
-              {unitTopics.map((topic, i) => (
-                <button
-                  key={topic.id}
-                  ref={current?.id === topic.id ? currentRef : undefined}
-                  className={current?.id === topic.id ? 'topic-node current' : 'topic-node'}
-                  style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
-                  onClick={() => {
-                    setCelebration('');
-                    setView({ name: 'topic', topicId: topic.id });
-                  }}
-                >
-                  <SegmentedRing topic={topic} progress={progress} color={unit.color} />
-                  <span className="topic-label">{topic.short}</span>
-                  {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
-                </button>
-              ))}
-              <button
-                className={
-                  checkpoint?.passed
-                    ? 'checkpoint-node passed'
-                    : unlocked
-                      ? 'checkpoint-node available'
-                      : 'checkpoint-node locked'
-                }
-                disabled={!unlocked}
-                onClick={() => setView({ name: 'checkpoint', unitId: unit.id })}
-              >
-                <span className="checkpoint-badge"><TrophyIcon /></span>
-                <span>
-                  {checkpoint?.passed
-                    ? `Checkpoint passed (${checkpoint.best} best)`
-                    : unlocked
-                      ? 'Checkpoint: mixed quiz, this level plus older topics'
-                      : 'Checkpoint unlocks when every topic in this level is complete'}
-                </span>
-              </button>
+              {weak
+                .filter((t) => !reviews.some((r) => r.topic.id === t.id))
+                .map((topic) => (
+                  <button
+                    key={topic.id}
+                    className="chunk-row"
+                    onClick={() => setView({ name: 'topic', topicId: topic.id })}
+                  >
+                    <span>{topic.short}</span>
+                    <span className="chunk-kind">weak spot</span>
+                  </button>
+                ))}
             </div>
           </section>
-        );
-      })}
-      </div>
-
-      <div className="reference-stack">
-      <details className="reference">
-        <summary>Progress</summary>
-        <p className="lesson-text">
-          Rank: {rank(progress.xp).title}
-          {rank(progress.xp).nextAt ? ` · next rank at ${rank(progress.xp).nextAt} XP` : ''}
-        </p>
-        <p className="lesson-text">
-          {banked} of {topics.length} topics banked (teach-back passed) ·{' '}
-          {doneSegments} of {totalSegments} segments green. Green only ever
-          means a chunk you actually finished; delayed recall in reviews is
-          the stronger claim.
-        </p>
-        {progress.errors.filter((e) => !e.resolved).length > 0 && (
-          <>
-            <h4>Error log</h4>
-            {progress.errors
-              .filter((e) => !e.resolved)
-              .map((error) => (
-                <div key={error.id} className="error-entry">
-                  <p className="lesson-text">
-                    <strong>{error.topicTitle}:</strong> {error.question}
-                  </p>
-                  <p className="hint">You chose: {error.chosen} · Correct: {error.correct}</p>
-                  <p className="lesson-text">{error.explanation}</p>
-                  <button className="link-button" onClick={() => setProgress((p) => resolveError(p, error.id))}>
-                    I understand this now
-                  </button>
-                </div>
-              ))}
-          </>
         )}
-      </details>
 
-      <details className="reference">
-        <summary>How this works</summary>
-        <p className="lesson-text">
-          Each topic is a circle of chunks: short lessons with clear
-          definitions before examples, flashcards, a matching game,
-          spot-the-mistake, practice questions, a teach-back in your own
-          words, and an interview challenge. A segment turns green only for
-          a chunk you actually finished.
-        </p>
-        <p className="lesson-text">
-          Passing a teach-back banks the topic and starts spaced review:
-          tomorrow, then 3 days, a week, and further out. Reviews are capped
-          at three a day so they never pile into debt. Three small rounds is
-          a complete day.
-        </p>
-        <p className="lesson-text">
-          Progress is saved only in this browser. Nothing is uploaded
-          anywhere.
-        </p>
-      </details>
-      </div>
+        <div className="path-column">
+          {pathMode === 'mft'
+            ? ETS_ORDER.map(({ category, weight }) => {
+                const categoryTopics = topics.filter(
+                  (t) => topicTags[t.id]?.ets === category,
+                );
+                if (categoryTopics.length === 0) return null;
+                return (
+                  <section key={category} className="unit">
+                    <div className="unit-banner" style={{ background: '#24507e' }}>
+                      <h3>{category}</h3>
+                      <p>{weight}</p>
+                    </div>
+                    <div className="path">
+                      {categoryTopics.map((topic, i) =>
+                        topicNode(
+                          topic,
+                          i,
+                          units.find((u) => u.id === topic.unit)?.color ?? '#24507e',
+                        ),
+                      )}
+                    </div>
+                  </section>
+                );
+              })
+            : units.map((unit) => {
+                const unitTopics = topicsInUnit(unit.id).filter((t) =>
+                  pathTopics.some((pt) => pt.id === t.id),
+                );
+                if (unitTopics.length === 0) return null;
+                return (
+                  <section key={unit.id} className="unit">
+                    <div className="unit-banner" style={{ background: unit.color }}>
+                      <h3>Level {unit.level}: {unit.title}</h3>
+                      <p>{unit.tagline}</p>
+                    </div>
+                    <div className="path">
+                      {unitTopics.map((topic, i) => topicNode(topic, i, unit.color))}
+                      {pathMode === 'all' && checkpointNode(unit)}
+                    </div>
+                  </section>
+                );
+              })}
+        </div>
+
+        <div className="reference-stack">
+          <details className="reference">
+            <summary>Progress</summary>
+            <p className="lesson-text">
+              Rank: {rank(progress.xp).title}
+              {rank(progress.xp).nextAt ? ` · next rank at ${rank(progress.xp).nextAt} XP` : ''}
+            </p>
+            <p className="lesson-text">
+              {banked} of {topics.length} topics banked (teach-back passed) ·{' '}
+              {doneSegments} of {totalSegments} segments green. Green only ever
+              means a chunk you actually finished; delayed recall in reviews is
+              the stronger claim.
+            </p>
+            {progress.errors.filter((e) => !e.resolved).length > 0 && (
+              <>
+                <h4>Error log</h4>
+                {progress.errors
+                  .filter((e) => !e.resolved)
+                  .map((error) => (
+                    <div key={error.id} className="error-entry">
+                      <p className="lesson-text">
+                        <strong>{error.topicTitle}:</strong> {error.question}
+                      </p>
+                      <p className="hint">You chose: {error.chosen} · Correct: {error.correct}</p>
+                      <p className="lesson-text">{error.explanation}</p>
+                      <button className="link-button" onClick={() => setProgress((p) => resolveError(p, error.id))}>
+                        I understand this now
+                      </button>
+                    </div>
+                  ))}
+              </>
+            )}
+          </details>
+
+          <details className="reference">
+            <summary>How this works</summary>
+            <p className="lesson-text">
+              Each topic is a circle of chunks: short lessons with clear
+              definitions before examples, flashcards, a matching game,
+              spot-the-mistake, practice questions, a teach-back in your own
+              words, and an interview challenge. A segment turns green only for
+              a chunk you actually finished.
+            </p>
+            <p className="lesson-text">
+              Passing a teach-back banks the topic and starts spaced review.
+              The schedule adapts to you: clean recalls stretch the gap
+              further, shaky ones bring the topic back sooner. Reviews are
+              capped at three a day so they never pile into debt, and one
+              round a day mixes in older topics so recall stays honest.
+            </p>
+            <p className="lesson-text">
+              Progress is saved only in this browser. Nothing is uploaded
+              anywhere.
+            </p>
+          </details>
+        </div>
       </div>
 
       {current && !currentVisible && (

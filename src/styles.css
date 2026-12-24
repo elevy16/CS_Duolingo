@@ -268,3 +268,150 @@ h1, .link-button, .banked, .quest-complete, .chunk-check { color: var(--green-te
     border-radius: 999px; padding: 8px 16px; box-shadow: var(--card-shadow);
   }
 }
+
+/* --- Round 2: Blueprint palette + dashboard row on top ---
+   Pale blue-gray paper, ink navy for text and buttons, one bright accent
+   reserved for progress. Gold only for achievements, red only for
+   mistakes and hearts. Unit banners are muted navy/slate/teal family. */
+:root {
+  --ink: #16283f;
+  --muted: #52657c;
+  --border: #c3d2e2;
+  --surface: #fbfdff;
+  --soft: #dbe6f1;
+  --accent: #0aa06e;
+  --accent-text: #07875c;
+  --navy: #1b3a5c;
+  --navy-shadow: #0f2438;
+  --gold: #d99a16;
+  --red: #c93a3a;
+  --green: var(--accent);
+  --green-bright: var(--accent);
+  --green-text: var(--accent-text);
+  --card-shadow: 0 1px 2px rgba(22, 40, 63, 0.06), 0 8px 24px rgba(22, 40, 63, 0.07);
+}
+body { background: #e8eef5; }
+h1 { color: var(--ink); }
+.primary { background: var(--navy); box-shadow: 0 4px 0 var(--navy-shadow); }
+.primary:disabled { background: #b9c9da; color: #5b7189; box-shadow: none; }
+.secondary { color: var(--navy); background: var(--surface); }
+.link-button { color: var(--accent-text); }
+.link-button.danger { color: var(--red); }
+.mic { background: var(--navy); }
+.mic.listening { background: var(--red); }
+.jump-pill { background: var(--navy); }
+.quest-bar { background: var(--soft); }
+.quest-bar.filled { background: var(--accent); }
+.banner { background: #e6f4ee; border-color: #a9dcc6; }
+.chunk-row.done { border-color: #a9dcc6; background: #e6f4ee; }
+.choice.right { border-color: var(--accent); background: #e6f4ee; }
+.choice.wrong, .match.wrong { border-color: var(--red); background: #fbecec; }
+.match.selected { border-color: var(--navy); background: var(--soft); }
+.checkpoint-node.available, .checkpoint-node.passed {
+  background: #fdf6e3; border-color: var(--gold);
+}
+.checkpoint-node.available .checkpoint-badge,
+.checkpoint-node.passed .checkpoint-badge {
+  background: var(--gold); box-shadow: 0 4px 0 #a97a10;
+}
+.unit-banner { box-shadow: inset 0 0 0 999px rgba(10, 25, 45, 0.10); }
+
+/* Path toggle */
+.path-toggle {
+  display: flex; gap: 4px; background: var(--soft);
+  border: 2px solid var(--border); border-radius: 999px; padding: 4px;
+}
+.path-tab {
+  border: none; background: none; border-radius: 999px;
+  padding: 7px 14px; font-weight: 700; font-size: 14px; color: var(--muted);
+  white-space: nowrap;
+}
+.path-tab.active { background: var(--navy); color: #fff; }
+.app-header { flex-wrap: wrap; }
+
+/* Topic tags */
+.tag-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+.tag-chip {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.03em;
+  color: var(--navy); background: var(--soft);
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px;
+}
+
+/* Dashboard: quest + stats + actions. Phone stacks, desktop is one thin row. */
+.dashboard { display: flex; flex-direction: column; gap: 6px; }
+.dashboard-quest h2 { margin: 0 0 6px; font-size: 19px; }
+.dashboard .stats-row { order: -1; justify-content: flex-end; }
+.dashboard-actions { display: flex; flex-direction: column; gap: 10px; }
+.dashboard-actions .primary { margin: 6px 0 0; }
+.dashboard-actions .secondary { width: 100%; padding: 13px 16px; }
+.home-layout { display: flex; flex-direction: column; }
+
+@media (min-width: 900px) {
+  .page.home-page { max-width: 1000px; padding: 32px 24px 96px; }
+  .home-layout { display: flex; flex-direction: column; gap: 20px; }
+  .dashboard {
+    flex-direction: row; align-items: center; gap: 28px;
+    padding: 18px 22px; margin: 0;
+  }
+  .dashboard-quest { flex: 1 1 260px; }
+  .dashboard-quest .quest-bars { max-width: 300px; }
+  .dashboard .stats-row {
+    order: 0; flex: none; background: none; border: none;
+    box-shadow: none; padding: 0; font-size: 17px;
+  }
+  .dashboard-actions { flex: 1 1 320px; }
+  .dashboard-actions .primary { margin: 0; }
+  .review-section { margin: 0; }
+  .review-section .chunk-list {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .path-column {
+    --travel: 2.2;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--card-shadow);
+    padding: 24px 28px 8px;
+  }
+  .reference-stack {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+    align-items: start;
+  }
+  .reference-stack .reference { margin: 0; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e8f0f8;
+    --muted: #a9bccd;
+    --border: #2c4258;
+    --surface: #162335;
+    --soft: #1d3049;
+    --accent: #2fd08c;
+    --accent-text: #4ade80;
+    --navy: #7fb3d9;
+    --navy-shadow: #0a1626;
+    --gold: #e0aa3e;
+    --red: #f08a8a;
+    --green: var(--accent);
+    --green-bright: var(--accent);
+    --green-text: var(--accent-text);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  body { background: #0d1622; }
+  h1 { color: var(--ink); }
+  .primary { background: #2c5a8a; color: #fff; box-shadow: 0 4px 0 var(--navy-shadow); }
+  .primary:disabled { background: #2c4258; color: #7d93ab; }
+  .secondary { color: var(--ink); }
+  .mic { background: #2c5a8a; }
+  .jump-pill { background: #2c5a8a; }
+  .path-tab.active { background: #2c5a8a; color: #fff; }
+  .tag-chip { color: var(--ink); }
+  .banner, .chunk-row.done, .choice.right { background: #0e2e22; border-color: #1d5c43; }
+  .choice.wrong, .match.wrong { background: #3d1a1a; }
+  .match.selected { background: var(--soft); border-color: var(--navy); }
+  .checkpoint-node.available, .checkpoint-node.passed { background: #33270e; }
+  .quest-bar { background: #2c4258; }
+  .quest-bar.filled { background: var(--accent); }
+  .answer-box textarea, .tutor-note textarea { background: var(--soft); color: var(--ink); }
+}
