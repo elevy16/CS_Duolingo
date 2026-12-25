@@ -18,7 +18,7 @@
  * through this module.
  */
 
-export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup';
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
 
 import { parsePlanProposal, type PlanProposal } from './planPhases';
 
@@ -46,6 +46,13 @@ export interface TutorRequest {
   concepts?: string[];
   /** Aggregate plan facts for plan-personalize; sent only on request. */
   planContext?: PlanContext;
+  /** Earlier ask-thread turns for ask-question follow-ups, newest last. */
+  history?: AskTurn[];
+}
+
+export interface AskTurn {
+  role: 'learner' | 'tutor';
+  text: string;
 }
 
 export interface PlanContext {
@@ -267,6 +274,7 @@ function fallbackResponse(
     }
 
     case 'question':
+    case 'ask-question':
     default: {
       return {
         source: 'fallback',
@@ -301,6 +309,7 @@ function buildPayload(req: TutorRequest): Record<string, unknown> {
   if (req.context !== undefined) payload.context = req.context;
   if (req.concepts !== undefined) payload.concepts = req.concepts;
   if (req.planContext !== undefined) payload.planContext = req.planContext;
+  if (req.history !== undefined) payload.history = sanitizeAskHistory(req.history);
   return payload;
 }
 
@@ -594,9 +603,16 @@ export function parseFollowup(data: unknown): string | null {
   const answer = (data as { answer?: unknown }).answer;
   if (typeof answer !== 'string') return null;
   const text = answer.trim().replace(/\s+/g, ' ');
-  if (text.length < 10 || !text.includes('?')) return null;
+  if (text.length < 10) return null;
+  // Models sometimes phrase the probe as a statement ("I'm curious how
+  // you would...") with no question mark; that is still a follow-up.
+  const normalized = text.includes('?') ? text
+    : /\b(how|what|why|when|where|which|would|could|can|do|does|is|are)\b/i.test(text)
+      ? `${text.replace(/\.+$/, '')}?`
+      : null;
+  if (!normalized) return null;
   if (text.includes('```')) return null;
-  return text.length > 500 ? `${text.slice(0, 497).trimEnd()}…` : text;
+  return normalized.length > 500 ? `${normalized.slice(0, 497).trimEnd()}…` : normalized;
 }
 
 export async function interviewFollowup(
@@ -621,6 +637,77 @@ export async function interviewFollowup(
     return parseFollowup(await res.json().catch(() => null));
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ask a question about this chunk. Her own wondering, answered directly in
+// one short paragraph and tied back to the chunk, with the thread so far
+// sent as context so follow-ups continue the conversation. Unreachable
+// means honest built-in guidance labeled as fallback, never fake AI.
+// ---------------------------------------------------------------------------
+
+/** Whitelist and bound thread history: last 8 turns, plain text only. */
+export function sanitizeAskHistory(history: AskTurn[] | undefined): AskTurn[] {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((t) => t && (t.role === 'learner' || t.role === 'tutor') &&
+      typeof t.text === 'string' && t.text.trim().length > 0)
+    .slice(-8)
+    .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 1000) }));
+}
+
+/** Validate an ask answer: non-empty plain text, card-sized. */
+export function parseAskAnswer(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const answer = (data as { answer?: unknown }).answer;
+  if (typeof answer !== 'string') return null;
+  const text = answer.trim();
+  if (text.length < 10) return null;
+  return text.length > 2000 ? `${text.slice(0, 1997).trimEnd()}…` : text;
+}
+
+/**
+ * Ask one question in the chunk thread. Always resolves; fallback source
+ * means built-in guidance, labeled as such by the caller.
+ */
+export async function askQuestion(
+  req: Omit<TutorRequest, 'mode' | 'history'> & { history?: AskTurn[] },
+  options: AskTutorOptions = {},
+): Promise<TutorResponse> {
+  const question = (req.question ?? '').trim();
+  if (!question) {
+    return {
+      source: 'fallback',
+      answer: 'Ask me anything about this chunk, even a half-formed wondering, and I will answer that exact question.',
+    };
+  }
+  const full: TutorRequest = {
+    ...req,
+    mode: 'ask-question',
+    question: question.slice(0, 2000),
+    history: sanitizeAskHistory(req.history),
+  };
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint) return fallbackResponse(full, 'not-configured');
+  const fetchFn = options.fetchFn ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(full)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return fallbackResponse(full, 'unreachable');
+    const answer = parseAskAnswer(await res.json().catch(() => null));
+    if (!answer) return fallbackResponse(full, 'unreachable');
+    return { answer, source: 'ai' };
+  } catch {
+    return fallbackResponse(full, 'unreachable');
   } finally {
     clearTimeout(timer);
   }

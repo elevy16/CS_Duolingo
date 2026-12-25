@@ -43,7 +43,7 @@ interface TutorApiResponse {
 // Avoids needing @types/node just to read environment variables.
 declare const process: { env: Record<string, string | undefined> };
 
-type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup';
+type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
 type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
 interface PlanPhase { label: string; start: string; end: string; hoursPerDay: number; focus: PlanFocus; }
 interface PlanContext { today: string; mftDate: string | null; remainingChunks: number; remainingHours: [number, number]; defaultHoursPerDay: number; }
@@ -61,9 +61,10 @@ interface ValidatedRequest {
   context?: string;
   concepts?: string[];
   planContext?: PlanContext;
+  history?: Array<{ role: 'learner' | 'tutor'; text: string }>;
 }
 
-const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react', 'plan-personalize', 'interview-followup'];
+const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react', 'plan-personalize', 'interview-followup', 'ask-question'];
 const MAX_TITLE_CHARS = 200;
 const MAX_TEXT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 700;
@@ -187,6 +188,20 @@ function validateBody(body: unknown): ValidatedRequest | null {
     };
   }
 
+  let history: ValidatedRequest['history'];
+  if (raw.history !== undefined && raw.history !== null) {
+    if (!Array.isArray(raw.history) || raw.history.length > 8) return null;
+    history = [];
+    for (const turn of raw.history) {
+      if (!turn || typeof turn !== 'object') return null;
+      const t = turn as Record<string, unknown>;
+      if ((t.role !== 'learner' && t.role !== 'tutor') ||
+          typeof t.text !== 'string' || t.text.trim().length === 0 ||
+          t.text.length > 1000) return null;
+      history.push({ role: t.role, text: t.text });
+    }
+  }
+
   let hintLevel: 1 | 2 | 3 | undefined;
   if (raw.hintLevel !== undefined && raw.hintLevel !== null) {
     if (raw.hintLevel !== 1 && raw.hintLevel !== 2 && raw.hintLevel !== 3) return null;
@@ -204,6 +219,7 @@ function validateBody(body: unknown): ValidatedRequest | null {
     context: context.value,
     concepts,
     planContext,
+    history,
   };
 }
 
@@ -274,9 +290,19 @@ function systemPrompt(req: ValidatedRequest): string {
     lines.push(
       'You are now the interviewer in a mock technical interview, speaking out loud. The learner just answered your previous question about the problem in the prompt.',
       'Reply the way a good interviewer does: one short sentence acknowledging something specific in what they actually said, then exactly one follow-up question that probes it. Probe the weakest or vaguest part: time or space complexity, an edge case, a clarification of inputs or outputs, or why they chose that structure.',
-      'Keep the whole reply to two sentences at most, in natural spoken words, because it will be read aloud. End with the question.',
+      'Keep the whole reply to two sentences at most, in natural spoken words, because it will be read aloud. The final sentence must be a direct question ending with a question mark, never a statement about being curious.',
       'Never give the solution, never hint at the intended approach, never write code or pseudocode, and never grade or praise generically. If their approach is wrong, probe it with a question that lets them notice, the way a real interviewer would.',
       'Speech-to-text may garble terms; respond to the idea, not spelling or transcription errors.',
+    );
+  } else if (req.mode === 'ask-question') {
+    lines.push(
+      'The learner is reading this chunk and asked her own question about it, or a related wondering it sparked. Answer that exact question directly, first, before anything else.',
+      'Keep it to one short paragraph of two to four full sentences. Plain words, every new term defined briefly before you use it, and a small analogy only when it genuinely helps the answer land.',
+      'End by connecting the answer back to this chunk in one sentence, so she can see where it fits in what she is reading.',
+      'Suggest nothing extra: no follow-up question, no homework, no new topic, no list of things to try. Answer, connect back, stop.',
+      'If the thread so far is included, treat this as a follow-up in that conversation and do not repeat what was already explained.',
+      'If the question is really asking you to complete graded work for them, decline that part and instead teach the underlying concept briefly.',
+      'Speech-to-text may garble terms; answer the idea she meant, not the transcription.',
     );
   } else if (req.mode === 'feedback') {
     lines.push(
@@ -308,6 +334,11 @@ function userPrompt(req: ValidatedRequest): string {
   if (req.context) parts.push(`Lesson material:\n${req.context}`);
   if (req.prompt) parts.push(`Prompt the learner is working on:\n${req.prompt}`);
   if (req.concepts?.length) parts.push(`Concepts this prompt tests:\n${req.concepts.join(', ')}`);
+  if (req.history?.length) {
+    parts.push('Ask thread so far:\n' + req.history
+      .map((t) => `${t.role === 'learner' ? 'Learner' : 'Tutor'}: ${t.text}`)
+      .join('\n'));
+  }
   if (req.question) parts.push(`Learner's question:\n${req.question}`);
   if (req.learnerAnswer) {
     parts.push(req.mode === 'predict-react'
@@ -350,6 +381,9 @@ function attemptGate(req: ValidatedRequest): string | null {
   if (req.mode === 'grade') {
     return 'I need your answer first before I can grade it. Say or write it in your own words, even roughly, and then I will tell you what is right, what to fix, and show a short model answer.';
   }
+  if (req.mode === 'ask-question' && !(req.question ?? '').trim()) {
+    return 'Ask me anything about this chunk, even a half-formed wondering, and I will answer that exact question.';
+  }
   if (req.mode === 'feedback') {
     return 'Before I can give feedback, I need to hear your attempt first, because feedback is about the gap between what you said and the full idea. Say or write your explanation in your own words, without looking, even if it feels rough. Then send it and I will name one specific gap and ask you one follow-up question about it.';
   }
@@ -364,7 +398,7 @@ function attemptGate(req: ValidatedRequest): string | null {
 // to the provider for this request and is never logged.
 // ---------------------------------------------------------------------------
 async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<string> {
-  const maxTokens = MAX_OUTPUT_TOKENS;
+  const maxTokens = req.mode === 'ask-question' ? 400 : MAX_OUTPUT_TOKENS;
   // Verify the current model name in the Anthropic dashboard; override with
   // ANTHROPIC_MODEL if this default is ever retired.
   const model = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
@@ -403,7 +437,7 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
 }
 
 async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string> {
-  const maxTokens = MAX_OUTPUT_TOKENS;
+  const maxTokens = req.mode === 'ask-question' ? 400 : MAX_OUTPUT_TOKENS;
   const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -584,7 +618,7 @@ export default async function handler(
   if (!validated) {
     res.status(400).json({
       error:
-        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, predict-react, plan-personalize, or interview-followup), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
+        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, predict-react, plan-personalize, interview-followup, or ask-question), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
     });
     return;
   }
