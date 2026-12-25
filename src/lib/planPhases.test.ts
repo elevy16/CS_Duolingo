@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bufferLabel,
+  finishPace,
   chunksPerDayForHours,
   learnTargetForHours,
   parsePlanProposal,
@@ -54,8 +55,8 @@ describe('phase math and quest target', () => {
     expect(phaseForDate(examplePhases, '2026-12-26')?.label).toContain('biology');
     expect(phaseForDate(examplePhases, '2027-01-01')?.focus).toBe('interview');
     expect(phaseForDate(examplePhases, '2027-01-14')).toBeNull();
-    expect(chunksPerDayForHours(0.5)).toEqual([6, 10]);
-    expect(chunksPerDayForHours(2.5)).toEqual([30, 50]);
+    expect(chunksPerDayForHours(0.5)).toEqual([3, 6]);
+    expect(chunksPerDayForHours(2.5)).toEqual([18, 30]);
     // Plan-based quest Learn target scales with phase hours.
     expect(learnTargetForHours(0)).toBe(0);
     expect(learnTargetForHours(0.5)).toBe(2);
@@ -65,12 +66,13 @@ describe('phase math and quest target', () => {
 
   it('projects finish across phases honestly', () => {
     const projection = projectPhases(401, examplePhases, '2026-12-25', '2027-01-14', 1.5);
-    // Planned: 4 light days at 0.5h + 16 heavy days at 2.5h = 42 hours,
-    // comfortably covering 20.1-33.4 hours of remaining chunks.
+    // Planned: 4 light days at 0.5h + 16 heavy days at 2.5h = 42 hours.
+    // At a realistic 5-8 minutes a chunk, 401 chunks are 33.4-53.5
+    // hours, so the fast end finishes and the slow end does not.
     expect(projection.plannedHours).toBe(42);
-    expect(projection.finishesByMft).toBe(true);
-    expect(projection.finishWindow[1] <= '2027-01-14').toBe(true);
-    expect(projection.bufferDays![0]).toBeGreaterThanOrEqual(0);
+    expect(projection.finishesByMft).toBe(false);
+    expect(projection.finishWindow[0] <= '2027-01-14').toBe(true);
+    expect(projection.bufferDays![0]).toBeLessThan(0);
   });
 
   it('says plainly when phases are insufficient, with a real finish date', () => {
@@ -85,5 +87,24 @@ describe('phase math and quest target', () => {
     expect(bufferLabel([-3, 6])).toBe('3 days short to 6 days spare');
     expect(bufferLabel([3, 6])).toBe('3–6 days spare for review');
     expect(bufferLabel(null)).toContain('Set a date');
+  });
+
+  it('derives today target from finishing every chunk with buffer', () => {
+    const pace = finishPace({
+      remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
+      today: '2026-12-25', mftDate: '2027-01-14',
+    })!;
+    expect(pace.finishBy).toBe('2027-01-11');
+    expect(pace.bufferDays).toBe(3);
+    expect(pace.requiredPerDay).toBe(10);
+    // Light today carries a small share of the remaining work.
+    expect(pace.todayTarget).toBeGreaterThanOrEqual(2);
+    expect(pace.todayTarget).toBeLessThan(pace.requiredPerDay);
+    const heavy = finishPace({
+      remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
+      today: '2027-01-01', mftDate: '2027-01-14',
+    })!;
+    expect(heavy.todayTarget).toBeGreaterThan(8);
+    expect(finishPace({ remainingChunks: 10, defaultHours: 1.5, today: '2026-12-25', mftDate: null })).toBeNull();
   });
 });

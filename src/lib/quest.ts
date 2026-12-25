@@ -1,11 +1,13 @@
 import type { PlanPhase, Progress, Topic } from './types';
-import { learnTargetForHours, phaseForDate, REVIEW_QUEST_CAP } from './planPhases';
+import { finishPace, learnTargetForHours, phaseForDate, REVIEW_QUEST_CAP } from './planPhases';
 import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
 
 /**
  * The plan-based daily quest. No random quests: today's quest is today's
- * plan, in three named parts. Learn is new chunks scaled to the phase's
- * hours (light 0.5h asks 2, heavy 2.5h asks 8), Review is what is
+ * plan, in three named parts. Learn is new chunks at the pace needed
+ * to finish every chunk with buffer days spare before the learner's
+ * MFT date, weighted by today's planned hours and never below the
+ * phase floor (light 0.5h asks 2, heavy 2.5h asks 8), Review is what is
  * actually due (spaced reviews plus flagged questions, capped so the
  * queue never becomes debt, and zero when nothing is due), and Speak is
  * one teach-back, interview answer, mock, fake-student round, or voice
@@ -61,8 +63,17 @@ export function questStatus(
       }
     }
   }
+  // Finish-everything pace when an MFT date is set; phase floor otherwise.
   // Never ask for more new chunks than exist; none left means Learn is done.
-  const learnTarget = Math.min(learnTargetForHours(hours), remainingChunks + learnDone);
+  const pace = finishPace({
+    remainingChunks: remainingChunks + learnDone,
+    phases: !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [],
+    defaultHours: progress.studyHoursPerDay ?? 1.5,
+    today,
+    mftDate: progress.mftDate,
+  });
+  const derivedTarget = restDay ? 0 : (pace?.todayTarget ?? learnTargetForHours(hours));
+  const learnTarget = Math.min(derivedTarget, remainingChunks + learnDone);
 
   const dueCount =
     dueReviews(progress, topics, today, Number.MAX_SAFE_INTEGER).length +

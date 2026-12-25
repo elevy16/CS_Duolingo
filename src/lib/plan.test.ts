@@ -88,13 +88,18 @@ describe('plan analytics pacing math', () => {
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.daysLeft).toBe(21);
     expect(plan.remainingChunks).toBe(483);
-    expect(plan.remainingHours).toEqual([24.2, 40.3]);
+    expect(plan.remainingHours).toEqual([40.3, 64.4]);
     expect(plan.effort).toBe(1.5);
-    // 1.5 hrs/day = 90 min = 18-30 chunks/day; 483 chunks in 17-27 days.
-    expect(plan.projection.chunksPerDay).toEqual([18, 30]);
-    expect(plan.projection.daysToFinish).toEqual([17, 27]);
-    expect(plan.projection.finishWindow).toEqual(['2027-01-10', '2027-01-20']);
-    expect(plan.projection.bufferDays).toEqual([-6, 4]);
+    // 1.5 hrs/day = 90 min = 11-18 chunks/day at 5-8 min a chunk.
+    expect(plan.projection.chunksPerDay).toEqual([11, 18]);
+    expect(plan.projection.daysToFinish).toEqual([27, 43]);
+    expect(plan.projection.finishWindow).toEqual(['2027-01-20', '2027-02-05']);
+    expect(plan.projection.bufferDays).toEqual([-22, -6]);
+    // Finish-everything pace keeps 3 buffer days and drives the target.
+    expect(plan.pace?.finishBy).toBe('2027-01-11');
+    expect(plan.pace?.requiredPerDay).toBe(26);
+    expect(plan.todayTarget.questLearnTarget).toBe(26);
+    expect(plan.headline).toContain('finish every chunk');
     // Effort levels: more hours, earlier finish, bigger buffer.
     const [one, , two] = plan.projections;
     expect(one.hoursPerDay).toBe(1);
@@ -115,7 +120,7 @@ describe('plan analytics pacing math', () => {
   });
 
   it('with a comfortable date, framing names the review buffer', () => {
-    const p = setStudyHours(setMftDate(emptyProgress(), '2027-01-28'), 2);
+    const p = setStudyHours(setMftDate(emptyProgress(), '2027-02-28'), 2);
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.projection.bufferDays![0]).toBeGreaterThanOrEqual(3);
     expect(plan.framing).toContain('buffer');
@@ -126,7 +131,7 @@ describe('plan analytics pacing math', () => {
     const plan = planAnalytics(emptyProgress(), topics, '2026-12-24');
     expect(plan.daysLeft).toBeNull();
     expect(plan.projection.bufferDays).toBeNull();
-    expect(plan.remainingHours).toEqual([24.2, 40.3]);
+    expect(plan.remainingHours).toEqual([40.3, 64.4]);
     expect(plan.framing).toContain('hours');
   });
 });
@@ -145,15 +150,17 @@ describe('personalized phase plan', () => {
     expect(plan.personalized).toBe(true);
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.hoursPerDay).toBe(0.5);
-    expect(plan.todayTarget.chunksPerDay).toEqual([6, 10]);
-    expect(plan.todayTarget.questLearnTarget).toBe(2);
-    expect(plan.phaseProjection?.finishesByMft).toBe(true);
-    expect(plan.framing).toContain('Your phases work');
+    expect(plan.todayTarget.chunksPerDay).toEqual([3, 6]);
+    // Today's target is today's share of finishing everything with
+    // buffer, weighted by the light phase hours.
+    expect(plan.todayTarget.questLearnTarget).toBe(7);
+    expect(plan.phaseProjection?.finishesByMft).toBe(false);
+    expect(plan.framing).toContain('Finishing every chunk');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questLearnTarget).toBe(8);
-    expect(heavy.todayTarget.chunksPerDay).toEqual([30, 50]);
+    expect(heavy.todayTarget.questLearnTarget).toBeGreaterThan(8);
+    expect(heavy.todayTarget.chunksPerDay).toEqual([18, 30]);
 
     const roundTripped = parseProgressImport(exportProgress(p));
     expect(roundTripped.planPhases).toEqual(phases);
@@ -162,7 +169,7 @@ describe('personalized phase plan', () => {
     const cleared = clearPlanPhases(p);
     expect(cleared.planPhases).toEqual([]);
     expect(planAnalytics(cleared, topics, '2026-12-25').personalized).toBe(false);
-    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questLearnTarget).toBe(5);
+    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questLearnTarget).toBe(27);
   });
 
   it('migration sanitizes stored phases and defaults legacy progress', () => {
@@ -190,8 +197,8 @@ describe('personalized phase plan', () => {
     ], '', '2026-12-25');
     const plan = planAnalytics(p, topics, '2026-12-25');
     expect(plan.phaseProjection?.finishesByMft).toBe(false);
-    expect(plan.framing).toContain('do not quite finish');
-    expect(plan.framing).toContain('options');
+    expect(plan.framing).toContain('do not finish every chunk');
+    expect(plan.framing).toContain('goal stays');
     expect(plan.framing).not.toMatch(/guilt|behind|debt|alarm/i);
   });
 });

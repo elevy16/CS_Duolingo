@@ -163,6 +163,18 @@ describe('topic tags and two paths', () => {
     expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain('aria-haspopup="menu"');
     expect(styles).toContain('.menu-panel');
+    const appSource = Object.values(import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string;
+    // Menu is grouped with subtitles dropped.
+    for (const group of ['Study', 'Practice', 'Reference', 'Settings']) {
+      expect(appSource).toContain(`menu-group-label">${group}<`);
+    }
+    expect(appSource).not.toContain('Coverage map by ETS category');
+    expect(appSource).not.toContain('Download a backup file');
+    // Plan page: calm summary lines, math collapsed, proposal behind Edit.
+    expect(appSource).toContain('Where you stand:');
+    expect(appSource).toContain('How the math works');
+    expect(appSource).toContain('proposalEditing');
+    expect(appSource).not.toContain('plan-stats');
     expect(styles).toContain('.mft-progress-fill');
   });
 });

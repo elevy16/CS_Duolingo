@@ -16,7 +16,13 @@ export const PLAN_FOCI: readonly PlanFocus[] = ['interview', 'mft', 'balanced', 
 export const MAX_PLAN_PHASES = 8;
 export const MAX_HOURS_PER_DAY = 6;
 /** Honest per-chunk time range, in minutes (mirrors plan.ts). */
-export const PHASE_MINUTES_PER_CHUNK: [number, number] = [3, 5];
+export const PHASE_MINUTES_PER_CHUNK: [number, number] = [5, 8];
+/** Midpoint used for pace targets: a learn chunk with its voice check
+ * runs longer, matching and flashcards run shorter. */
+export const MID_MINUTES_PER_CHUNK = 6.5;
+/** Days kept spare before the MFT for review and simulation. The goal
+ * is finishing every chunk by this buffer, not on the test's eve. */
+export const BUFFER_TARGET_DAYS = 3;
 
 export interface PlanProposal {
   phases: PlanPhase[];
@@ -147,11 +153,10 @@ export function chunksPerDayForHours(hoursPerDay: number): [number, number] {
 }
 
 /**
- * Learn target for the plan-based daily quest: new chunks to finish.
- * It is a finish line scaled to the phase, not the whole chunks-per-day
- * capacity (that range stays in Your plan), and extra chunks always
- * count past it: a light 0.5-hour phase asks 2, the 1.5-hour default 5,
- * a heavy 2.5-hour phase 8. A planned rest phase asks 0.
+ * Floor learn target for the daily quest, scaled to the phase: a light
+ * 0.5-hour phase asks 2, the 1.5-hour default 5, a heavy 2.5-hour
+ * phase 8. When a finish-everything pace needs more than the floor,
+ * finishPace below raises today's target; extra chunks always count.
  */
 export function learnTargetForHours(hoursPerDay: number): number {
   if (hoursPerDay <= 0) return 0;
@@ -239,4 +244,74 @@ export function bufferLabel(buffer: [number, number] | null): string {
   if (low >= 0) return `${low}–${high} days spare for review`;
   if (high < 0) return `${Math.abs(high)}–${Math.abs(low)} days short of finishing`;
   return `${Math.abs(low)} days short to ${high} days spare`;
+}
+
+
+export interface FinishPace {
+  /** Day every chunk should be done by, keeping the buffer spare. */
+  finishBy: string;
+  bufferDays: number;
+  /** Study days from today through finishBy, inclusive. */
+  studyDays: number;
+  /** Average new chunks a day needed across those days. */
+  requiredPerDay: number;
+  /** Today's Learn target, weighted by today's planned hours. */
+  todayTarget: number;
+  /** Planned chunk capacity through finishBy at the midpoint estimate. */
+  plannedCapacity: number;
+  /** True when planned hours cover the remaining chunks with buffer. */
+  onPace: boolean;
+  /** Average hours a day the finish-everything goal actually needs. */
+  requiredHoursPerDay: number;
+}
+
+/**
+ * Pace needed to finish every remaining chunk with buffer days spare
+ * before the MFT. Today's target is today's share of the remaining
+ * work, weighted by today's planned hours against all planned hours
+ * through the buffer date, so a light phase asks little and a heavy
+ * phase asks more, and the shares add up to finishing. Null when no
+ * MFT date is set or it has passed; the quest then uses the floor.
+ */
+export function finishPace(input: {
+  remainingChunks: number;
+  phases?: PlanPhase[];
+  defaultHours: number;
+  today: string;
+  mftDate?: string | null;
+  bufferDays?: number;
+}): FinishPace | null {
+  const { remainingChunks, phases, defaultHours, today } = input;
+  if (!isISODate(input.mftDate) || input.mftDate < today) return null;
+  const bufferDays = input.bufferDays ?? BUFFER_TARGET_DAYS;
+  const finishBy = addDaysISO(input.mftDate, -bufferDays);
+  const lastStudyDay = finishBy >= today ? finishBy : today;
+  const hoursOn = (day: string) => {
+    const phase = phaseForDate(phases, day);
+    return phase ? phase.hoursPerDay : defaultHours;
+  };
+  let plannedMinutes = 0;
+  let studyDays = 0;
+  for (let day = today; day <= lastStudyDay; day = addDaysISO(day, 1)) {
+    plannedMinutes += hoursOn(day) * 60;
+    studyDays += 1;
+  }
+  const plannedCapacity = plannedMinutes / MID_MINUTES_PER_CHUNK;
+  const todayMinutes = hoursOn(today) * 60;
+  const todayShare = plannedMinutes > 0 ? todayMinutes / plannedMinutes : 0;
+  const floor = learnTargetForHours(hoursOn(today));
+  const derived = Math.ceil(remainingChunks * todayShare);
+  return {
+    finishBy,
+    bufferDays,
+    studyDays,
+    requiredPerDay: studyDays > 0 ? Math.ceil(remainingChunks / studyDays) : remainingChunks,
+    todayTarget: remainingChunks === 0 ? 0 : Math.max(floor, derived),
+    plannedCapacity: Math.floor(plannedCapacity),
+    onPace: plannedCapacity >= remainingChunks,
+    requiredHoursPerDay:
+      studyDays > 0
+        ? Math.round(((remainingChunks * MID_MINUTES_PER_CHUNK) / 60 / studyDays) * 10) / 10
+        : 0,
+  };
 }

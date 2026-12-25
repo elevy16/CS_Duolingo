@@ -49,7 +49,7 @@ import {
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
-import { chunksPerDayForHours, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
 import { questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -809,38 +809,12 @@ export default function App() {
                 onClick={() => setMenuOpen(false)}
               />
               <nav className="menu-panel" role="menu" aria-label="App menu">
+                <p className="menu-group-label">Study</p>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
                   <span className="menu-item-main">Your plan</span>
-                  <span className="menu-item-sub">{countdownLabel(progress) ?? 'Set your MFT date and see the honest math'}</span>
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
                   <span className="menu-item-main">MFT Curriculum</span>
-                  <span className="menu-item-sub">Coverage map by ETS category</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
-                  <span className="menu-item-main">Mock interview</span>
-                  <span className="menu-item-sub">Talk it through, then code</span>
-                </button>
-                <button
-                  role="menuitem"
-                  className="menu-item"
-                  disabled={bossLockReason(progress, topics) !== null}
-                  onClick={() => goFromMenu({ name: 'boss' })}
-                >
-                  <span className="menu-item-main">Boss level</span>
-                  <span className="menu-item-sub">
-                    {bossLockReason(progress, topics)
-                      ? `Unlocks at 4 banked topics (${learnedTopics(progress, topics).length}/4)`
-                      : '20 questions, learned topics only'}
-                  </span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
-                  <span className="menu-item-main">Teach a fake student</span>
-                  <span className="menu-item-sub">Explain it to make it stick</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
-                  <span className="menu-item-main">Coding patterns</span>
-                  <span className="menu-item-sub">{dueCodingReviews(progress).length > 0 ? `${dueCodingReviews(progress).length} due for review` : 'Write pseudocode, then compare'}</span>
                 </button>
                 <button
                   role="menuitem"
@@ -849,19 +823,51 @@ export default function App() {
                   onClick={() => goFromMenu({ name: 'deck' })}
                 >
                   <span className="menu-item-main">Review deck</span>
-                  <span className="menu-item-sub">{banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}</span>
+                  {banked === 0 && <span className="menu-item-sub">learn a topic first</span>}
                 </button>
+                {flaggedCount > 0 && (
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
+                    <span className="menu-item-main">Come back to this</span>
+                    <span className="menu-item-sub">{dueFlagged.length > 0 ? `${dueFlagged.length} due` : `${flaggedCount} flagged`}</span>
+                  </button>
+                )}
+                <p className="menu-group-label">Practice</p>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
+                  <span className="menu-item-main">Mock interview</span>
+                </button>
+                <button
+                  role="menuitem"
+                  className="menu-item"
+                  disabled={bossLockReason(progress, topics) !== null}
+                  onClick={() => goFromMenu({ name: 'boss' })}
+                >
+                  <span className="menu-item-main">Boss level</span>
+                  {bossLockReason(progress, topics) && (
+                    <span className="menu-item-sub">{learnedTopics(progress, topics).length}/4 topics</span>
+                  )}
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
+                  <span className="menu-item-main">Teach a fake student</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
+                  <span className="menu-item-main">Coding patterns</span>
+                  {dueCodingReviews(progress).length > 0 && (
+                    <span className="menu-item-sub">{dueCodingReviews(progress).length} due</span>
+                  )}
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
+                  <span className="menu-item-main">MFT simulation</span>
+                  <span className="menu-item-sub">66 questions · 2 hours</span>
+                </button>
+                <p className="menu-group-label">Reference</p>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'two-minute' })}>
                   <span className="menu-item-main">Two-minute versions</span>
-                  <span className="menu-item-sub">Morning-of review sheet, every topic</span>
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
                   <span className="menu-item-main">Glossary</span>
-                  <span className="menu-item-sub">Terms you have met so far</span>
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'traps' })}>
                   <span className="menu-item-main">Error patterns</span>
-                  <span className="menu-item-sub">Your named traps</span>
                 </button>
                 {progress.errors.some((e) => !e.resolved) && (
                   <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'errors' })}>
@@ -869,40 +875,30 @@ export default function App() {
                     <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
                   </button>
                 )}
-                {flaggedCount > 0 && (
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
-                    <span className="menu-item-main">Come back to this</span>
-                    <span className="menu-item-sub">{dueFlagged.length > 0 ? `${dueFlagged.length} due in review` : `${flaggedCount} flagged, back tomorrow`}</span>
+                <p className="menu-group-label">Settings</p>
+                <div className="menu-settings-row">
+                  <button
+                    role="menuitem"
+                    className="menu-item menu-item-small"
+                    onClick={() => { setMenuOpen(false); exportProgressFile(); }}
+                  >
+                    Export progress
                   </button>
-                )}
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
-                  <span className="menu-item-main">MFT simulation</span>
-                  <span className="menu-item-sub">66 questions · 2 hours</span>
-                </button>
-                <div className="menu-divider" role="separator" />
-                <button
-                  role="menuitem"
-                  className="menu-item"
-                  onClick={() => { setMenuOpen(false); exportProgressFile(); }}
-                >
-                  <span className="menu-item-main">Export progress</span>
-                  <span className="menu-item-sub">Download a backup file</span>
-                </button>
-                <label role="menuitem" className="menu-item menu-import">
-                  <span className="menu-item-main">Import progress</span>
-                  <span className="menu-item-sub">Restore from a backup file</span>
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    className="import-input"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      setMenuOpen(false);
-                      await handleImportFile(file);
-                    }}
-                  />
-                </label>
+                  <label role="menuitem" className="menu-item menu-item-small menu-import">
+                    Import progress
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="import-input"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        setMenuOpen(false);
+                        await handleImportFile(file);
+                      }}
+                    />
+                  </label>
+                </div>
               </nav>
             </>
           )}
@@ -981,9 +977,7 @@ export default function App() {
             {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
             {todayPhase && (
               <p className="quest-phase">
-                {todayPhase.label} · {todayPhase.hoursPerDay} hrs · about{' '}
-                {chunksPerDayForHours(todayPhase.hoursPerDay)[0]}–
-                {chunksPerDayForHours(todayPhase.hoursPerDay)[1]} chunks today
+                {todayPhase.label} · {todayPhase.hoursPerDay} hrs today
               </p>
             )}
             {pathMode === 'mft' && countdownLabel(progress) && (
@@ -2031,6 +2025,7 @@ function YourPlan({
   const [asking, setAsking] = useState(false);
   const [planError, setPlanError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [proposalEditing, setProposalEditing] = useState(false);
 
   const interviewTopics = topicsForPath(topics, 'interview');
   const interviewDone = interviewTopics.reduce(
@@ -2101,9 +2096,7 @@ function YourPlan({
         <span className={`phase-focus focus-${phase.focus}`}>{phase.focus}</span>
       </div>
       <div className="phase-meta">
-        {formatMftDate(phase.start)} – {formatMftDate(phase.end)} · {phase.hoursPerDay} hrs/day ·{' '}
-        about {chunksPerDayForHours(phase.hoursPerDay)[0]}–
-        {chunksPerDayForHours(phase.hoursPerDay)[1]} chunks/day
+        {formatMftDate(phase.start)} – {formatMftDate(phase.end)} · {phase.hoursPerDay} hrs/day
       </div>
     </li>
   );
@@ -2121,45 +2114,69 @@ function YourPlan({
       <p className="plan-headline">{plan.headline}</p>
 
       <section className="plan-card" aria-label="Plan summary">
-        <div className="plan-stats">
-          <div className="plan-stat">
-            <span className="plan-stat-value">{plan.remainingChunks}</span>
-            <span className="plan-stat-label">chunks left of {plan.totalChunks}</span>
-          </div>
-          <div className="plan-stat">
-            <span className="plan-stat-value">
-              {Math.round(plan.remainingHours[0])}–{Math.round(plan.remainingHours[1])} hrs
-            </span>
-            <span className="plan-stat-label">estimated total work</span>
-          </div>
-          <div className="plan-stat">
-            <span className="plan-stat-value">
-              {formatMftDate(plan.projection.finishWindow[0]).replace(/, \d{4}$/, '')}–
-              {formatMftDate(plan.projection.finishWindow[1]).replace(/, \d{4}$/, '')}
-            </span>
-            <span className="plan-stat-label">
-              projected finish{plan.personalized ? ' on your phases' : ` at ${plan.effort} hrs/day`}
-            </span>
-          </div>
-          <div className="plan-stat">
-            <span className="plan-stat-value plan-stat-buffer">
-              {plan.projection.bufferDays ? bufferLabel(plan.projection.bufferDays) : '—'}
-            </span>
-            <span className="plan-stat-label">
-              {plan.projection.bufferDays
-                ? 'before your MFT'
-                : 'set a date to see your review buffer'}
-            </span>
-          </div>
-        </div>
+        <ul className="plan-summary-lines">
+          <li>
+            <strong>Where you stand:</strong> {plan.doneChunks} of {plan.totalChunks} chunks
+            done, {plan.bankedTopics} of {plan.totalTopics} topics banked.
+          </li>
+          <li>
+            <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.hoursPerDay}{' '}
+            hrs. Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due,
+            and speak one teach-back.
+          </li>
+          <li>
+            <strong>The pace:</strong>{' '}
+            {plan.pace
+              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day, and today's target is today's share of it.`
+              : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
+          </li>
+          {plan.pace && !plan.pace.onPace && (
+            <li>
+              <strong>Honest check:</strong> planned hours cover about{' '}
+              {plan.pace.plannedCapacity} of the {plan.remainingChunks} chunks left, so the
+              goal needs about {plan.pace.requiredHoursPerDay} hrs a day on average. More
+              time in a heavy phase closes it.
+            </li>
+          )}
+        </ul>
         <details className="plan-details">
           <summary>How the math works</summary>
           <p className="lesson-text">{plan.framing}</p>
           <p className="hint">
-            Estimates use 3–5 minutes a chunk. Reviews ride along inside the
-            hours: passing a teach-back starts spaced review, capped at three
-            a day, so retention is built in rather than added on top.
+            Estimates use 5–8 minutes a chunk: a learn chunk with its voice
+            check runs longer, matching and flashcards run shorter. Reviews
+            ride along inside the hours, capped at three a day. Projected
+            finish at the current plan:{' '}
+            {formatMftDate(plan.projection.finishWindow[0])} to{' '}
+            {formatMftDate(plan.projection.finishWindow[1])}
+            {plan.projection.bufferDays
+              ? `, ${bufferLabel(plan.projection.bufferDays).toLowerCase()}`
+              : ''}
+            . About {Math.round(plan.remainingHours[0])}–
+            {Math.round(plan.remainingHours[1])} hours of work remain.
           </p>
+          {!plan.personalized && (
+            <>
+              <h4>Daily effort</h4>
+              <div className="effort-row" role="group" aria-label="Daily study effort">
+                {plan.projections.map((proj) => (
+                  <button
+                    key={proj.hoursPerDay}
+                    className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
+                    aria-pressed={proj.hoursPerDay === plan.effort}
+                    onClick={() => onSetEffort(proj.hoursPerDay)}
+                  >
+                    <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
+                    <span className="effort-sub">
+                      ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
+                      {formatMftDate(proj.finishWindow[1])}
+                      {proj.bufferDays ? ` · ${bufferLabel(proj.bufferDays)}` : ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </details>
       </section>
 
@@ -2250,12 +2267,9 @@ function YourPlan({
               )}
             </ul>
             <p className="hint">
-              Today&apos;s quest follows this plan: Learn {plan.todayTarget.questLearnTarget} new
-              chunks, Review what is due or flagged, and Speak one teach-back or
-              voice flashcard set
-              {plan.currentPhase
-                ? `, at ${plan.todayTarget.hoursPerDay} hrs today.`
-                : ' at the default pace today.'}
+              Today&apos;s quest follows this plan at {plan.todayTarget.hoursPerDay} hrs:
+              Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due,
+              speak one teach-back.
             </p>
             <div className="button-row">
               <button className="secondary" onClick={() => setEditing(true)}>
@@ -2271,6 +2285,17 @@ function YourPlan({
             <p className="lesson-text">
               {proposal.explanation || 'Here is the proposed plan. Check it before applying.'}
             </p>
+            {!proposalEditing && (
+              <ul className="plan-summary-lines">
+                {proposal.phases.map((phase, i) => (
+                  <li key={`${phase.start}-${i}`}>
+                    <strong>{phase.label}:</strong> {formatMftDate(phase.start)} –{' '}
+                    {formatMftDate(phase.end)}, {phase.hoursPerDay} hrs/day, {phase.focus} focus.
+                  </li>
+                ))}
+              </ul>
+            )}
+            {proposalEditing && (
             <ul className="phase-list">
               {proposal.phases.map((phase, i) => (
                 <li key={`${phase.start}-${i}`} className="phase-row phase-edit-row">
@@ -2326,25 +2351,28 @@ function YourPlan({
                       </select>
                     </label>
                   </div>
-                  <p className="hint">
-                    About {chunksPerDayForHours(phase.hoursPerDay)[0]}–
-                    {chunksPerDayForHours(phase.hoursPerDay)[1]} chunks/day
-                  </p>
                 </li>
               ))}
             </ul>
+            )}
             {planError && <p className="hint plan-error">{planError}</p>}
             <div className="button-row">
               <button className="primary" onClick={applyProposal}>Apply this plan</button>
               <button
                 className="secondary"
-                onClick={() => { setProposal(null); setEditing(true); }}
+                onClick={() => setProposalEditing((v) => !v)}
+              >
+                {proposalEditing ? 'Done editing' : 'Edit'}
+              </button>
+              <button
+                className="secondary"
+                onClick={() => { setProposal(null); setProposalEditing(false); setEditing(true); }}
               >
                 Edit description
               </button>
               <button
                 className="secondary"
-                onClick={() => { setProposal(null); setEditing(false); setPlanError(''); }}
+                onClick={() => { setProposal(null); setProposalEditing(false); setEditing(false); setPlanError(''); }}
               >
                 Discard
               </button>
@@ -2389,29 +2417,6 @@ function YourPlan({
           </>
         )}
       </section>
-
-      {!plan.personalized && (
-        <section className="plan-card" aria-label="Daily effort">
-          <h3>Daily effort</h3>
-          <div className="effort-row" role="group" aria-label="Daily study effort">
-            {plan.projections.map((proj) => (
-              <button
-                key={proj.hoursPerDay}
-                className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
-                aria-pressed={proj.hoursPerDay === plan.effort}
-                onClick={() => onSetEffort(proj.hoursPerDay)}
-              >
-                <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
-                <span className="effort-sub">
-                  ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
-                  {formatMftDate(proj.finishWindow[1])}
-                  {proj.bufferDays ? ` · ${bufferLabel(proj.bufferDays)}` : ''}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="plan-card" aria-label="Progress by path">
         <h3>Where you stand</h3>
