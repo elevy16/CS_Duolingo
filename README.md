@@ -117,10 +117,16 @@ actually open every day.
   skipped or shaky topics behind your position, and only names a
   biggest gap when most of the path is done or in final-week triage
   within 7 days of the MFT.
-- **A finish line, not a guilt ledger.** Three small rounds is a complete
-  day. After that the app tells you stopping is fine; another round is
-  optional, never owed. Hearts refill daily and running out never locks
-  you out of learning.
+- **A plan-based quest, not random quests.** Today's quest is today's
+  plan in three named parts, each with its own bar: Learn (new chunks
+  scaled to the phase, 2 in a light 0.5-hour phase and 8 in a heavy
+  2.5-hour phase), Review (spaced reviews and flagged questions that are
+  actually due, capped at 3 so the queue never becomes debt, and zero
+  when nothing is due), and Speak (one teach-back, interview answer,
+  mock, fake-student round, or voice flashcard set said out loud).
+  Finishing all three completes the quest; extra work still counts past
+  the target toward your pace, with no cap and nothing owed after.
+  Hearts refill daily and running out never locks you out of learning.
 - **Checkpoints** at the end of each level mix that level's questions with
   older topics, the way a real test does.
 - **Forgiving streak.** Finishing your quest on 7 days earns a streak

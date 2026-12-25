@@ -1277,3 +1277,32 @@ body { background: #dbe4f0; }
 @media (prefers-color-scheme: dark) {
   .flag-button.flagged { color: #f2c14e; background: #33270e; }
 }
+
+/* Plan-based quest: Learn / Review / Speak bars. The title and stats
+   wrap instead of overlapping on narrow phones. */
+.dashboard-quest { flex-wrap: wrap; row-gap: 4px; }
+.dashboard-quest h2 { flex: none; }
+.dashboard .stats-row { flex-wrap: wrap; margin-left: auto; }
+.quest-parts { display: flex; flex-direction: column; gap: 8px; }
+.quest-part-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 10px; font-size: 14px; min-width: 0;
+}
+.quest-part-label { font-weight: 800; flex: none; }
+.quest-part-count { color: var(--muted); text-align: right; min-width: 0; }
+.quest-part-bar {
+  height: 10px; border-radius: 999px; background: var(--soft);
+  overflow: hidden; margin-top: 3px;
+}
+.quest-part-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--accent); transition: width 0.25s ease;
+}
+.quest-part-fill.filled { background: var(--green-bright, var(--accent)); }
+@media (max-width: 420px) {
+  .dashboard .stats-row { gap: 8px; font-size: 13.5px; }
+  .quest-part-head { font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-part-fill { transition: none; }
+}

@@ -144,6 +144,13 @@ export interface PlanPhase {
   focus: PlanFocus;
 }
 
+export interface QuestActivity {
+  /** Review items finished that day (topic, flagged, deck, error, coding). */
+  review: number;
+  /** Voice-flashcard sets finished that day; teach-backs derive from chunks. */
+  speak: number;
+}
+
 export interface Progress {
   version: 2;
   xp: number;
@@ -201,4 +208,10 @@ export interface Progress {
   planExplanation?: string;
   /** ISO day the personalized plan was applied. */
   planCreatedOn?: string;
+  /** Per-day Learn/Review/Speak quest counters not derivable from chunks. */
+  questByDay?: Record<string, QuestActivity>;
+  /** ISO days the plan-based quest (all three parts) was completed. */
+  questCompleteDays?: string[];
+  /** Freeze milestones already paid out for questCompleteDays. */
+  questFreezeMilestones?: number;
 }

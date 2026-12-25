@@ -147,31 +147,19 @@ export function chunksPerDayForHours(hoursPerDay: number): [number, number] {
 }
 
 /**
- * Daily quest finish line in rounds for a phase's hours. The quest is a
- * finish line, not the whole study target (that is chunks per day), so it
- * scales gently: a light phase asks 2 rounds, the default 3, a heavy
- * phase 4 or 5. A planned rest day still asks 1 gentle round, never 0,
- * so the streak habit survives without pretending rest is study.
+ * Learn target for the plan-based daily quest: new chunks to finish.
+ * It is a finish line scaled to the phase, not the whole chunks-per-day
+ * capacity (that range stays in Your plan), and extra chunks always
+ * count past it: a light 0.5-hour phase asks 2, the 1.5-hour default 5,
+ * a heavy 2.5-hour phase 8. A planned rest phase asks 0.
  */
-export function questRoundsForHours(hoursPerDay: number): number {
-  if (hoursPerDay <= 0) return 1;
-  if (hoursPerDay <= 0.75) return 2;
-  if (hoursPerDay <= 1.75) return 3;
-  if (hoursPerDay <= 2.75) return 4;
-  return 5;
+export function learnTargetForHours(hoursPerDay: number): number {
+  if (hoursPerDay <= 0) return 0;
+  return Math.max(1, Math.round(hoursPerDay * 3.2));
 }
 
-/** Quest finish line for a day under a personalized plan (3 by default). */
-export function dailyQuestGoal(
-  phases: PlanPhase[] | undefined,
-  day: string,
-  planCreatedOn?: string,
-): number {
-  if (!phases?.length) return 3;
-  if (planCreatedOn && day < planCreatedOn) return 3;
-  const phase = phaseForDate(phases, day);
-  return phase ? questRoundsForHours(phase.hoursPerDay) : 3;
-}
+/** Review items asked per day at most, so the queue never becomes debt. */
+export const REVIEW_QUEST_CAP = 3;
 
 export interface PhaseProjection {
   /** Projected finish window [earliest, latest] as ISO days. */

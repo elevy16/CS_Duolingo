@@ -34,7 +34,8 @@ import {
   dueFlaggedQuestions,
   answerFlaggedQuestion,
   isFlagged,
-  roundsToday,
+  noteQuestCompleteDay,
+  recordQuestActivity,
   saveProgress,
   streak,
   weakSpots,
@@ -45,7 +46,8 @@ import {
   clearPlanPhases,
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
-import { chunksPerDayForHours, dailyQuestGoal, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { chunksPerDayForHours, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
@@ -68,7 +70,6 @@ import {
   CONFETTI_FRAMES,
   CONFETTI_PIECES,
   isConfettiMilestone,
-  questJustFinished,
   rankJustUp,
   type ConfettiSignals,
 } from './lib/confetti';
@@ -274,8 +275,7 @@ export default function App() {
     [progress, pathTopics],
   );
   const mixed = useMemo(() => mixedReviewTopic(progress, topics), [progress]);
-  const rounds = roundsToday(progress);
-  const questGoal = dailyQuestGoal(progress.planPhases, todayISO(), progress.planCreatedOn);
+  const quest = useMemo(() => questStatus(progress, topics), [progress]);
   const todayPhase = phaseForDate(progress.planPhases, todayISO());
   // Single gate for every celebration: confetti only when a real
   // milestone happened (see lib/confetti). Quest-finish and rank-up are
@@ -285,13 +285,19 @@ export default function App() {
     if (
       isConfettiMilestone({
         ...signals,
-        questFinished: questJustFinished(roundsToday(prev), roundsToday(next), questGoal),
+        questFinished: questJustCompleted(prev, next, topics),
         rankUp: rankJustUp(rank(prev.xp).title, rank(next.xp).title),
       })
     ) {
       fireConfetti();
     }
   };
+  // A completed quest day earns toward a streak freeze, recorded once.
+  useEffect(() => {
+    if (quest.complete) {
+      setProgress((p) => noteQuestCompleteDay(p, questStatus(p, topics).complete));
+    }
+  }, [quest.complete]);
   const hearts = heartsToday(progress);
   const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
   const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
@@ -353,6 +359,11 @@ export default function App() {
   const outcomeFor = (topic: Topic, chunk: Chunk) => ({
     onComplete: () => finishChunk(topic, chunk),
     onRightAnswer: () => { if (!progress.topics[topic.id]?.chunksDone[chunk.id]) setProgress((p) => ({ ...p, xp: p.xp + 5 })); },
+    onVoiceCards: () => {
+      const next = recordQuestActivity(progress, 'speak');
+      setProgress(next);
+      maybeConfetti(progress, next);
+    },
     onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => {
       setProgress((p) =>
         recordError(loseHeart(p), {
@@ -605,12 +616,12 @@ export default function App() {
 
   if (view.name === 'mixed') {
     return <MixedRound progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(score, total) => { setProgress((p) => recordMixedReview(p)); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
+      onFinish={(score, total) => { const next = recordQuestActivity(recordMixedReview(progress), 'review'); setProgress(next); maybeConfetti(progress, next); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
   if (view.name === 'flagged') {
     return <FlaggedReview progress={progress} onExit={() => setView({ name: 'home' })}
-      onAnswer={(id, correct, stillFlagged) => setProgress((p) => answerFlaggedQuestion(p, id, correct, stillFlagged))}
+      onAnswer={(id, correct, stillFlagged) => { const next = answerFlaggedQuestion(progress, id, correct, stillFlagged); setProgress(next); maybeConfetti(progress, next); }}
       onFinish={(cleared, total) => {
         setCelebration(total === 0 ? '' : cleared === total
           ? 'Flagged questions cleared. Right and understood this time.'
@@ -629,7 +640,7 @@ export default function App() {
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as Speak in today's quest.`); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
@@ -920,12 +931,34 @@ export default function App() {
                 <span title="Experience points">⭐ {progress.xp} XP</span>
               </div>
             </div>
-            <div className="quest-bars" aria-label={`${rounds} of ${questGoal} rounds done`}>
-              {Array.from({ length: questGoal }, (_, i) => (
-                <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
+            <div className="quest-parts">
+              {quest.parts.map((part) => (
+                <div className="quest-part" key={part.id}>
+                  <div className="quest-part-head">
+                    <span className="quest-part-label">
+                      {part.complete && part.target > 0 ? '✓ ' : ''}{part.label}
+                    </span>
+                    <span className="quest-part-count">
+                      {part.target === 0 ? part.detail : `${part.done} / ${part.target} ${part.detail}`}
+                    </span>
+                  </div>
+                  <div
+                    className="quest-part-bar"
+                    role="progressbar"
+                    aria-label={`${part.label}: ${part.done} of ${part.target}`}
+                    aria-valuenow={Math.min(part.done, part.target)}
+                    aria-valuemax={part.target}
+                  >
+                    <span
+                      className={part.complete ? 'quest-part-fill filled' : 'quest-part-fill'}
+                      style={{ width: `${part.target === 0 ? 100 : Math.min(100, (part.done / part.target) * 100)}%` }}
+                    />
+                  </div>
+                </div>
               ))}
             </div>
-            {rounds >= questGoal && <p className="quest-complete">Quest complete</p>}
+            {quest.complete && <p className="quest-complete">Quest complete. Extra still counts toward your pace.</p>}
+            {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
             {todayPhase && (
               <p className="quest-phase">
                 {todayPhase.label} · {todayPhase.hoursPerDay} hrs · about{' '}
@@ -2112,9 +2145,11 @@ function YourPlan({
               )}
             </ul>
             <p className="hint">
-              Today&apos;s quest finish line is {plan.todayTarget.questRounds} rounds
+              Today&apos;s quest follows this plan: Learn {plan.todayTarget.questLearnTarget} new
+              chunks, Review what is due or flagged, and Speak one teach-back or
+              voice flashcard set
               {plan.currentPhase
-                ? `, and the chunk target is about ${plan.todayTarget.chunksPerDay[0]}–${plan.todayTarget.chunksPerDay[1]} chunks at ${plan.todayTarget.hoursPerDay} hrs.`
+                ? `, at ${plan.todayTarget.hoursPerDay} hrs today.`
                 : ' at the default pace today.'}
             </p>
             <div className="button-row">

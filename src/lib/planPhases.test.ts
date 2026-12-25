@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   bufferLabel,
   chunksPerDayForHours,
-  dailyQuestGoal,
+  learnTargetForHours,
   parsePlanProposal,
   phaseForDate,
   projectPhases,
-  questRoundsForHours,
   sanitizePlanPhases,
 } from './planPhases';
 import type { PlanPhase } from './types';
@@ -51,21 +50,17 @@ describe('phase validation', () => {
 });
 
 describe('phase math and quest target', () => {
-  it('finds today phase and scales quest rounds and chunks', () => {
+  it('finds today phase and scales quest Learn target and chunks', () => {
     expect(phaseForDate(estherPhases, '2026-12-26')?.label).toContain('biology');
     expect(phaseForDate(estherPhases, '2027-01-01')?.focus).toBe('interview');
     expect(phaseForDate(estherPhases, '2027-01-14')).toBeNull();
     expect(chunksPerDayForHours(0.5)).toEqual([6, 10]);
     expect(chunksPerDayForHours(2.5)).toEqual([30, 50]);
-    expect(questRoundsForHours(0)).toBe(1);
-    expect(questRoundsForHours(0.5)).toBe(2);
-    expect(questRoundsForHours(1.5)).toBe(3);
-    expect(questRoundsForHours(2.5)).toBe(4);
-    expect(dailyQuestGoal(estherPhases, '2026-12-26', '2026-12-25')).toBe(2);
-    expect(dailyQuestGoal(estherPhases, '2027-01-01', '2026-12-25')).toBe(4);
-    // Before the plan was applied, and on gap days, the default holds.
-    expect(dailyQuestGoal(estherPhases, '2026-12-24', '2026-12-25')).toBe(3);
-    expect(dailyQuestGoal(undefined, '2026-12-26')).toBe(3);
+    // Plan-based quest Learn target scales with phase hours.
+    expect(learnTargetForHours(0)).toBe(0);
+    expect(learnTargetForHours(0.5)).toBe(2);
+    expect(learnTargetForHours(1.5)).toBe(5);
+    expect(learnTargetForHours(2.5)).toBe(8);
   });
 
   it('projects finish across phases honestly', () => {

@@ -15,6 +15,7 @@ import {
   loadProgress,
   loseHeart,
   mixedReviewTopic,
+  noteQuestCompleteDay,
   parseProgressImport,
   recordMixedReview,
   recordRound,
@@ -271,11 +272,7 @@ describe('review deck', () => {
 
 describe('streak freezes', () => {
   function questDay(p: ReturnType<typeof emptyProgress>, day: string) {
-    const next = structuredClone(p);
-    recordRound(next, day);
-    recordRound(next, day);
-    recordRound(next, day);
-    return next;
+    return noteQuestCompleteDay(p, true, day);
   }
 
   it('earns a freeze after 7 quest-complete days, capped at 2', () => {

@@ -1,6 +1,6 @@
 import type { Card, FlaggedQuestion, Progress, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
-import { dailyQuestGoal, sanitizePlanPhases } from './planPhases';
+import { sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
 import { deckOutcome, type CardOutcome } from './flashcardVoice';
 
@@ -71,7 +71,7 @@ export function setPlanPhases(
   return p;
 }
 
-/** Back to the default plan: one daily effort, 3-round quest. */
+/** Back to the default plan: one daily effort driving the quest. */
 export function clearPlanPhases(prev: Progress): Progress {
   const p: Progress = structuredClone(prev);
   p.planPhases = [];
@@ -132,6 +132,9 @@ export function emptyProgress(): Progress {
     studyHoursPerDay: 1.5,
     planPhases: [],
     planExplanation: '',
+    questByDay: {},
+    questCompleteDays: [],
+    questFreezeMilestones: 0,
   };
 }
 
@@ -193,22 +196,7 @@ export function recordRound(p: Progress, today = todayISO()): void {
   applyStreakFreezes(p, today);
   p.roundsByDay[today] = (p.roundsByDay[today] ?? 0) + 1;
   if (!p.activeDays.includes(today)) p.activeDays.push(today);
-  if (p.roundsByDay[today] === dailyQuestGoal(p.planPhases, today, p.planCreatedOn)) {
-    // Quest just completed. Every 7 quest-complete days earns a freeze.
-    // Days before a personalized plan was applied keep the default goal,
-    // so applying a light phase never retroactively earns freezes.
-    const questDays = Object.entries(p.roundsByDay).filter(
-      ([day, n]) => n >= dailyQuestGoal(p.planPhases, day, p.planCreatedOn),
-    ).length;
-    const milestones = Math.floor(questDays / QUEST_DAYS_PER_FREEZE);
-    if (milestones > p.freezeMilestonesAwarded) {
-      p.streakFreezes = Math.min(
-        MAX_STREAK_FREEZES,
-        p.streakFreezes + (milestones - p.freezeMilestonesAwarded),
-      );
-      p.freezeMilestonesAwarded = milestones;
-    }
-  }
+
 }
 
 /**
@@ -241,6 +229,56 @@ export function applyStreakFreezes(p: Progress, today = todayISO()): void {
 
 export function roundsToday(p: Progress, today = todayISO()): number {
   return p.roundsByDay[today] ?? 0;
+}
+
+/**
+ * Count one finished Review or Speak quest item. Learn needs no counter:
+ * it derives from chunk completion dates, so extra chunks always count.
+ */
+export function bumpQuestActivity(
+  p: Progress,
+  part: 'review' | 'speak',
+  count = 1,
+  today = todayISO(),
+): void {
+  p.questByDay = p.questByDay ?? {};
+  const day = p.questByDay[today] ?? { review: 0, speak: 0 };
+  day[part] += count;
+  p.questByDay[today] = day;
+}
+
+export function recordQuestActivity(
+  prev: Progress,
+  part: 'review' | 'speak',
+  count = 1,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  bumpQuestActivity(p, part, count, today);
+  return p;
+}
+
+/**
+ * Record a completed plan-based quest day and pay out streak freezes:
+ * one per 7 quest-complete days, held at most 2. Called by the app when
+ * the Learn/Review/Speak status first reads complete, so the freeze
+ * follows the real quest instead of a round count.
+ */
+export function noteQuestCompleteDay(
+  prev: Progress,
+  complete: boolean,
+  today = todayISO(),
+): Progress {
+  if (!complete || (prev.questCompleteDays ?? []).includes(today)) return prev;
+  const p: Progress = structuredClone(prev);
+  p.questCompleteDays = [...(p.questCompleteDays ?? []), today];
+  const milestones = Math.floor(p.questCompleteDays.length / QUEST_DAYS_PER_FREEZE);
+  const paid = p.questFreezeMilestones ?? 0;
+  if (milestones > paid) {
+    p.streakFreezes = Math.min(MAX_STREAK_FREEZES, p.streakFreezes + (milestones - paid));
+    p.questFreezeMilestones = milestones;
+  }
+  return p;
 }
 
 export function heartsToday(p: Progress, today = todayISO()): number {
@@ -328,6 +366,7 @@ export function gradeReview(
     tp.shaky = true;
   }
   tp.reviewDue = addDays(today, tp.reviewIntervalDays);
+  bumpQuestActivity(p, 'review', 1, today);
   recordRound(p, today);
   return p;
 }
@@ -480,6 +519,11 @@ export function gradeDeckSession(
       tp.reviewDue = addDays(today, 1);
     }
   }
+  const bankedReviewed = [...byTopic.keys()].filter((id) => p.topics[id]?.bankedOn).length;
+  bumpQuestActivity(p, 'review', Math.max(1, bankedReviewed), today);
+  if (results.some((r) => r.outcome && r.outcome !== 'self-got' && r.outcome !== 'self-shaky')) {
+    bumpQuestActivity(p, 'speak', 1, today);
+  }
   p.xp += 10;
   p.reviewDeckDays.push(today);
   recordRound(p, today);
@@ -530,6 +574,7 @@ export function recordErrorRetest(
   const p: Progress = structuredClone(prev);
   const entry = p.errors.find((e) => e.id === errorId);
   if (!entry) return p;
+  if (entry.lastAttemptDay !== today) bumpQuestActivity(p, 'review', 1, today);
   entry.lastAttemptDay = today;
   if (correct && today > entry.day) {
     entry.resolved = true;
@@ -616,6 +661,7 @@ export function answerFlaggedQuestion(
   p.flaggedQuestions = p.flaggedQuestions ?? [];
   const entry = p.flaggedQuestions.find((f) => f.id === id);
   if (!entry) return p;
+  bumpQuestActivity(p, 'review', 1, today);
   if (correct && !stillFlagged) {
     p.flaggedQuestions = p.flaggedQuestions.filter((f) => f.id !== id);
     refreshShaky(p, entry.topicId);
@@ -706,7 +752,10 @@ export function gradeCodingReview(
     existing.shaky = true;
   }
   existing.due = addDays(today, existing.intervalDays);
-  if (firstToday) recordRound(p, today);
+  if (firstToday) {
+    bumpQuestActivity(p, 'review', 1, today);
+    recordRound(p, today);
+  }
   return p;
 }
 
@@ -870,6 +919,22 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.planExplanation =
     typeof raw.planExplanation === 'string' ? raw.planExplanation.slice(0, 600) : '';
   migrated.planCreatedOn = isISODate(raw.planCreatedOn) ? raw.planCreatedOn : undefined;
+  migrated.questByDay = {};
+  if (raw.questByDay && typeof raw.questByDay === 'object') {
+    for (const [day, value] of Object.entries(raw.questByDay)) {
+      if (!isISODate(day) || !value || typeof value !== 'object') continue;
+      const clean = (n: unknown) =>
+        typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+      migrated.questByDay[day] = { review: clean(value.review), speak: clean(value.speak) };
+    }
+  }
+  migrated.questCompleteDays = Array.isArray(raw.questCompleteDays)
+    ? [...new Set(raw.questCompleteDays.filter(isISODate))]
+    : [];
+  migrated.questFreezeMilestones =
+    typeof raw.questFreezeMilestones === 'number' && Number.isFinite(raw.questFreezeMilestones)
+      ? Math.max(0, Math.floor(raw.questFreezeMilestones))
+      : 0;
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;

@@ -146,13 +146,13 @@ describe('personalized phase plan', () => {
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.hoursPerDay).toBe(0.5);
     expect(plan.todayTarget.chunksPerDay).toEqual([6, 10]);
-    expect(plan.todayTarget.questRounds).toBe(2);
+    expect(plan.todayTarget.questLearnTarget).toBe(2);
     expect(plan.phaseProjection?.finishesByMft).toBe(true);
     expect(plan.framing).toContain('Your phases work');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questRounds).toBe(4);
+    expect(heavy.todayTarget.questLearnTarget).toBe(8);
     expect(heavy.todayTarget.chunksPerDay).toEqual([30, 50]);
 
     const roundTripped = parseProgressImport(exportProgress(p));
@@ -162,7 +162,7 @@ describe('personalized phase plan', () => {
     const cleared = clearPlanPhases(p);
     expect(cleared.planPhases).toEqual([]);
     expect(planAnalytics(cleared, topics, '2026-12-25').personalized).toBe(false);
-    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questRounds).toBe(3);
+    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questLearnTarget).toBe(5);
   });
 
   it('migration sanitizes stored phases and defaults legacy progress', () => {

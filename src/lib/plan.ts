@@ -2,7 +2,7 @@ import type { PlanPhase, Progress, Topic } from './types';
 import {
   bufferLabel,
   chunksPerDayForHours,
-  dailyQuestGoal,
+  learnTargetForHours,
   phaseForDate,
   projectPhases,
   sanitizePlanPhases,
@@ -80,7 +80,7 @@ export interface PlanAnalytics {
   todayTarget: {
     hoursPerDay: number;
     chunksPerDay: [number, number];
-    questRounds: number;
+    questLearnTarget: number;
     label: string;
   };
   /** Finish projection across phases; null on the default plan. */
@@ -160,7 +160,7 @@ export function planAnalytics(
   const todayTarget = {
     hoursPerDay: todayHours,
     chunksPerDay: chunksPerDayForHours(todayHours),
-    questRounds: dailyQuestGoal(phases, today, progress.planCreatedOn),
+    questLearnTarget: learnTargetForHours(todayHours),
     label: currentPhase ? currentPhase.label : 'Default pace',
   };
   const projection: EffortProjection = phaseProjection

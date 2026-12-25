@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Chunk, FlaggedQuestion, Topic } from '../lib/types';
 import { chunkConcepts, gradeConcepts, relevantKeyPoints, keyPointsForConcepts } from '../lib/grading';
 import { shuffleChoices, seededShuffle } from '../lib/shuffle';
@@ -25,6 +25,8 @@ export interface ChunkOutcome {
   onComplete: () => void;
   onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => void;
   onRightAnswer: () => void;
+  /** First voice-graded card in a set: counts as Speak in today's quest. */
+  onVoiceCards?: () => void;
 }
 
 /**
@@ -243,9 +245,14 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
   const [known, setKnown] = useState(0);
   const [missed, setMissed] = useState<number[]>([]);
   const [secondPass, setSecondPass] = useState(false);
+  const voiceCounted = useRef(false);
   const card = topic.cards[queue[pos]];
   if (!card) return <p>No flashcards for this topic yet.</p>;
   function rate(cardOutcome: CardOutcome) {
+    if (!voiceCounted.current && cardOutcome !== 'self-got' && cardOutcome !== 'self-shaky') {
+      voiceCounted.current = true;
+      outcome.onVoiceCards?.();
+    }
     const gotIt = outcomeKnown(cardOutcome);
     if (gotIt) setKnown((k) => k + 1);
     const nextMissed = gotIt ? missed : [...missed, queue[pos]];
