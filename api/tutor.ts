@@ -278,7 +278,7 @@ function systemPrompt(req: ValidatedRequest): string {
   } else if (req.mode === 'plan-personalize') {
     lines.push(
       'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "hoursPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
-      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
+      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Copy the exact years from the plan facts: a December date the learner names is in the same year as today when today is in December, and a January date after it is the next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
       'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the day before the MFT when an MFT date is set. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date. A final phase before the MFT may end the day before the test.',
       'Translate intensity words into hours relative to the default: light is about 0.5 to 0.75 hours a day, normal is the default, heavy is about 2 to 3 hours a day, really heavy is about 3 hours a day. Use hours the learner states explicitly when they state them. Never exceed 6 hours a day, and never schedule a punishing day to make the math work.',
       'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
@@ -543,28 +543,48 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     data = { phases: phasesRaw, explanation: field(text, 'explanation') };
   }
   if (!Array.isArray(data.phases)) return null;
-  const iso = (v: unknown): v is string =>
-    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
-    !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
   const today = req.planContext?.today;
   const horizon = req.planContext?.mftDate ?? undefined;
+  // Models sometimes emit full timestamps, or a December/January date with
+  // the wrong year. Normalize both instead of dropping the whole proposal:
+  // take the date part, and shift a past date forward a year when that
+  // lands it inside the plan window.
+  const normalizeDate = (v: unknown): string | null => {
+    if (typeof v !== 'string') return null;
+    const m = v.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    let date = `${m[1]}-${m[2]}-${m[3]}`;
+    if (Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return null;
+    if (today && date < today) {
+      const shifted = `${Number(m[1]) + 1}-${m[2]}-${m[3]}`;
+      if (shifted >= today && (!horizon || shifted <= horizon)) date = shifted;
+    }
+    return date;
+  };
   const phases: PlanPhase[] = [];
   for (const entry of data.phases.slice(0, 8)) {
     if (!entry || typeof entry !== 'object') continue;
     const e = entry as Record<string, unknown>;
-    if (!iso(e.start) || !iso(e.end)) continue;
-    const hours = typeof e.hoursPerDay === 'number' ? e.hoursPerDay : Number(e.hoursPerDay);
+    const startDate = normalizeDate(e.start ?? e.startDate ?? e.from);
+    const endDate = normalizeDate(e.end ?? e.endDate ?? e.to);
+    if (!startDate || !endDate) continue;
+    const hoursRaw = e.hoursPerDay ?? e.hours ?? e.dailyHours;
+    const hours = typeof hoursRaw === 'number'
+      ? hoursRaw
+      : Number(String(hoursRaw ?? '').match(/[0-9]*\.?[0-9]+/)?.[0]);
     if (!Number.isFinite(hours)) continue;
-    let phaseStart = e.start;
-    let phaseEnd = e.end;
+    let phaseStart = startDate;
+    let phaseEnd = endDate;
     if (today && phaseStart < today) phaseStart = today;
     if (horizon && phaseEnd > horizon) phaseEnd = horizon;
     if (phaseEnd < phaseStart) continue;
-    const focus = (['interview', 'mft', 'balanced', 'light'] as string[]).includes(String(e.focus))
-      ? (e.focus as PlanFocus)
+    const focusRaw = String(e.focus ?? '').toLowerCase();
+    const focus: PlanFocus = focusRaw.includes('interview') ? 'interview'
+      : focusRaw.includes('mft') || focusRaw.includes('test') ? 'mft'
+      : focusRaw.includes('light') ? 'light'
       : 'balanced';
     phases.push({
-      label: (typeof e.label === 'string' && e.label.trim() ? e.label.trim() : 'Study phase').slice(0, 60),
+      label: (typeof (e.label ?? e.name ?? e.title) === 'string' && String(e.label ?? e.name ?? e.title).trim() ? String(e.label ?? e.name ?? e.title).trim() : 'Study phase').slice(0, 60),
       start: phaseStart,
       end: phaseEnd,
       hoursPerDay: Math.min(6, Math.max(0, Math.round(hours * 4) / 4)),
