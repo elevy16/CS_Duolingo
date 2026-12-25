@@ -418,13 +418,50 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
         max_tokens: maxTokens,
         system: systemPrompt(req),
         messages: [{ role: 'user', content: userPrompt(req) }],
+        // Plan proposals must be machine-readable. Forcing a tool call
+        // with a schema is far more reliable than asking a small model
+        // for raw JSON in prose, which it often truncates or mangles.
+        ...(req.mode === 'plan-personalize'
+          ? {
+              tools: [{
+                name: 'propose_plan',
+                description: 'Propose the personalized study plan phases and explanation.',
+                input_schema: {
+                  type: 'object',
+                  properties: {
+                    phases: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          label: { type: 'string' },
+                          start: { type: 'string', description: 'YYYY-MM-DD' },
+                          end: { type: 'string', description: 'YYYY-MM-DD' },
+                          hoursPerDay: { type: 'number' },
+                          focus: { type: 'string', enum: ['interview', 'mft', 'balanced', 'light'] },
+                        },
+                        required: ['label', 'start', 'end', 'hoursPerDay', 'focus'],
+                      },
+                    },
+                    explanation: { type: 'string' },
+                  },
+                  required: ['phases', 'explanation'],
+                },
+              }],
+              tool_choice: { type: 'tool', name: 'propose_plan' },
+            }
+          : {}),
       }),
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`Anthropic request failed with status ${res.status}`);
     const data = (await res.json()) as {
-      content?: Array<{ type?: string; text?: string }>;
+      content?: Array<{ type?: string; text?: string; input?: unknown }>;
     };
+    const toolBlock = (data.content ?? []).find((block) => block.type === 'tool_use');
+    if (toolBlock && toolBlock.input && typeof toolBlock.input === 'object') {
+      return JSON.stringify(toolBlock.input);
+    }
     const text = (data.content ?? [])
       .filter((block) => block.type === 'text' && typeof block.text === 'string')
       .map((block) => block.text as string)
