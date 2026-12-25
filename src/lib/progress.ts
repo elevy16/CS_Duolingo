@@ -11,10 +11,52 @@ export const MIN_EASE = 1.3;
 export const MAX_EASE = 3.0;
 export const MAX_REVIEW_INTERVAL = 60;
 /** Pre-MFT horizon: intervals cap at a week so recall is proven repeatedly
- * before the test; after 2027-01-14 the normal long cap returns. */
+ * before the test; after the MFT date the normal long cap returns. The
+ * learner's own planned date (progress.mftDate) drives this when set;
+ * this fallback only applies before they have chosen one. */
 export const MFT_DATE = '2027-01-14';
-export function maxReviewInterval(today = todayISO()): number {
-  return today <= MFT_DATE ? 7 : MAX_REVIEW_INTERVAL;
+export function maxReviewInterval(today = todayISO(), mftDate?: string | null): number {
+  const horizon = isISODate(mftDate) ? mftDate : MFT_DATE;
+  return today <= horizon ? 7 : MAX_REVIEW_INTERVAL;
+}
+
+/** Strict YYYY-MM-DD check, so a stray import value cannot drive pacing. */
+export function isISODate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+/** Whole days from today until the MFT date; negative once it has passed. */
+export function daysUntilMft(mftDate: string, today = todayISO()): number {
+  const [y, m, d] = mftDate.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  return Math.round(
+    (new Date(y, m - 1, d).getTime() - new Date(ty, tm - 1, td).getTime()) / 86400000,
+  );
+}
+
+/** Set (or clear, with null) the planned MFT date. Either way the
+ * first-run setup counts as answered, so it never nags again. */
+export function setMftDate(prev: Progress, date: string | null): Progress {
+  const p: Progress = structuredClone(prev);
+  p.mftDate = isISODate(date) ? date : null;
+  p.mftSetupSeen = true;
+  return p;
+}
+
+/** "Not sure yet" on first run: remember the skip, ask never again. */
+export function setStudyHours(prev: Progress, hours: number): Progress {
+  const p: Progress = structuredClone(prev);
+  p.studyHoursPerDay = [1, 1.5, 2].includes(hours) ? hours : 1.5;
+  return p;
+}
+
+export function skipMftSetup(prev: Progress): Progress {
+  const p: Progress = structuredClone(prev);
+  p.mftSetupSeen = true;
+  return p;
 }
 /** Streak freezes: earn one per 7 quest-complete days, hold at most 2. */
 export const MAX_STREAK_FREEZES = 2;
@@ -55,6 +97,9 @@ export function emptyProgress(): Progress {
     bossDays: [],
     bossBest: null,
     fakeStudentDone: {},
+    mftDate: null,
+    mftSetupSeen: false,
+    studyHoursPerDay: 1.5,
   };
 }
 
@@ -233,7 +278,7 @@ export function gradeReview(
     const overdue = tp.reviewDue !== null && tp.reviewDue < today;
     const growth = tp.ease * (overdue ? 1.2 : 1);
     tp.reviewIntervalDays = Math.min(
-      maxReviewInterval(today),
+      maxReviewInterval(today, p.mftDate),
       Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * growth)),
     );
     tp.ease = Math.min(MAX_EASE, tp.ease + 0.15);
@@ -376,7 +421,7 @@ export function gradeDeckSession(
     tp.timesReviewed += 1;
     if (allGotIt) {
       tp.reviewIntervalDays = Math.min(
-        maxReviewInterval(today),
+        maxReviewInterval(today, p.mftDate),
         Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * 1.5)),
       );
       tp.ease = Math.min(MAX_EASE, tp.ease + 0.1);
@@ -578,6 +623,11 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.bossDays = raw.bossDays ?? [];
   migrated.bossBest = raw.bossBest ?? null;
   migrated.fakeStudentDone = raw.fakeStudentDone ?? {};
+  migrated.mftDate = isISODate(raw.mftDate) ? raw.mftDate : null;
+  migrated.mftSetupSeen = raw.mftSetupSeen ?? Boolean(migrated.mftDate);
+  migrated.studyHoursPerDay = [1, 1.5, 2].includes(raw.studyHoursPerDay ?? 0)
+    ? raw.studyHoursPerDay
+    : 1.5;
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;

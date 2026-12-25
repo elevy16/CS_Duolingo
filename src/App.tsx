@@ -33,7 +33,11 @@ import {
   saveProgress,
   streak,
   weakSpots,
+  setMftDate,
+  skipMftSetup,
+  setStudyHours,
 } from './lib/progress';
+import { countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
@@ -57,7 +61,8 @@ type View =
   | { name: 'fake-student' }
   | { name: 'glossary' }
   | { name: 'mft-curriculum' }
-  | { name: 'traps' };
+  | { name: 'traps' }
+  | { name: 'plan' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -545,6 +550,16 @@ export default function App() {
       </main>
     );
   }
+  if (view.name === 'plan') {
+    return (
+      <YourPlan
+        progress={progress}
+        onExit={() => setView({ name: 'home' })}
+        onSetDate={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(date ? `MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}` : 'MFT date cleared. No clock running.'); }}
+        onSetEffort={(hours) => setProgress((p) => setStudyHours(p, hours))}
+      />
+    );
+  }
   if (view.name === 'simulation') {
     return <Simulation onExit={() => setView({ name: 'home' })}
       onFinish={(score,total) => { setProgress((p)=>recordSimulation(p)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
@@ -651,6 +666,10 @@ export default function App() {
                   onClick={() => setMenuOpen(false)}
                 />
                 <nav className="menu-panel" role="menu" aria-label="App menu">
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
+                    <span className="menu-item-main">Your plan</span>
+                    <span className="menu-item-sub">{countdownLabel(progress) ?? 'Set your MFT date and see the honest math'}</span>
+                  </button>
                   <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
                     <span className="menu-item-main">MFT Curriculum</span>
                     <span className="menu-item-sub">Coverage map by ETS category</span>
@@ -740,6 +759,13 @@ export default function App() {
 
       {celebration && <p className="banner celebration">{celebration}</p>}
 
+      {shouldShowMftSetup(progress, topics) && (
+        <MftSetupCard
+          onSave={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(`MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}`); }}
+          onSkip={() => setProgress((p) => skipMftSetup(p))}
+        />
+      )}
+
       <div className="home-layout">
         <section className="quest-card dashboard">
           <div className="dashboard-top">
@@ -758,6 +784,9 @@ export default function App() {
               ))}
             </div>
             {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
+            {countdownLabel(progress) && (
+              <p className="mft-countdown">🗓 {countdownLabel(progress)}</p>
+            )}
           </div>
           <div className="dashboard-actions">
             {current && nextChunk ? (
@@ -1419,4 +1448,241 @@ function Simulation({ onExit, onFinish, onWrong }: {
   );
   return <QuizRunner title="MFT simulation" items={items} timedMinutes={120} onExit={onExit}
     onFinish={(score, total, byCategory) => setResult({ score, total, byCategory })} onWrong={onWrong} />;
+}
+
+/**
+ * First-run welcome: ask for the planned MFT date once, friendly and
+ * skippable. The date powers the calm countdown and the gentle pacing
+ * math in Your plan; skipping is remembered so it never nags.
+ */
+function MftSetupCard({
+  onSave,
+  onSkip,
+}: {
+  onSave: (date: string) => void;
+  onSkip: () => void;
+}) {
+  const [date, setDate] = useState('');
+  return (
+    <section className="mft-setup" aria-label="Set your MFT date">
+      <h2>Welcome. When is your MFT?</h2>
+      <p className="lesson-text">
+        Add the date you are planning to take the Major Field Test and the
+        app will keep a calm countdown at the top and turn the remaining
+        chunks into a honest daily pace at a real study effort. No alarms, no
+        guilt math, just clear math you can trust. You can change it anytime in the menu under Your plan.
+      </p>
+      <div className="mft-setup-row">
+        <label className="mft-date-label">
+          Planned MFT date
+          <input
+            type="date"
+            className="mft-date-input"
+            value={date}
+            min={todayISO()}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <button className="primary mft-setup-save" disabled={!date} onClick={() => onSave(date)}>
+          Save date
+        </button>
+        <button className="secondary mft-setup-skip" onClick={onSkip}>
+          Not sure yet
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Your plan: gentle analytics. Remaining work as an honest time range, a
+ * effort-level finish projections with review buffer, progress by path and by
+ * ETS category, and the date itself, editable. Framing stays calm: slack
+ * is named when it exists, and a heavy full-curriculum pace points at the
+ * minimum-effective core instead of panicking.
+ */
+function YourPlan({
+  progress,
+  onExit,
+  onSetDate,
+  onSetEffort,
+}: {
+  progress: Progress;
+  onExit: () => void;
+  onSetDate: (date: string | null) => void;
+  onSetEffort: (hours: number) => void;
+}) {
+  const plan = planAnalytics(progress, topics);
+  const [date, setDate] = useState(progress.mftDate ?? '');
+  const interviewTopics = topicsForPath(topics, 'interview');
+  const interviewDone = interviewTopics.reduce(
+    (n, t) => n + chunksDoneCount(progress, t),
+    0,
+  );
+  const interviewTotal = interviewTopics.reduce((n, t) => n + t.chunks.length, 0);
+  const groups = mftCurriculum(topics).map((group) => {
+    const chunksTotal = group.topics.reduce((n, t) => n + t.chunks.length, 0);
+    const chunksDone = group.topics.reduce(
+      (n, t) => n + chunksDoneCount(progress, t),
+      0,
+    );
+    return { ...group, chunksTotal, chunksDone, pct: chunksTotal ? chunksDone / chunksTotal : 0 };
+  });
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Your plan</h2>
+      <p className="lesson-text">{plan.framing}</p>
+
+      <section className="plan-card" aria-label="MFT date">
+        <h3>Your MFT date</h3>
+        {plan.mftDate ? (
+          <p className="lesson-text">
+            🗓 {formatMftDate(plan.mftDate)}
+            {plan.daysLeft !== null && plan.daysLeft > 0
+              ? ` · ${plan.daysLeft} days from now to study, review, and simulate.`
+              : plan.daysLeft === 0
+                ? ' · That is today. Light review only.'
+                : ' · That date has passed. Set a new one if you are retaking or planning ahead.'}
+          </p>
+        ) : (
+          <p className="lesson-text">
+            No date set yet. Add one and this page will show your finish projection
+            and review buffer. Until then, there is no clock running.
+          </p>
+        )}
+        <div className="mft-setup-row">
+          <label className="mft-date-label">
+            Planned MFT date
+            <input
+              type="date"
+              className="mft-date-input"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          <button
+            className="primary mft-setup-save"
+            disabled={!date || date === progress.mftDate}
+            onClick={() => onSetDate(date)}
+          >
+            Save date
+          </button>
+          {progress.mftDate && (
+            <button
+              className="secondary mft-setup-skip"
+              onClick={() => { setDate(''); onSetDate(null); }}
+            >
+              Clear date
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="plan-card" aria-label="Remaining work and pace">
+        <h3>The remaining work, honestly</h3>
+        <div className="plan-stats">
+          <div className="plan-stat">
+            <span className="plan-stat-value">{plan.remainingChunks}</span>
+            <span className="plan-stat-label">chunks left of {plan.totalChunks}</span>
+          </div>
+          <div className="plan-stat">
+            <span className="plan-stat-value">
+              {plan.remainingHours[0]}–{plan.remainingHours[1]} hrs
+            </span>
+            <span className="plan-stat-label">total, at 3–5 min a chunk</span>
+          </div>
+          <div className="plan-stat">
+            <span className="plan-stat-value">
+              {formatMftDate(plan.projection.finishWindow[1])}
+            </span>
+            <span className="plan-stat-label">
+              projected finish at {plan.effort} hrs/day, possibly as early as{' '}
+              {formatMftDate(plan.projection.finishWindow[0])}
+            </span>
+          </div>
+          <div className="plan-stat">
+            <span className="plan-stat-value">
+              {plan.projection.bufferDays
+                ? `${plan.projection.bufferDays[0]}–${plan.projection.bufferDays[1]} days`
+                : '—'}
+            </span>
+            <span className="plan-stat-label">
+              {plan.projection.bufferDays
+                ? 'buffer before your MFT for review and simulation'
+                : 'set a date to see your review buffer'}
+            </span>
+          </div>
+        </div>
+        <p className="lesson-text">
+          Pick a daily effort and the projection updates. Reviews ride along
+          inside it: passing a teach-back starts spaced review, capped at
+          three a day, so retention is built in rather than added on top.
+        </p>
+        <div className="effort-row" role="group" aria-label="Daily study effort">
+          {plan.projections.map((proj) => (
+            <button
+              key={proj.hoursPerDay}
+              className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
+              aria-pressed={proj.hoursPerDay === plan.effort}
+              onClick={() => onSetEffort(proj.hoursPerDay)}
+            >
+              <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
+              <span className="effort-sub">
+                ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
+                {formatMftDate(proj.finishWindow[1])}
+                {proj.bufferDays
+                  ? ` · ${proj.bufferDays[0]}–${proj.bufferDays[1]} buffer days`
+                  : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="plan-card" aria-label="Progress by path">
+        <h3>Where you stand</h3>
+        <p className="lesson-text">
+          Interview Path: {interviewDone} of {interviewTotal} chunks done.
+          MFT-only material still ahead: {mftOnlyRemaining(progress, topics)}{' '}
+          chunks, which naturally come after the interview core. Overall:{' '}
+          {plan.doneChunks} of {plan.totalChunks} segments green, and green
+          only ever means a chunk you actually finished.
+        </p>
+        <p className="lesson-text">
+          🔥 {plan.streakDays}-day streak
+          {plan.bossBest
+            ? ` · Boss level best ${plan.bossBest.score} of ${plan.bossBest.total}`
+            : ' · Boss level unlocks at 4 banked topics'}
+          {plan.simulationsDone > 0
+            ? ` · ${plan.simulationsDone} timed simulation${plan.simulationsDone === 1 ? '' : 's'} done`
+            : ''}
+          .
+        </p>
+        <div className="mft-curriculum">
+          {groups.map((group) => (
+            <div key={group.category} className="mft-category plan-category">
+              <div className="mft-category-head">
+                <span className="mft-category-name">{group.category}</span>
+                <span className="mft-category-weight">{group.weight}</span>
+              </div>
+              <span className="mft-category-counts">
+                {group.chunksDone}/{group.chunksTotal} chunks
+              </span>
+              <span
+                className="mft-progress"
+                role="progressbar"
+                aria-label={`${group.category} progress`}
+                aria-valuenow={Math.round(group.pct * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <span className="mft-progress-fill" style={{ width: `${Math.round(group.pct * 100)}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
 }

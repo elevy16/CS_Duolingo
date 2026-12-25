@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import { topics } from '../data/curriculum';
+import {
+  completeChunk,
+  daysUntilMft,
+  emptyProgress,
+  exportProgress,
+  gradeReview,
+  maxReviewInterval,
+  migrateProgress,
+  parseProgressImport,
+  setMftDate,
+  setStudyHours,
+  skipMftSetup,
+} from './progress';
+import { countdownLabel, planAnalytics, shouldShowMftSetup } from './plan';
+
+describe('MFT date storage', () => {
+  it('sets, clears, and survives export/import and migration', () => {
+    let p = setMftDate(emptyProgress(), '2027-01-14');
+    expect(p.mftDate).toBe('2027-01-14');
+    expect(p.mftSetupSeen).toBe(true);
+    const roundTripped = parseProgressImport(exportProgress(p));
+    expect(roundTripped.mftDate).toBe('2027-01-14');
+    p = setMftDate(p, null);
+    expect(p.mftDate).toBeNull();
+    // Old progress without the fields migrates with sensible defaults.
+    const legacy = { ...emptyProgress() } as Record<string, unknown>;
+    delete legacy.mftDate;
+    delete legacy.mftSetupSeen;
+    delete legacy.studyHoursPerDay;
+    const migrated = migrateProgress(legacy);
+    expect(migrated.mftDate).toBeNull();
+    expect(migrated.mftSetupSeen).toBe(false);
+    expect(migrated.studyHoursPerDay).toBe(1.5);
+    // Garbage dates never stick.
+    expect(migrateProgress({ ...emptyProgress(), mftDate: 'soon' }).mftDate).toBeNull();
+    expect(setMftDate(emptyProgress(), '2027-02-30').mftDate).toBeNull();
+  });
+
+  it('counts days and labels the countdown calmly', () => {
+    expect(daysUntilMft('2027-01-14', '2026-12-24')).toBe(21);
+    const p = setMftDate(emptyProgress(), '2027-01-14');
+    expect(countdownLabel(p, '2026-12-24')).toContain('21 days to your MFT');
+    expect(countdownLabel(p, '2027-01-14')).toContain('today');
+    expect(countdownLabel(p, '2027-01-20')).toContain('has passed');
+    expect(countdownLabel(emptyProgress(), '2026-12-24')).toBeNull();
+  });
+
+  it('review interval cap follows the chosen date, with fallback', () => {
+    expect(maxReviewInterval('2026-12-24')).toBe(7); // fallback horizon
+    expect(maxReviewInterval('2027-02-01')).toBe(60);
+    // A later chosen date keeps the weekly cap until that date.
+    expect(maxReviewInterval('2027-02-01', '2027-03-01')).toBe(7);
+    expect(maxReviewInterval('2027-03-02', '2027-03-01')).toBe(60);
+    // gradeReview uses the stored date end to end.
+    let p = setMftDate(emptyProgress(), '2027-03-01');
+    const topic = topics[0];
+    p.topics[topic.id] = {
+      chunksDone: {}, reviewDue: '2027-02-01', reviewIntervalDays: 7,
+      timesReviewed: 0, shaky: false, bankedOn: '2027-01-01',
+      ease: 2.5, reviewStreak: 0,
+    };
+    const graded = gradeReview(p, topic, true, '2027-02-01');
+    expect(graded.topics[topic.id].reviewIntervalDays).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('first-run setup', () => {
+  it('shows only for fresh learners who have not answered or skipped', () => {
+    expect(shouldShowMftSetup(emptyProgress(), topics)).toBe(true);
+    expect(shouldShowMftSetup(skipMftSetup(emptyProgress()), topics)).toBe(false);
+    expect(shouldShowMftSetup(setMftDate(emptyProgress(), '2027-01-14'), topics)).toBe(false);
+    // Deep into the path: never interrupted.
+    let p = emptyProgress();
+    for (const topic of topics.slice(0, 3)) {
+      for (const chunk of topic.chunks) p = completeChunk(p, topic, chunk.id, '2026-12-24');
+    }
+    expect(shouldShowMftSetup(p, topics)).toBe(false);
+  });
+});
+
+describe('plan analytics pacing math', () => {
+  it('projects finish and buffer at daily effort levels, no rest buffer', () => {
+    const p = setMftDate(emptyProgress(), '2027-01-14');
+    const plan = planAnalytics(p, topics, '2026-12-24');
+    expect(plan.daysLeft).toBe(21);
+    expect(plan.remainingChunks).toBe(402);
+    expect(plan.remainingHours).toEqual([20.1, 33.5]);
+    expect(plan.effort).toBe(1.5);
+    // 1.5 hrs/day = 90 min = 18-30 chunks/day; 402 chunks in 14-23 days.
+    expect(plan.projection.chunksPerDay).toEqual([18, 30]);
+    expect(plan.projection.daysToFinish).toEqual([14, 23]);
+    expect(plan.projection.finishWindow).toEqual(['2027-01-07', '2027-01-16']);
+    expect(plan.projection.bufferDays).toEqual([-2, 7]);
+    // Effort levels: more hours, earlier finish, bigger buffer.
+    const [one, , two] = plan.projections;
+    expect(one.hoursPerDay).toBe(1);
+    expect(two.daysToFinish[1]).toBeLessThan(one.daysToFinish[1]);
+    expect(two.bufferDays![0]).toBeGreaterThan(one.bufferDays![0]);
+    // Framing is confident and honest, never guilt or rest-day softening.
+    expect(plan.framing).not.toMatch(/rest day|behind|guilt|debt/i);
+  });
+
+  it('chosen effort persists and drives the headline projection', () => {
+    let p = setMftDate(emptyProgress(), '2027-01-14');
+    p = setStudyHours(p, 2);
+    const plan = planAnalytics(p, topics, '2026-12-24');
+    expect(plan.effort).toBe(2);
+    expect(plan.projection.hoursPerDay).toBe(2);
+    expect(plan.framing).toContain('2 hours a day');
+    expect(setStudyHours(p, 99).studyHoursPerDay).toBe(1.5);
+  });
+
+  it('with a comfortable date, framing names the review buffer', () => {
+    const p = setStudyHours(setMftDate(emptyProgress(), '2027-01-14'), 2);
+    const plan = planAnalytics(p, topics, '2026-12-24');
+    expect(plan.projection.bufferDays![0]).toBeGreaterThanOrEqual(3);
+    expect(plan.framing).toContain('buffer');
+    expect(plan.framing).toContain('super prepared');
+  });
+
+  it('no date still shows honest hours and projections', () => {
+    const plan = planAnalytics(emptyProgress(), topics, '2026-12-24');
+    expect(plan.daysLeft).toBeNull();
+    expect(plan.projection.bufferDays).toBeNull();
+    expect(plan.remainingHours).toEqual([20.1, 33.5]);
+    expect(plan.framing).toContain('hours');
+  });
+});

@@ -268,3 +268,21 @@ describe('desktop layout fixes', () => {
     expect(styles).toContain('.path-column .unit, .path-column .path { width: 100%; }');
   });
 });
+
+describe('MFT date setup and countdown', () => {
+  it('fresh learner sees the skippable first-run date setup', () => {
+    const html = renderToString(<App />).replace(/<!-- -->/g, '');
+    expect(html).toContain('When is your MFT?');
+    expect(html).toContain('Not sure yet');
+    expect(html).toContain('type="date"');
+    expect(styles).toContain('.mft-countdown');
+    expect(styles).toContain('.plan-card');
+    expect(styles).toContain('.effort-option');
+    // Regression: menu panel anchored to the wrapped header button
+    // opened off-screen on phones, clipping every title. It must be
+    // viewport-fixed with margins and a viewport max-width.
+    expect(styles).toMatch(/\.menu-panel \{[^}]*position: fixed/);
+    expect(styles).toContain('max-width: calc(100vw - 32px)');
+    expect(styles).toContain('overflow-x: hidden');
+  });
+});

@@ -57,6 +57,15 @@ actually open every day.
   coding patterns, review deck, glossary, error patterns, the timed
   MFT simulation, and export/import, keeping the dashboard to the
   quest, Continue, and review chips only when something is due.
+- **Your MFT date, countdown, and honest plan.** On first run the app
+  asks for your planned MFT date (skippable, editable anytime in the
+  menu). A calm countdown sits in the dashboard, and "Your plan" in the
+  menu shows the remaining chunks as an honest hours range, finish-date
+  projections at 1, 1.5, and 2 hours of daily study, and the buffer left
+  before the test for reviews and timed simulations. Confidence through
+  clear math, not softening: the projections assume a real daily effort.
+  The chosen date also drives the spaced-review interval cap, so reviews
+  stay within a week until your test, then stretch normally.
 - **A finish line, not a guilt ledger.** Three small rounds is a complete
   day. After that the app tells you stopping is fine; another round is
   optional, never owed. Hearts refill daily and running out never locks

@@ -727,3 +727,93 @@ body { background: #dbe4f0; }
 .mft-progress-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .mft-topic-list { margin-top: 12px; }
 .banner.weakest-category { margin-top: 12px; }
+
+/* --- MFT date setup, countdown, Your plan analytics --- */
+.mft-setup {
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 20px; padding: 18px; margin: 14px 0 4px;
+  box-shadow: var(--card-shadow);
+}
+.mft-setup h2 { margin-top: 0; }
+.mft-setup-row {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px;
+}
+.mft-date-label {
+  display: flex; flex-direction: column; gap: 6px;
+  font-weight: 700; font-size: 14px; color: var(--ink);
+}
+.mft-date-input {
+  padding: 11px 12px; border: 2px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+  color-scheme: light dark;
+}
+.mft-setup-save, .mft-setup-skip { width: auto; margin: 0; padding: 12px 18px; }
+.mft-countdown {
+  margin: 0; align-self: flex-start;
+  background: var(--soft); border: 1.5px solid var(--border);
+  border-radius: 999px; padding: 5px 12px;
+  font-size: 13.5px; font-weight: 700; color: var(--ink);
+}
+.plan-card {
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 20px; padding: 18px; margin: 16px 0;
+  box-shadow: var(--card-shadow);
+}
+.plan-card h3 { margin-top: 0; }
+.plan-stats {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin: 12px 0;
+}
+.plan-stat {
+  background: var(--soft); border: 1.5px solid var(--border);
+  border-radius: 14px; padding: 12px; min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.plan-stat-value { font-size: 22px; font-weight: 800; color: var(--ink); }
+.plan-stat-label { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.plan-category { padding: 12px 14px; }
+@media (min-width: 900px) {
+  .plan-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.effort-row { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.effort-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer;
+  border: 2px solid var(--border); background: var(--surface); color: var(--ink);
+  font: inherit; width: 100%; box-sizing: border-box;
+}
+.effort-option.active { border-color: var(--accent); background: var(--soft); }
+.effort-main { font-weight: 800; font-size: 16px; }
+.effort-sub { font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+
+/* --- Menu panel viewport fix ---
+   The panel was absolutely positioned right-aligned to the menu button;
+   on phones the header wraps and the button can sit at the left, so the
+   panel extended off-screen and clipped every title. Anchor it to the
+   viewport instead: a full-width sheet with margins on phones, a
+   right-aligned panel on desktop. It can never overflow horizontally. */
+.menu-panel {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  top: 76px;
+  width: auto;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.menu-item { min-width: 0; overflow: hidden; }
+.menu-item-main, .menu-item-sub {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .menu-panel {
+    left: auto;
+    right: 24px;
+    top: 84px;
+    width: 340px;
+    max-width: calc(100vw - 48px);
+  }
+}

@@ -132,4 +132,10 @@ export interface Progress {
   bossBest?: { score: number; total: number; day: string } | null;
   /** Topic id -> ISO day the fake-student teach-back was completed. */
   fakeStudentDone?: Record<string, string>;
+  /** Planned MFT date (ISO day), chosen by the learner; null when unset. */
+  mftDate?: string | null;
+  /** True once the first-run MFT-date setup was answered or skipped. */
+  mftSetupSeen?: boolean;
+  /** Chosen daily study effort in hours, for plan projections. */
+  studyHoursPerDay?: number;
 }
