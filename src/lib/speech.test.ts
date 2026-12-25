@@ -179,6 +179,61 @@ describe('dictation merging: live interim, finals commit once', () => {
     expect(s.committedText).toBe('a hash map stores values by key');
   });
 
+  it('interim -> tap stop -> late final same text does not duplicate (iPhone bug)', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'It would take double the time', isFinal: false },
+    ]);
+    s = finalizeDictation(s);
+    expect(s.committedText).toBe('It would take double the time');
+    // iOS delivers the final result after stop() returns.
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'It would take double the time', isFinal: true },
+    ]);
+    expect(s.committedText).toBe('It would take double the time');
+    // A late interim after stop is ignored too.
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'It would take double the time', isFinal: false },
+    ]);
+    expect(dictationDisplayText(s)).toBe('It would take double the time');
+  });
+
+  it('final -> tap stop -> late re-delivery does not duplicate', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'It would take double the time', isFinal: true },
+    ]);
+    s = finalizeDictation(s);
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'It would take double the time', isFinal: true },
+    ]);
+    expect(s.committedText).toBe('It would take double the time');
+  });
+
+  it('finalize is idempotent (double tap / racing error handler)', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'twice as long', isFinal: false },
+    ]);
+    s = finalizeDictation(s);
+    s = finalizeDictation(s);
+    expect(s.committedText).toBe('twice as long');
+  });
+
+  it('restart re-emitting the phrase as interim, then stop, does not duplicate', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'a hash map stores values', isFinal: true },
+    ]);
+    s = noteDictationRestart(s);
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'a hash map stores values', isFinal: false },
+    ]);
+    expect(dictationDisplayText(s)).toBe('a hash map stores values');
+    s = finalizeDictation(s);
+    expect(s.committedText).toBe('a hash map stores values');
+  });
+
   it('a repeated phrase without a restart is kept (she may mean it)', () => {
     let s = startDictationSession('');
     s = applySpeechResults(s, [{ index: 0, transcript: 'very fast', isFinal: true }]);

@@ -266,6 +266,13 @@ export interface DictationSession {
   lastFinalNormalized: string;
   /** True when recognition restarted since the last final committed. */
   restartedSinceFinal: boolean;
+  /**
+   * True once tap-to-stop (or a fatal stop) has finalized the session.
+   * Recognition events that arrive afterwards are late deliveries of
+   * speech already on screen — iOS Safari commonly sends the final
+   * result after stop() — and must never append a second copy.
+   */
+  stopped: boolean;
 }
 
 export function startDictationSession(existingText: string): DictationSession {
@@ -275,6 +282,7 @@ export function startDictationSession(existingText: string): DictationSession {
     processedFinalIndexes: [],
     lastFinalNormalized: '',
     restartedSinceFinal: false,
+    stopped: false,
   };
 }
 
@@ -298,6 +306,10 @@ export function applySpeechResults(
   session: DictationSession,
   results: readonly SpeechResultSegment[],
 ): DictationSession {
+  // Late results after tap-to-stop are re-deliveries of the interim text
+  // finalizeDictation already committed. Ignoring them is what stops
+  // "It would take double the time It would take double the time".
+  if (session.stopped) return session;
   let { committedText, lastFinalNormalized, restartedSinceFinal } = session;
   const processed = new Set(session.processedFinalIndexes);
   const interimParts: string[] = [];
@@ -306,6 +318,14 @@ export function applySpeechResults(
     const corrected = correctCsTranscript(result.transcript).trim();
     if (!corrected) continue;
     if (!result.isFinal) {
+      // An interim that exactly repeats the segment just committed is a
+      // re-delivery (seen on iOS around stop/restart), not new speech.
+      // Dropping it keeps the display — and a tap-to-stop finalize —
+      // from showing the phrase twice. A genuinely repeated phrase
+      // still commits when its own final arrives.
+      if (normalizeForDedupe(corrected) === lastFinalNormalized && lastFinalNormalized) {
+        continue;
+      }
       interimParts.push(corrected);
       continue;
     }
@@ -328,6 +348,7 @@ export function applySpeechResults(
     processedFinalIndexes: [...processed],
     lastFinalNormalized,
     restartedSinceFinal,
+    stopped: false,
   };
 }
 
@@ -336,10 +357,27 @@ export function applySpeechResults(
  * answer, in normal text, ready to edit.
  */
 export function finalizeDictation(session: DictationSession): DictationSession {
+  // Idempotent: a second finalize (double tap, error handler racing the
+  // stop tap) must not append the interim words again.
+  if (session.stopped) return session;
+  const interim = session.interimText.trim();
+  // If the interim on screen exactly repeats the last committed final,
+  // it is the same segment re-delivered, not a second saying.
+  const duplicate =
+    interim !== '' &&
+    session.lastFinalNormalized !== '' &&
+    normalizeForDedupe(interim) === session.lastFinalNormalized;
   return {
     ...session,
-    committedText: joinTranscript(session.committedText, session.interimText),
+    committedText: duplicate
+      ? session.committedText
+      : joinTranscript(session.committedText, session.interimText),
     interimText: '',
+    lastFinalNormalized: interim
+      ? normalizeForDedupe(interim)
+      : session.lastFinalNormalized,
+    restartedSinceFinal: false,
+    stopped: true,
   };
 }
 

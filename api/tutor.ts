@@ -760,6 +760,19 @@ export default async function handler(
         grade = parseGrade(retry);
       }
       if (!grade) {
+        // Corrective retry, as in plan-personalize: restating the output
+        // contract in the user turn is followed more reliably than the
+        // system prompt alone. Mock-interview grades carry a twist to
+        // teach, which makes prose answers more likely.
+        const original = validated.learnerAnswer;
+        validated.learnerAnswer = `${original ?? ''}\n\nReturn ONLY the JSON object with verdict, gotRight, fix, and modelAnswer, exactly in the shape described. No prose outside the JSON, and no double-quote characters inside field values.`;
+        try {
+          grade = parseGrade(await callProvider());
+        } finally {
+          validated.learnerAnswer = original;
+        }
+      }
+      if (!grade) {
         res.status(502).json({ error: 'The tutor provider could not answer right now.' });
         return;
       }

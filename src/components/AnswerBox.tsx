@@ -168,7 +168,18 @@ export function AnswerBox({
 
   function finishListening(note = '') {
     wantListeningRef.current = false;
-    stoppingRef.current = false;
+    // Keep the stopping flag set until the next mic start. iOS Safari
+    // often delivers the final result AFTER stop() returns; resetting
+    // the flag here let that late final append a duplicate of the
+    // interim text tap-to-stop had just finalized. Detaching the
+    // handlers makes late events no-ops as well.
+    stoppingRef.current = true;
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onend = null;
+      recognition.onerror = null;
+    }
     if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
     setListening(false);
     onListeningChange?.(false);
