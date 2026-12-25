@@ -6,6 +6,8 @@ import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
+import { VoiceFlashcard } from './VoiceFlashcard';
+import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
 import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
@@ -230,21 +232,21 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
 function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
   const [queue, setQueue] = useState<number[]>(() => topic.cards.map((_, i) => i));
   const [pos, setPos] = useState(0);
-  const [flipped, setFlipped] = useState(false);
   const [known, setKnown] = useState(0);
   const [missed, setMissed] = useState<number[]>([]);
   const [secondPass, setSecondPass] = useState(false);
   const card = topic.cards[queue[pos]];
   if (!card) return <p>No flashcards for this topic yet.</p>;
-  function rate(gotIt: boolean) {
+  function rate(cardOutcome: CardOutcome) {
+    const gotIt = outcomeKnown(cardOutcome);
     if (gotIt) setKnown((k) => k + 1);
     const nextMissed = gotIt ? missed : [...missed, queue[pos]];
     if (pos + 1 >= queue.length) {
       if (!secondPass && nextMissed.length > 0) {
-        setQueue(nextMissed); setMissed([]); setPos(0); setFlipped(false); setSecondPass(true);
+        setQueue(nextMissed); setMissed([]); setPos(0); setSecondPass(true);
       } else outcome.onComplete();
     } else {
-      setMissed(nextMissed); setPos(pos + 1); setFlipped(false);
+      setMissed(nextMissed); setPos(pos + 1);
     }
   }
   return (
@@ -252,16 +254,14 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
       <p className="hint">
         {secondPass ? 'Second pass · ' : ''}Card {pos + 1} of {queue.length} · {known} known so far
       </p>
-      <button className="flashcard" onClick={() => setFlipped(!flipped)}>
-        <span className="flashcard-label">{flipped ? 'Meaning' : 'Term · tap to flip'}</span>
-        <span className="flashcard-text">{flipped ? card.back : card.front}</span>
-      </button>
-      {flipped && (
-        <div className="button-row">
-          <button className="primary" onClick={() => rate(true)}>I knew that</button>
-          <button className="secondary" onClick={() => rate(false)}>Still learning</button>
-        </div>
-      )}
+      <VoiceFlashcard
+        key={`${queue[pos]}-${pos}-${secondPass ? 'again' : 'first'}`}
+        topicTitle={topic.title}
+        card={card}
+        gotLabel="I knew that"
+        shakyLabel="Still learning"
+        onOutcome={rate}
+      />
     </div>
   );
 }

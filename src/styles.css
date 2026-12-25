@@ -1174,3 +1174,17 @@ body { background: #dbe4f0; }
 .ask-send { background: var(--accent); color: #fff; font-weight: 800; font-size: 18px; }
 .ask-send:disabled { background: var(--soft); color: var(--muted); cursor: default; }
 .ask-note { margin: 6px 4px 0; }
+
+/* Voice flashcards: verdict colors on the flipped card. Tinted
+   backgrounds with strong borders read in both light and dark themes. */
+.flashcard-green { border-color: #12805c; background: rgba(18, 128, 92, 0.16); }
+.flashcard-yellow { border-color: #b45309; background: rgba(180, 83, 9, 0.16); }
+.flashcard-red { border-color: #b91c1c; background: rgba(185, 28, 28, 0.14); }
+.flashcard-green .flashcard-label { color: #12805c; }
+.flashcard-yellow .flashcard-label { color: #b45309; }
+.flashcard-red .flashcard-label { color: #b91c1c; }
+.flashcard-fix { font-size: 15px; line-height: 1.5; text-align: center; color: var(--ink); }
+.voice-transcript {
+  font-size: 17px; line-height: 1.5; margin: 12px 2px 0; min-height: 26px;
+  color: var(--ink); overflow-wrap: break-word;
+}

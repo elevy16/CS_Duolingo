@@ -43,6 +43,9 @@ import {
 import { bufferLabel, countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { chunksPerDayForHours, dailyQuestGoal, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
 import { personalizePlan } from './lib/tutor';
+import { VoiceFlashcard } from './components/VoiceFlashcard';
+import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
+import type { DeckResult } from './lib/progress';
 import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
@@ -438,7 +441,7 @@ export default function App() {
           setCelebration(
             results.length === 0
               ? ''
-              : `Review deck done: ${got} of ${results.length} recalled. Shaky cards come back tomorrow.`,
+              : `Review deck done: ${got} of ${results.length} recalled. Partly-there topics return in two days, shaky ones tomorrow.`,
           );
           setView({ name: 'home' });
         }}
@@ -1239,12 +1242,11 @@ function ReviewDeck({
 }: {
   progress: Progress;
   onExit: () => void;
-  onFinish: (results: { topicId: string; gotIt: boolean }[]) => void;
+  onFinish: (results: DeckResult[]) => void;
 }) {
   const [deck] = useState(() => reviewDeck(progress, topics));
   const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [results, setResults] = useState<{ topicId: string; gotIt: boolean }[]>([]);
+  const [results, setResults] = useState<DeckResult[]>([]);
   const current = deck[index];
 
   if (!current) {
@@ -1257,13 +1259,12 @@ function ReviewDeck({
     );
   }
 
-  const answer = (gotIt: boolean) => {
-    const next = [...results, { topicId: current.topic.id, gotIt }];
+  const answer = (outcome: CardOutcome) => {
+    const next = [...results, { topicId: current.topic.id, gotIt: outcomeKnown(outcome), outcome }];
     if (index + 1 >= deck.length) onFinish(next);
     else {
       setResults(next);
       setIndex(index + 1);
-      setFlipped(false);
     }
   };
 
@@ -1274,20 +1275,15 @@ function ReviewDeck({
       <p className="hint">
         Card {index + 1} of {deck.length} · {current.topic.short}
       </p>
-      <button className="flashcard deck-card" onClick={() => setFlipped(!flipped)}>
-        <span className="flashcard-label">{flipped ? 'Meaning' : 'Term · tap to flip'}</span>
-        <span className="flashcard-text">{flipped ? current.card.back : current.card.front}</span>
-      </button>
-      {flipped && (
-        <div className="button-row deck-actions">
-          <button className="secondary deck-shaky" onClick={() => answer(false)}>
-            Still shaky
-          </button>
-          <button className="primary deck-got" onClick={() => answer(true)}>
-            Got it
-          </button>
-        </div>
-      )}
+      <VoiceFlashcard
+        key={index}
+        topicTitle={current.topic.title}
+        card={current.card}
+        gotLabel="Got it"
+        shakyLabel="Still shaky"
+        shakyFirst
+        onOutcome={answer}
+      />
     </main>
   );
 }

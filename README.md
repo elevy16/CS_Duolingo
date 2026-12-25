@@ -54,7 +54,11 @@ actually open every day.
   from older topics. Misses go to an error log and flag the topic as a
   weak spot until you clear them. A review deck deals up to ten flashcards
   from banked topics only, shakiest first; "Got it" stretches that topic's
-  schedule, "Still shaky" brings it back tomorrow.
+  schedule, "Still shaky" brings it back tomorrow. Flashcards can also be
+  answered out loud: tap the microphone, say what the term means, and the
+  AI tutor flips the card green (had it), yellow (partly, missing piece
+  shown, back in two days), or red (not yet, back tomorrow). Flip and
+  self-grade stays for quiet places.
 - **Two paths, one curriculum, one progress store.** Every topic is
   tagged with its ETS category and whether it is interview core,
   MFT-only, or both. All shows everything in learning (dependency)

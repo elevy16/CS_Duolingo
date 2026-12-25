@@ -2,6 +2,7 @@ import type { Card, Progress, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
 import { dailyQuestGoal, sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
+import { deckOutcome, type CardOutcome } from './flashcardVoice';
 
 export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
@@ -426,13 +427,16 @@ export function reviewDeck(
 export interface DeckResult {
   topicId: string;
   gotIt: boolean;
+  /** Voice verdict when she said it out loud; absent = self-graded. */
+  outcome?: CardOutcome;
 }
 
 /**
  * Grade one finished review-deck session. Per topic: all cards recalled
  * stretches the adaptive interval (more gently than a full teach-back
- * review, because flashcards are lighter proof); any "still shaky" card
- * flags the topic and brings its review back to tomorrow. The session
+ * review, because flashcards are lighter proof); a voice yellow (partly)
+ * brings it back in two days without flagging it shaky; any red or
+ * "still shaky" card flags the topic and brings its review back tomorrow. The session
  * counts as exactly one quest round, and only the first session each day
  * moves scheduling or XP, so the deck cannot be farmed.
  */
@@ -443,15 +447,17 @@ export function gradeDeckSession(
 ): Progress {
   const p: Progress = structuredClone(prev);
   if (results.length === 0 || p.reviewDeckDays.includes(today)) return p;
-  const byTopic = new Map<string, boolean>();
+  const byTopic = new Map<string, CardOutcome[]>();
   for (const r of results) {
-    byTopic.set(r.topicId, (byTopic.get(r.topicId) ?? true) && r.gotIt);
+    const outcome = r.outcome ?? (r.gotIt ? 'self-got' : 'self-shaky');
+    byTopic.set(r.topicId, [...(byTopic.get(r.topicId) ?? []), outcome]);
   }
-  for (const [topicId, allGotIt] of byTopic) {
+  for (const [topicId, outcomes] of byTopic) {
+    const scheduling = deckOutcome(outcomes);
     const tp = topicProgress(p, topicId);
     if (!tp.bankedOn) continue;
     tp.timesReviewed += 1;
-    if (allGotIt) {
+    if (scheduling === 'stretch') {
       tp.reviewIntervalDays = Math.min(
         maxReviewInterval(today, p.mftDate),
         Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * 1.5)),
@@ -459,6 +465,13 @@ export function gradeDeckSession(
       tp.ease = Math.min(MAX_EASE, tp.ease + 0.1);
       tp.shaky = false;
       tp.reviewDue = addDays(today, tp.reviewIntervalDays);
+    } else if (scheduling === 'sooner') {
+      // Yellow: partly there. Back in two days, ease dips a little,
+      // but not flagged shaky — she had most of it.
+      tp.ease = Math.max(MIN_EASE, tp.ease - 0.05);
+      tp.shaky = false;
+      tp.reviewIntervalDays = 2;
+      tp.reviewDue = addDays(today, 2);
     } else {
       tp.ease = Math.max(MIN_EASE, tp.ease - 0.2);
       tp.shaky = true;
