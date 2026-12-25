@@ -3,7 +3,9 @@ import {
   bufferLabel,
   finishPace,
   chunksPerDayForHours,
+  chunkCapacityForHours,
   learnTargetForHours,
+  questLearnTarget,
   parsePlanProposal,
   phaseForDate,
   projectPhases,
@@ -57,11 +59,12 @@ describe('phase math and quest target', () => {
     expect(phaseForDate(examplePhases, '2027-01-14')).toBeNull();
     expect(chunksPerDayForHours(0.5)).toEqual([3, 6]);
     expect(chunksPerDayForHours(2.5)).toEqual([18, 30]);
-    // Plan-based quest Learn target scales with phase hours.
     expect(learnTargetForHours(0)).toBe(0);
-    expect(learnTargetForHours(0.5)).toBe(2);
     expect(learnTargetForHours(1.5)).toBe(5);
-    expect(learnTargetForHours(2.5)).toBe(8);
+    // Capacity is physical: about 9.2 chunks an hour, no cap at 8.
+    expect(chunkCapacityForHours(0.5)).toBe(5);
+    expect(chunkCapacityForHours(2.5)).toBe(23);
+    expect(chunkCapacityForHours(4)).toBe(37);
   });
 
   it('projects finish across phases honestly', () => {
@@ -89,7 +92,7 @@ describe('phase math and quest target', () => {
     expect(bufferLabel(null)).toContain('Set a date');
   });
 
-  it('pace is feedback only; today target stays the capped phase floor', () => {
+  it('today target is the weighted plan share, capacity-bound only', () => {
     const pace = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
       today: '2026-12-25', mftDate: '2027-01-14',
@@ -97,14 +100,93 @@ describe('phase math and quest target', () => {
     expect(pace.finishBy).toBe('2027-01-11');
     expect(pace.bufferDays).toBe(3);
     expect(pace.requiredPerDay).toBe(10);
-    // Light today asks the light floor, not a share of 180 chunks.
-    expect(pace.todayTarget).toBe(2);
-    expect(pace.todayTarget).toBeLessThan(pace.requiredPerDay);
+    // Light today: share of 180 weighted by 0.5h of 37 planned hours.
+    expect(pace.todayShare).toBe(3);
+    expect(pace.todayTarget).toBe(3);
+    expect(pace.capacityBound).toBe(false);
     const heavy = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
       today: '2027-01-01', mftDate: '2027-01-14',
     })!;
-    expect(heavy.todayTarget).toBe(8); // heavy floor, capped, never pace-inflated
+    // Heavy today owes its full share: well over the old cap of 8.
+    expect(heavy.todayShare).toBe(17);
+    expect(heavy.todayTarget).toBe(17);
+    expect(heavy.todayTarget).toBeGreaterThan(8);
     expect(finishPace({ remainingChunks: 10, defaultHours: 1.5, today: '2026-12-25', mftDate: null })).toBeNull();
+  });
+});
+
+describe('quest learn target from an intense plan', () => {
+  // Light 0.5h for 5 days, then heavy 2.5h; test 17 days out so the
+  // finish-by horizon (3 buffer days) leaves 35 planned hours.
+  const intense = [
+    { label: 'Light', start: '2026-12-25', end: '2026-12-29', hoursPerDay: 0.5, focus: 'light' as const },
+    { label: 'Heavy', start: '2026-12-30', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' as const },
+  ];
+  it('light day asks its small share, bounded by capacity', () => {
+    const q = questLearnTarget({
+      remainingChunks: 474, phases: intense, defaultHours: 1.5,
+      today: '2026-12-25', mftDate: '2027-01-14',
+    });
+    expect(q.plannedHours).toBe(35);
+    expect(q.share).toBe(7); // 474 x 0.5 / 35
+    expect(q.capacity).toBe(5); // what 0.5h holds
+    expect(q.target).toBe(5);
+    expect(q.capacityBound).toBe(true); // plan hours are short, said plainly
+  });
+  it('heavy day asks far more than 8, up to its capacity', () => {
+    const q = questLearnTarget({
+      remainingChunks: 474, phases: intense, defaultHours: 1.5,
+      today: '2026-12-30', mftDate: '2027-01-14',
+    });
+    expect(q.share).toBe(37); // 474 x 2.5 / 32.5 planned hours left
+    expect(q.capacity).toBe(23); // 2.5h at ~9.2 chunks an hour
+    expect(q.target).toBe(23);
+    expect(q.target).toBeGreaterThan(8);
+  });
+  it('a sufficient plan asks the exact share, under capacity', () => {
+    const q = questLearnTarget({
+      remainingChunks: 180, phases: intense, defaultHours: 1.5,
+      today: '2026-12-30', mftDate: '2027-01-14',
+    });
+    expect(q.capacityBound).toBe(false);
+    expect(q.target).toBe(q.share);
+    expect(q.target).toBeGreaterThan(8);
+  });
+  it('no plan asks the default 5; rest asks nothing', () => {
+    expect(questLearnTarget({
+      remainingChunks: 474, phases: [], defaultHours: 1.5,
+      today: '2026-12-25', mftDate: '2027-01-14',
+    }).target).toBe(5);
+    expect(questLearnTarget({
+      remainingChunks: 474,
+      phases: [{ label: 'Rest', start: '2026-12-25', end: '2026-12-26', hoursPerDay: 0, focus: 'light' }],
+      defaultHours: 1.5, today: '2026-12-25', mftDate: '2027-01-14',
+    }).target).toBe(0);
+  });
+});
+
+describe('catch-up redistribution', () => {
+  const steady = [
+    { label: 'Steady', start: '2026-12-25', end: '2027-01-13', hoursPerDay: 2, focus: 'mft' as const },
+  ];
+  it('behind raises the share, ahead lowers it, same plan', () => {
+    const base = questLearnTarget({
+      remainingChunks: 180, phases: steady, defaultHours: 1.5,
+      today: '2027-01-01', mftDate: '2027-01-14',
+    });
+    const behind = questLearnTarget({
+      remainingChunks: 180, phases: steady, defaultHours: 1.5,
+      today: '2027-01-05', mftDate: '2027-01-14',
+    });
+    const ahead = questLearnTarget({
+      remainingChunks: 90, phases: steady, defaultHours: 1.5,
+      today: '2027-01-01', mftDate: '2027-01-14',
+    });
+    // Same remaining work with fewer planned hours left re-spreads
+    // into a bigger daily share; half the work left asks about half.
+    expect(behind.share).toBeGreaterThan(base.share);
+    expect(ahead.share).toBeLessThan(base.share);
+    expect(base.target).toBe(base.share); // exact plan share, under capacity
   });
 });

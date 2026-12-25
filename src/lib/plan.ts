@@ -4,7 +4,7 @@ import {
   chunksPerDayForHours,
   finishPace,
   type FinishPace,
-  learnTargetForHours,
+  questLearnTarget,
   phaseForDate,
   projectPhases,
   sanitizePlanPhases,
@@ -168,11 +168,24 @@ export function planAnalytics(
     today,
     mftDate,
   });
+  const doneToday = topics.reduce(
+    (n, t) =>
+      n +
+      Object.values(progress.topics[t.id]?.chunksDone ?? {}).filter((d) => d === today).length,
+    0,
+  );
   const todayTarget = {
     hoursPerDay: todayHours,
     chunksPerDay: chunksPerDayForHours(todayHours),
-    // Quest target is the capped phase floor; pace is feedback only.
-    questLearnTarget: learnTargetForHours(todayHours),
+    // Quest target is today's weighted share under the applied plan,
+    // bounded by capacity; no plan asks the default 5.
+    questLearnTarget: questLearnTarget({
+      remainingChunks: remainingChunks + doneToday,
+      phases: personalized ? phases : [],
+      defaultHours: effort,
+      today,
+      mftDate,
+    }).target,
     label: currentPhase ? currentPhase.label : 'Default pace',
   };
   const projection: EffortProjection = phaseProjection
@@ -193,7 +206,7 @@ export function planAnalytics(
     } else if (buffer[1] >= 0) {
       framing = `Your phases are close. About ${remainingHours[0]} to ${remainingHours[1]} hours remain and the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, which is ${bufferLabel(buffer).toLowerCase()} before your MFT. Finishing every chunk by ${formatMftDate(pace!.finishBy)} keeps ${pace!.bufferDays} days spare and needs about ${pace!.requiredPerDay} new chunks a day on average. Today is ${todayTarget.label.toLowerCase()} at ${todayHours} hours, and today's Learn target is ${todayTarget.questLearnTarget} new chunks.`;
     } else {
-      framing = `Straight with you: these phases do not finish every chunk with buffer to spare. The goal stays finishing everything by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare, which needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. Adding time to a heavy phase is how the math closes. Today's quest stays at its phase floor of ${todayTarget.questLearnTarget} new chunks, and extra chunks beyond it close the gap.`;
+      framing = `Straight with you: these phases do not finish every chunk with buffer to spare. The goal stays finishing everything by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare, which needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. Adding time to a heavy phase is how the math closes. Today's quest asks ${todayTarget.questLearnTarget} new chunks, your plan's share for today; adding planned hours is how the math closes.`;
     }
   } else if (remainingChunks === 0) {
     framing =
@@ -211,7 +224,7 @@ export function planAnalytics(
   } else if (buffer && buffer[1] >= 0) {
     framing = `The math works at ${effort} hours a day: about ${remainingHours[0]} to ${remainingHours[1]} hours remain, finishing around ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, right up against your MFT with a small review buffer. If you want a bigger buffer, the 2-hours-a-day line below shows exactly what it buys you.`;
   } else {
-    framing = `Straight with you: finishing every chunk by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare before your MFT, needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. At ${effort} hours a day the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}. The goal does not shrink; the hours are the lever. Today's quest asks ${todayTarget.questLearnTarget} new chunks as the floor, and extra chunks beyond it close the gap.`;
+    framing = `Straight with you: finishing every chunk by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare before your MFT, needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. At ${effort} hours a day the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}. The goal does not shrink; the hours are the lever. Today's quest asks ${todayTarget.questLearnTarget} new chunks; extra chunks beyond it close the gap.`;
   }
 
   return {
@@ -241,7 +254,7 @@ export function planAnalytics(
       remainingChunks === 0
         ? 'Every chunk is done. Reviews and simulations from here.'
         : pace
-          ? `Goal: finish every chunk by ${formatMftDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. That averages about ${pace.requiredPerDay} new chunks a day; today's quest asks ${todayTarget.questLearnTarget} as the floor, extra closes the gap.`
+          ? `Goal: finish every chunk by ${formatMftDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. That averages about ${pace.requiredPerDay} new chunks a day; today's quest asks ${todayTarget.questLearnTarget}, your share for today.`
           : `${remainingChunks} chunks left. Set your MFT date and the pace to finish everything, with buffer, appears here.`,
   };
 }

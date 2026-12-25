@@ -95,14 +95,14 @@ describe('plan analytics pacing math', () => {
     expect(plan.projection.daysToFinish).toEqual([27, 43]);
     expect(plan.projection.finishWindow).toEqual(['2027-01-20', '2027-02-05']);
     expect(plan.projection.bufferDays).toEqual([-22, -6]);
-    // Finish-everything pace keeps 3 buffer days as feedback; the
-    // quest target stays the default phase floor, never 26.
+    // Finish-everything pace keeps 3 buffer days; with no applied
+    // plan the quest target is the default 5, not the pace average.
     expect(plan.pace?.finishBy).toBe('2027-01-11');
     expect(plan.pace?.requiredPerDay).toBe(26);
     expect(plan.pace?.onPace).toBe(false);
     expect(plan.todayTarget.questLearnTarget).toBe(5);
     expect(plan.headline).toContain('26');
-    expect(plan.headline).toContain('floor');
+    expect(plan.headline).toContain('share');
     expect(plan.headline).toContain('finish every chunk');
     // Effort levels: more hours, earlier finish, bigger buffer.
     const [one, , two] = plan.projections;
@@ -155,16 +155,16 @@ describe('personalized phase plan', () => {
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.hoursPerDay).toBe(0.5);
     expect(plan.todayTarget.chunksPerDay).toEqual([3, 6]);
-    // Light phase quest target is the light floor, even though the
-    // finish-everything pace needs far more per day on average.
-    expect(plan.todayTarget.questLearnTarget).toBe(2);
+    // Light phase target is its weighted share of 483 chunks,
+    // bounded by what 0.5 planned hours hold: 5.
+    expect(plan.todayTarget.questLearnTarget).toBe(5);
     expect(plan.pace?.requiredPerDay).toBeGreaterThan(20);
     expect(plan.phaseProjection?.finishesByMft).toBe(false);
     expect(plan.framing).toContain('Finishing every chunk');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questLearnTarget).toBe(8);
+    expect(heavy.todayTarget.questLearnTarget).toBe(23); // heavy share, capacity-bound, no cap at 8
     expect(heavy.todayTarget.chunksPerDay).toEqual([18, 30]);
 
     const roundTripped = parseProgressImport(exportProgress(p));

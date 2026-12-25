@@ -1,8 +1,8 @@
 import type { PlanPhase, Progress, Topic } from './types';
 import {
   finishPace,
-  learnTargetForHours,
   phaseForDate,
+  questLearnTarget,
   REVIEW_QUEST_CAP,
   type FinishPace,
 } from './planPhases';
@@ -11,8 +11,10 @@ import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
 /**
  * The daily quest: one main bar, not three obligations.
  *
- * Learn is today's new chunks at the phase's sane finish line (light
- * 0.5h asks 2, the 1.5h default 5, heavy 2.5h asks 8, never more).
+ * Learn is today's weighted share of the remaining chunks under the
+ * learner's applied plan: a light phase asks little, an intense
+ * heavy phase asks a lot, bounded only by what today's planned
+ * hours hold at a realistic chunk pace. No plan asks the default 5.
  * Review appears only when something is actually due (spaced reviews
  * plus flagged questions, capped at 3 so the queue never becomes
  * debt). Speak is a bonus chip, earned by a teach-back, interview
@@ -21,10 +23,10 @@ import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
  * is simply not on.
  *
  * The finish-everything goal (every chunk done 3 days before the
- * test, buffer spare) is pace feedback, not today's quota: paceLine
- * says calmly whether the plan is on pace or behind and what average
- * the goal needs, and the plan page carries the full math. Extra
- * chunks always count past the target toward that pace.
+ * test, buffer spare) drives that share. When the share exceeds
+ * today's capacity, the planned hours are short of the goal and
+ * paceLine says so honestly; extra chunks always count past the
+ * target toward closing the gap.
  */
 
 export interface QuestPart {
@@ -102,16 +104,25 @@ export function questStatus(
     }
   }
 
-  // Today's finish line is the capped phase target, full stop. The
-  // finish-everything pace below only feeds the pace line. Never ask
-  // for more new chunks than exist; none left means Learn is done.
+  // Today's target is its weighted share of the remaining work
+  // under the applied plan (start-of-day remaining, so completing
+  // chunks does not shrink it), bounded by today's capacity.
+  const appliedPhases =
+    !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [];
   const learnTarget = restDay
     ? 0
-    : Math.min(learnTargetForHours(hours), remainingChunks + learnDone);
+    : questLearnTarget({
+        remainingChunks: remainingChunks + learnDone,
+        phases: appliedPhases,
+        defaultHours: progress.studyHoursPerDay ?? 1.5,
+        today,
+        mftDate: progress.mftDate,
+      }).target;
 
   const pace = finishPace({
     remainingChunks,
-    phases: !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [],
+    remainingAtDayStart: remainingChunks + learnDone,
+    phases: appliedPhases,
     defaultHours: progress.studyHoursPerDay ?? 1.5,
     today,
     mftDate: progress.mftDate,
@@ -130,7 +141,11 @@ export function questStatus(
       paceLine =
         `Behind the finish-everything pace: about ${pace.requiredPerDay} chunks a day ` +
         `on average finishes by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. ` +
-        `Today's quest is the floor; extra chunks close the gap.`;
+        (pace.capacityBound
+          ? `Today's share is ${pace.todayShare}, more than your planned ${hours} hours hold ` +
+            `(about ${pace.todayCapacity} chunks), so today's quest asks ${pace.todayCapacity}; ` +
+            `more planned hours close the gap.`
+          : `Today's quest asks your plan's share; extra chunks close the gap.`);
     }
   }
 

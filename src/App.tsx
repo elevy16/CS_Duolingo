@@ -2142,7 +2142,7 @@ function YourPlan({
           <li>
             <strong>The pace:</strong>{' '}
             {plan.pace
-              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day. Today's quest is the floor; extra chunks close the gap.`
+              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day. Today's quest asks your plan's share for today; extra chunks close the gap.`
               : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
           </li>
           {plan.pace && !plan.pace.onPace && (
@@ -2282,11 +2282,33 @@ function YourPlan({
               )}
             </ul>
             <p className="hint">
-              Today&apos;s quest follows this plan at {plan.todayTarget.hoursPerDay} hrs:
-              Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due.
-              Speaking is a bonus, never required.
+              Today&apos;s quest is exactly this plan&apos;s share for today at{' '}
+              {plan.todayTarget.hoursPerDay} hrs: Learn {plan.todayTarget.questLearnTarget}{' '}
+              new chunks, review what is due. Speaking is a bonus, never required.
+              Fall behind and the remaining work re-spreads over the days left;
+              get ahead and tomorrow&apos;s share shrinks.
             </p>
+            {plan.pace && (
+              <p className="hint">
+                {plan.pace.onPace
+                  ? `Confidence check: this plan finishes every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your test.`
+                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} needs about ${plan.pace.requiredHoursPerDay} hrs a day on average. Add hours to a phase below and watch this line change.`}
+              </p>
+            )}
             <div className="button-row">
+              <button
+                className="secondary"
+                onClick={() => {
+                  setProposal({
+                    phases: plan.phases,
+                    explanation: progress.planExplanation ?? '',
+                  });
+                  setProposalEditing(true);
+                  setPlanError('');
+                }}
+              >
+                Edit phases
+              </button>
               <button className="secondary" onClick={() => setEditing(true)}>
                 Edit with AI
               </button>
@@ -2366,9 +2388,50 @@ function YourPlan({
                       </select>
                     </label>
                   </div>
+                  {proposal.phases.length > 1 && (
+                    <button
+                      className="link-button"
+                      onClick={() =>
+                        setProposal((prev) =>
+                          prev
+                            ? { ...prev, phases: prev.phases.filter((_, j) => j !== i) }
+                            : prev,
+                        )
+                      }
+                    >
+                      Remove phase
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
+            )}
+            {proposalEditing && proposal.phases.length < 8 && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  setProposal((prev) => {
+                    if (!prev) return prev;
+                    const last = prev.phases[prev.phases.length - 1];
+                    const start = last ? last.end : todayISO();
+                    return {
+                      ...prev,
+                      phases: [
+                        ...prev.phases,
+                        {
+                          label: 'New phase',
+                          start,
+                          end: start,
+                          hoursPerDay: 1.5,
+                          focus: 'balanced' as PlanFocus,
+                        },
+                      ],
+                    };
+                  })
+                }
+              >
+                Add a phase
+              </button>
             )}
             {planError && <p className="hint plan-error">{planError}</p>}
             <div className="button-row">

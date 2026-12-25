@@ -34,28 +34,37 @@ const phases = [
 ];
 
 describe('plan-based quest', () => {
-  it('one main bar: light asks 2, default 5, heavy 8; Review hidden when nothing due', () => {
+  it('one main bar: target is the plan share; default 5; Review hidden when nothing due', () => {
     const p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
     const light = questStatus(p, topics, '2026-12-26');
-    expect(light.parts.map((part) => [part.label, part.target])).toEqual([['Learn', 2]]);
+    expect(light.parts.map((part) => part.label)).toEqual(['Learn']);
     expect(light.speakBonus).toEqual({ done: 0, earned: false });
-    const heavy = questStatus(p, topics, '2027-01-01');
-    expect(heavy.parts[0].target).toBe(8);
-    // Default pace (no phases) asks 5, capped by chunks that exist.
+    // Default pace (no phases) asks 5.
     expect(questStatus(emptyProgress(), topics, '2026-12-26').parts[0].target).toBe(5);
+    // An intense plan with real remaining work: heavy day asks its
+    // capacity-bound share, far over the old cap of 8.
+    const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
+    let intense = setMftDate(emptyProgress(), '2027-01-14');
+    intense = setPlanPhases(intense, phases, '', '2026-12-25');
+    expect(questStatus(intense, many, '2027-01-01').parts[0].target).toBe(23);
+    expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(5);
   });
 
-  it('pace never inflates the target; it reports on/behind as a calm line', () => {
+  it('target follows the plan share; pace reports capacity honestly', () => {
     // Many chunks, near test date: pace needs far more than the floor.
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, phases, '', '2026-12-25');
     const light = questStatus(p, many, '2026-12-25');
-    expect(light.parts[0].target).toBe(2); // not 27-style pace math
+    // Light share is 9, but 0.5 planned hours hold about 5 chunks:
+    // the quest asks 5 and the pace line says the hours are short.
+    expect(light.parts[0].target).toBe(5);
+    expect(light.pace?.todayShare).toBe(9);
+    expect(light.pace?.capacityBound).toBe(true);
     expect(light.paceState).toBe('behind');
     expect(light.paceLine).toContain('Behind the finish-everything pace');
     expect(light.paceLine).toContain('keeping 3 days spare');
-    expect(light.pace?.requiredPerDay).toBeGreaterThan(2);
+    expect(light.paceLine).toContain('more planned hours close the gap');
     // Comfortable date and few chunks: on pace.
     const comfy = questStatus(setMftDate(emptyProgress(), '2027-06-01'), topics, '2026-12-25');
     expect(comfy.paceState).toBe('on');
@@ -66,23 +75,23 @@ describe('plan-based quest', () => {
 
   it('Speak never gates: Learn alone completes, extra counts, progress is felt', () => {
     let p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
-    p = completeChunk(p, topics[0], 'learn-1', '2026-12-26');
     const before = p;
     expect(questStatus(p, topics, '2026-12-26').complete).toBe(false);
-    p = completeChunk(p, topics[0], 'learn-2', '2026-12-26');
+    p = completeChunk(p, topics[0], 'learn-1', '2026-12-26');
     const status = questStatus(p, topics, '2026-12-26');
     expect(status.complete).toBe(true); // no speaking done, still complete
     expect(status.speakBonus.earned).toBe(false);
-    expect(status.chunksToday).toBe(2);
-    expect(status.overallGreen).toBe(2);
+    expect(status.chunksToday).toBe(1);
+    expect(status.overallGreen).toBe(1);
     expect(status.totalChunks).toBe(12);
     expect(questJustCompleted(before, p, topics, '2026-12-26')).toBe(true);
     // Teach-back earns the bonus and counts past the Learn target.
     p = completeChunk(p, topics[0], 'teachback', '2026-12-26');
     const after = questStatus(p, topics, '2026-12-26');
-    expect(after.parts[0]).toMatchObject({ done: 3, target: 2, complete: true });
+    expect(after.parts[0].done).toBe(2);
+    expect(after.parts[0].complete).toBe(true);
     expect(after.speakBonus).toEqual({ done: 1, earned: true });
-    expect(after.chunksToday).toBe(3);
+    expect(after.chunksToday).toBe(2);
   });
 
   it('Review target is due plus flagged, capped at 3, and answering flagged counts', () => {
