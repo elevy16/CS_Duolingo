@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Chunk, Topic } from '../lib/types';
+import type { Chunk, FlaggedQuestion, Topic } from '../lib/types';
 import { chunkConcepts, gradeConcepts, relevantKeyPoints, keyPointsForConcepts } from '../lib/grading';
 import { shuffleChoices, seededShuffle } from '../lib/shuffle';
 import { Diagram, type DiagramKind } from './Diagram';
@@ -12,6 +12,13 @@ import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 import { InlineCodeText, QuestionText } from './QuestionText';
+import { ComeBackFlag } from './ComeBackFlag';
+
+/** "Come back to this" flagging, supplied by the app shell. */
+export interface FlagHandlers {
+  isFlagged: (topicId: string, question: string) => boolean;
+  onToggle: (snapshot: Omit<FlaggedQuestion, 'id' | 'flaggedOn' | 'due'>) => void;
+}
 
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
@@ -343,6 +350,7 @@ function MultipleChoice({
   explanation,
   onDone,
   outcome,
+  flag,
 }: {
   question: string;
   choices: string[];
@@ -350,6 +358,8 @@ function MultipleChoice({
   explanation: string;
   onDone: (correct: boolean) => void;
   outcome: ChunkOutcome;
+  /** Bookmark state for this question; shown before and after answering. */
+  flag?: { flagged: boolean; onToggle: () => void };
 }) {
   const shuffled = useMemo(
     () => shuffleChoices(choices, answer, `${question}-${choices.join('|')}`),
@@ -359,6 +369,7 @@ function MultipleChoice({
   const correct = picked === shuffled.answer;
   return (
     <div>
+      {flag && <ComeBackFlag flagged={flag.flagged} onToggle={flag.onToggle} />}
       <QuestionText text={question} />
       <div className="choices">
         {shuffled.choices.map((choice, i) => (
@@ -393,7 +404,7 @@ function MultipleChoice({
   );
 }
 
-function Practice({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
+function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers }) {
   const [queue, setQueue] = useState<number[]>(() => topic.questions.map((_, i) => i));
   const [pos, setPos] = useState(0);
   const [requeued, setRequeued] = useState<Set<number>>(new Set());
@@ -416,6 +427,23 @@ function Practice({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
         answer={question.answer}
         explanation={question.explanation}
         outcome={outcome}
+        flag={
+          flags
+            ? {
+                flagged: flags.isFlagged(topic.id, question.q),
+                onToggle: () =>
+                  flags.onToggle({
+                    topicId: topic.id,
+                    topicTitle: topic.title,
+                    question: question.q,
+                    choices: question.choices,
+                    correct: question.choices[question.answer],
+                    explanation: question.explanation,
+                    source: 'practice',
+                  }),
+              }
+            : undefined
+        }
         onDone={(correct) => {
           // Missed questions are re-queued at the end; the chunk turns
           // green only after every question has been answered correctly.
@@ -441,11 +469,13 @@ export function ChunkPlayer({
   chunk,
   alreadyDone,
   outcome,
+  flags,
 }: {
   topic: Topic;
   chunk: Chunk;
   alreadyDone: boolean;
   outcome: ChunkOutcome;
+  flags?: FlagHandlers;
 }) {
   const concepts = useMemo(() => chunkConcepts(topic, chunk, 5), [topic, chunk]);
   return (
@@ -468,11 +498,28 @@ export function ChunkPlayer({
             answer={topic.spot.correctIndex}
             explanation={topic.spot.explanation}
             outcome={outcome}
+            flag={
+              flags
+                ? {
+                    flagged: flags.isFlagged(topic.id, 'Which statement is wrong?'),
+                    onToggle: () =>
+                      flags.onToggle({
+                        topicId: topic.id,
+                        topicTitle: topic.title,
+                        question: 'Which statement is wrong?',
+                        choices: topic.spot.options,
+                        correct: topic.spot.options[topic.spot.correctIndex],
+                        explanation: topic.spot.explanation,
+                        source: 'spot',
+                      }),
+                  }
+                : undefined
+            }
             onDone={() => outcome.onComplete()}
           />
         </div>
       )}
-      {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} />}
+      {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'teachback' && (
         <FreeTextCheck
           topic={topic}

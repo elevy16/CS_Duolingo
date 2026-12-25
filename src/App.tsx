@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicsInUnit, topicById, units } from './data/curriculum';
 import { audienceLabel, mftCurriculum, topicTags, topicsForPath, type PathMode } from './data/tags';
-import type { Chunk, PlanFocus, PlanPhase, Progress, Topic, Unit } from './lib/types';
+import type { Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic, Unit } from './lib/types';
 import {
   chunksDoneCount,
   completeChunk,
@@ -30,6 +30,10 @@ import {
   reviewDeck,
   rank,
   recordError,
+  toggleFlaggedQuestion,
+  dueFlaggedQuestions,
+  answerFlaggedQuestion,
+  isFlagged,
   roundsToday,
   saveProgress,
   streak,
@@ -54,7 +58,8 @@ import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
 import { twoMinuteVersions } from './data/twoMinute';
 import { topicConnections } from './data/connections';
-import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
+import { ChunkPlayer, FreeTextCheck, type FlagHandlers } from './components/ChunkPlayer';
+import { ComeBackFlag } from './components/ComeBackFlag';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
 import { shortWhy } from './lib/topicPage';
@@ -77,6 +82,7 @@ type View =
   | { name: 'deck' }
   | { name: 'mixed' }
   | { name: 'errors' }
+  | { name: 'flagged' }
   | { name: 'coding' }
   | { name: 'simulation' }
   | { name: 'mock' }
@@ -362,6 +368,13 @@ export default function App() {
     },
   });
 
+  const flagHandlers: FlagHandlers = {
+    isFlagged: (topicId, question) => isFlagged(progress, topicId, question),
+    onToggle: (snapshot) => setProgress((p) => toggleFlaggedQuestion(p, snapshot)),
+  };
+  const dueFlagged = dueFlaggedQuestions(progress);
+  const flaggedCount = (progress.flaggedQuestions ?? []).length;
+
   if (view.name === 'chunk') {
     const topic = topicById.get(view.topicId)!;
     const chunk = topic.chunks.find((c) => c.id === view.chunkId)!;
@@ -379,6 +392,7 @@ export default function App() {
           chunk={chunk}
           alreadyDone={Boolean(progress.topics[topic.id]?.chunksDone[chunk.id])}
           outcome={outcomeFor(topic, chunk)}
+          flags={flagHandlers}
         />
       </main>
     );
@@ -454,6 +468,7 @@ export default function App() {
     const unit = units.find((u) => u.id === view.unitId)!;
     return (
       <Checkpoint
+        flags={flagHandlers}
         unit={unit}
         attempt={(progress.checkpoints[unit.id]?.attempts ?? 0)}
         onExit={() => setView({ name: 'home' })}
@@ -592,6 +607,16 @@ export default function App() {
     return <MixedRound progress={progress} onExit={() => setView({ name: 'home' })}
       onFinish={(score, total) => { setProgress((p) => recordMixedReview(p)); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
+  }
+  if (view.name === 'flagged') {
+    return <FlaggedReview progress={progress} onExit={() => setView({ name: 'home' })}
+      onAnswer={(id, correct, stillFlagged) => setProgress((p) => answerFlaggedQuestion(p, id, correct, stillFlagged))}
+      onFinish={(cleared, total) => {
+        setCelebration(total === 0 ? '' : cleared === total
+          ? 'Flagged questions cleared. Right and understood this time.'
+          : `Flagged review done: ${cleared} of ${total} cleared. The rest come back tomorrow, no penalty.`);
+        setView({ name: 'home' });
+      }} />;
   }
   if (view.name === 'errors') {
     return <ErrorReview progress={progress} onExit={() => setView({ name: 'home' })}
@@ -813,6 +838,12 @@ export default function App() {
                     <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
                   </button>
                 )}
+                {flaggedCount > 0 && (
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
+                    <span className="menu-item-main">Come back to this</span>
+                    <span className="menu-item-sub">{dueFlagged.length > 0 ? `${dueFlagged.length} due in review` : `${flaggedCount} flagged, back tomorrow`}</span>
+                  </button>
+                )}
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
                   <span className="menu-item-main">MFT simulation</span>
                   <span className="menu-item-sub">66 questions · 2 hours</span>
@@ -921,7 +952,7 @@ export default function App() {
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0) && (
+            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0 || dueFlagged.length > 0) && (
             <div className="dashboard-secondary-grid">
               {reviews.length > 0 && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
@@ -935,6 +966,12 @@ export default function App() {
                   <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
                 </button>
               )}
+              {dueFlagged.length > 0 && (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'flagged' })}>
+                  <span className="button-main">Come back to this</span>
+                  <span className="button-sub">{dueFlagged.length} flagged due</span>
+                </button>
+              )}
               {mixed && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mixed' })}>
                   <span className="button-main">Mixed</span>
@@ -946,11 +983,17 @@ export default function App() {
           </div>
         </section>
 
-        {(reviews.length > 0 || weak.length > 0) && (
+        {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0) && (
           <section className="review-section">
             <h3>Review</h3>
             <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
             <div className="chunk-list">
+              {flaggedCount > 0 && (
+                <button className="chunk-row" onClick={() => setView({ name: 'flagged' })}>
+                  <span>Come back to this</span>
+                  <span className="chunk-kind">{dueFlagged.length > 0 ? `${dueFlagged.length} flagged · due` : `${flaggedCount} flagged · tomorrow`}</span>
+                </button>
+              )}
               {reviews.map(({ topic, shaky }) => (
                 <button
                   key={topic.id}
@@ -1296,9 +1339,11 @@ function Checkpoint({
   onExit,
   onFinish,
   onWrong,
+  flags,
 }: {
   unit: Unit;
   attempt?: number;
+  flags?: FlagHandlers;
   onExit: () => void;
   onFinish: (score: number, total: number) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
@@ -1333,6 +1378,22 @@ function Checkpoint({
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Level {unit.level} checkpoint</h2>
       <p className="hint">Question {index + 1} of {questions.length} · {topic.short} · score {score}</p>
+      {flags && (
+        <ComeBackFlag
+          flagged={flags.isFlagged(topic.id, question.q)}
+          onToggle={() =>
+            flags.onToggle({
+              topicId: topic.id,
+              topicTitle: topic.title,
+              question: question.q,
+              choices: question.choices,
+              correct: question.choices[question.answer],
+              explanation: question.explanation,
+              source: 'checkpoint',
+            })
+          }
+        />
+      )}
       <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
@@ -1491,6 +1552,103 @@ function ErrorReview({ progress, onExit, onRetest }: {
   );
 }
 
+/**
+ * Review for questions flagged "come back to this". The queue is a
+ * snapshot taken on entry, so clearing one never shifts the next.
+ * A question clears only when answered correctly with the bookmark
+ * off; right-but-still-flagged and wrong both return tomorrow.
+ * No hearts are lost here, ever.
+ */
+function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
+  progress: Progress;
+  onExit: () => void;
+  onAnswer: (id: string, correct: boolean, stillFlagged: boolean) => void;
+  onFinish: (cleared: number, total: number) => void;
+}) {
+  const [queue] = useState<FlaggedQuestion[]>(() => dueFlaggedQuestions(progress));
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [keepFlagged, setKeepFlagged] = useState(true);
+  const [cleared, setCleared] = useState(0);
+  const entry = queue[index];
+  if (!entry) {
+    const waiting = (progress.flaggedQuestions ?? []).length;
+    return (
+      <main className="page">
+        <button className="link-button" onClick={onExit}>← Home</button>
+        <h2>Come back to this</h2>
+        <p className="lesson-text">
+          {waiting > 0
+            ? `Nothing due today. ${waiting} flagged question${waiting === 1 ? '' : 's'} come${waiting === 1 ? 's' : ''} back tomorrow.`
+            : 'No flagged questions. When an answer is right but the understanding feels shaky, tap the bookmark on the question and it will return here tomorrow.'}
+        </p>
+      </main>
+    );
+  }
+  const choices = seededShuffle([...new Set(entry.choices)], `flagged-${entry.id}-${todayISO()}`);
+  const correct = picked === entry.correct;
+  const willClear = correct && !keepFlagged;
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Come back to this</h2>
+      <p className="hint">
+        {index + 1} of {queue.length} · {entry.topicTitle} · flagged {entry.flaggedOn}.
+        Answer it, and leave the bookmark on if it still feels shaky. It clears
+        only when you get it right with the bookmark off. No hearts lost here.
+      </p>
+      <ComeBackFlag
+        flagged={keepFlagged}
+        flaggedLabel="Still shaky, keep it coming back"
+        onToggle={() => setKeepFlagged((v) => !v)}
+      />
+      <QuestionText text={entry.question} />
+      <div className="choices">
+        {choices.map((choice) => (
+          <button
+            key={choice}
+            disabled={picked !== null}
+            className={picked === null ? 'choice' : choice === entry.correct ? 'choice right' : choice === picked ? 'choice wrong' : 'choice'}
+            onClick={() => setPicked(choice)}
+          >
+            <InlineCodeText text={choice} />
+          </button>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className="reveal">
+          <p className="lesson-text">
+            {willClear
+              ? 'Right, and understood this time. This one clears.'
+              : correct
+                ? 'Right, but still flagged, so it comes back tomorrow. That honesty is the whole point.'
+                : 'Not quite, so it stays flagged and comes back tomorrow. No heart lost.'}
+          </p>
+          <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+          <button
+            className="primary"
+            onClick={() => {
+              // Recorded on Continue, so the bookmark can be toggled
+              // before or after answering and still count.
+              onAnswer(entry.id, correct, keepFlagged);
+              const nextCleared = cleared + (willClear ? 1 : 0);
+              if (index + 1 >= queue.length) onFinish(nextCleared, queue.length);
+              else {
+                setCleared(nextCleared);
+                setIndex(index + 1);
+                setPicked(null);
+                setKeepFlagged(true);
+              }
+            }}
+          >
+            {index + 1 >= queue.length ? 'Done' : 'Next flagged question'}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
 function CodingPatterns({ progress, onExit, onDone, onGrade }: {
   progress: Progress; onExit: () => void; onDone: (id: string) => void;
   onGrade: (id: string, passed: boolean) => void;
@@ -1561,6 +1719,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
         <div className="reveal">
           <h4>Model solution</h4>
           <pre className="code-block">{pattern.model}</pre>
+          <p className="lesson-text"><InlineCodeText text={pattern.walkthrough} /></p>
           <p className="lesson-text"><InlineCodeText text={pattern.complexity} /></p>
           <p className="hint">Compare honestly: same idea, same edge cases? Your judgment after a real attempt sets the next review date.</p>
           {isReview ? (

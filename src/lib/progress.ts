@@ -1,4 +1,4 @@
-import type { Card, Progress, Topic, TopicProgress } from './types';
+import type { Card, FlaggedQuestion, Progress, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
 import { dailyQuestGoal, sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
@@ -108,6 +108,7 @@ export function emptyProgress(): Progress {
     xp: 0,
     topics: {},
     errors: [],
+    flaggedQuestions: [],
     activeDays: [],
     roundsByDay: {},
     heartsByDay: {},
@@ -489,8 +490,9 @@ export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
   const unresolved = new Set(
     p.errors.filter((e) => !e.resolved).map((e) => e.topicId),
   );
+  const flagged = new Set((p.flaggedQuestions ?? []).map((f) => f.topicId));
   return topics.filter(
-    (t) => p.topics[t.id]?.shaky || unresolved.has(t.id),
+    (t) => p.topics[t.id]?.shaky || unresolved.has(t.id) || flagged.has(t.id),
   );
 }
 
@@ -533,6 +535,94 @@ export function recordErrorRetest(
     entry.resolved = true;
     const tp = p.topics[entry.topicId];
     if (tp && !p.errors.some((e) => e.topicId === entry.topicId && !e.resolved)) tp.shaky = false;
+  }
+  return p;
+}
+
+/** Stable identity for a flagged question across practice and checkpoints. */
+export function flaggedQuestionId(topicId: string, question: string): string {
+  return `${topicId}::${question}`;
+}
+
+export function isFlagged(p: Progress, topicId: string, question: string): boolean {
+  const id = flaggedQuestionId(topicId, question);
+  return (p.flaggedQuestions ?? []).some((f) => f.id === id);
+}
+
+/** Clear a topic's shaky flag once nothing shaky remains attached to it. */
+function refreshShaky(p: Progress, topicId: string): void {
+  const tp = p.topics[topicId];
+  if (!tp) return;
+  const stillShaky =
+    p.errors.some((e) => e.topicId === topicId && !e.resolved) ||
+    (p.flaggedQuestions ?? []).some((f) => f.topicId === topicId);
+  if (!stillShaky) tp.shaky = false;
+}
+
+/**
+ * Toggle a "come back to this" flag. One tap, no penalty: no heart, no
+ * XP change, no round recorded. Flagging sends the question into review
+ * tomorrow and marks its topic shaky (a banked topic's review is pulled
+ * to tomorrow too, unless one is already due sooner). Tapping again
+ * unflags it completely, because the learner is the judge of whether
+ * she actually understands it now.
+ */
+export function toggleFlaggedQuestion(
+  prev: Progress,
+  snapshot: Omit<FlaggedQuestion, 'id' | 'flaggedOn' | 'due'>,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  p.flaggedQuestions = p.flaggedQuestions ?? [];
+  const id = flaggedQuestionId(snapshot.topicId, snapshot.question);
+  const existing = p.flaggedQuestions.findIndex((f) => f.id === id);
+  if (existing >= 0) {
+    p.flaggedQuestions.splice(existing, 1);
+    refreshShaky(p, snapshot.topicId);
+    return p;
+  }
+  const tomorrow = addDays(today, 1);
+  p.flaggedQuestions.push({ ...snapshot, id, flaggedOn: today, due: tomorrow });
+  const tp = topicProgress(p, snapshot.topicId);
+  tp.shaky = true;
+  if (tp.bankedOn && (!tp.reviewDue || tp.reviewDue > tomorrow)) {
+    tp.reviewDue = tomorrow;
+    tp.reviewIntervalDays = 1;
+  }
+  return p;
+}
+
+/** Flagged questions due in review today, oldest first. */
+export function dueFlaggedQuestions(p: Progress, today = todayISO()): FlaggedQuestion[] {
+  return (p.flaggedQuestions ?? [])
+    .filter((f) => f.due <= today)
+    .sort((a, b) => a.due.localeCompare(b.due) || a.flaggedOn.localeCompare(b.flaggedOn));
+}
+
+/**
+ * Answer a flagged question in review. It clears only on a correct
+ * answer given without flagging it again: right-but-still-shaky and
+ * wrong both send it back tomorrow, still flagged. No heart is lost
+ * either way; honesty here is free.
+ */
+export function answerFlaggedQuestion(
+  prev: Progress,
+  id: string,
+  correct: boolean,
+  stillFlagged: boolean,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  p.flaggedQuestions = p.flaggedQuestions ?? [];
+  const entry = p.flaggedQuestions.find((f) => f.id === id);
+  if (!entry) return p;
+  if (correct && !stillFlagged) {
+    p.flaggedQuestions = p.flaggedQuestions.filter((f) => f.id !== id);
+    refreshShaky(p, entry.topicId);
+  } else {
+    entry.due = addDays(today, 1);
+    const tp = topicProgress(p, entry.topicId);
+    tp.shaky = true;
   }
   return p;
 }
@@ -720,6 +810,18 @@ export function migrateProgress(parsed: unknown): Progress {
   }
   const migrated: Progress = { ...emptyProgress(), ...raw, version: 2 };
   migrated.errors = Array.isArray(raw.errors) ? raw.errors : [];
+  migrated.flaggedQuestions = Array.isArray(raw.flaggedQuestions)
+    ? raw.flaggedQuestions.filter(
+        (f): f is FlaggedQuestion =>
+          Boolean(f) &&
+          typeof f.id === 'string' &&
+          typeof f.topicId === 'string' &&
+          typeof f.question === 'string' &&
+          Array.isArray(f.choices) &&
+          typeof f.correct === 'string' &&
+          isISODate(f.due),
+      )
+    : [];
   migrated.roundsByDay = raw.roundsByDay ?? {};
   migrated.heartsByDay = raw.heartsByDay ?? {};
   migrated.checkpoints = raw.checkpoints ?? {};

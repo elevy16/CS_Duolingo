@@ -1258,3 +1258,22 @@ body { background: #dbe4f0; }
   .match { transition: none; }
   .match.matched { transform: none; }
 }
+
+/* "Come back to this" bookmark: quiet until flagged, then filled gold
+   with words, so the state is visible without shouting. */
+.flag-row { display: flex; justify-content: flex-end; margin: 4px 0 2px; }
+.flag-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 999px;
+  border: 1.5px solid var(--border); background: none;
+  color: var(--muted); font-size: 13px; font-weight: 600;
+}
+.flag-button:hover { color: var(--ink); border-color: var(--muted); }
+.flag-button.flagged {
+  color: #8a5f08; border-color: var(--gold, #d99a16);
+  background: #fdf6e3;
+}
+.flag-icon { width: 15px; height: 15px; flex: none; }
+@media (prefers-color-scheme: dark) {
+  .flag-button.flagged { color: #f2c14e; background: #33270e; }
+}

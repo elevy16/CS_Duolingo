@@ -237,7 +237,7 @@
       "1"
      ],
      "answer": 0,
-     "explanation": "The letter a appears three times in the list, so its count is incremented three times and ends at 3. The hash map remembers the running total for each key."
+     "explanation": "In plain English, line by line. `for word in [...]` means take each word from the list one at a time, calling it `word`. The indented line runs once per word: `counts.get(word, 0)` means look up this word's current count, and if the word is not in the map yet, use 0 instead of failing. That lookup-with-a-fallback is called **get-with-default**. Then `+ 1` adds one for this appearance, and `counts[word] = ...` stores the new total back under that word. So the whole loop is the **frequency-counting** idiom: count how often each thing appears. The letter a appears three times, so its count goes 0 to 1, 1 to 2, 2 to 3, and `counts[\"a\"]` ends at 3."
     },
     {
      "q": "A hash table has 10 buckets and stores 8 items. What is its load factor?",
@@ -258,14 +258,14 @@
      "A hash set is a set implemented with hashing, so checking, adding, and removing are usually about O(1), and it stores no values."
     ],
     "correctIndex": 0,
-    "explanation": "That statement is the mistake, because a hash map does not search key by key at all. The hash function turns the key into a location, so the computer goes straight to the value instead of checking everything."
+    "explanation": "That statement is the mistake, because a hash map does not search key by key at all. The hash function turns the key into a location, so the computer goes straight to the value instead of checking everything. Notation check: O(1), read oh-one, means constant time, about the same tiny time no matter how many keys are stored."
    },
    "chunks": [
     {
      "id": "learn-1",
      "kind": "learn",
      "title": "First, what each one actually is",
-     "body": "A **set** is a collection where each item appears at most once, and its main question is whether an item is present. Adding Maya again changes nothing, because a set holds no duplicates and promises no order.\n\nA **hash set** is that set implemented with hashing, a trick explained next for jumping straight to an item. It stores no values, so it only tells whether Maya is present.\n\nA **hash map** is like a coat check, because it stores a **value**, or information attached to a name, for each **key**, or the name you look it up by.\n\n```python\nphones = {\"Maya\": \"555-0100\"}\nphones[\"Maya\"]\n```\n\n**So the difference is:** a hash set only tells whether present, while a hash map stores the phone number attached to her name."
+     "body": "A **set** is a collection where each item appears at most once, and its main question is whether an item is present. Adding Maya again changes nothing, because a set holds no duplicates and promises no order.\n\nA **hash set** is that set implemented with hashing, a trick explained next for jumping straight to an item. It stores no values, so it only tells whether Maya is present.\n\nA **hash map** is like a coat check, because it stores a **value**, or information attached to a name, for each **key**, or the name you look it up by.\n\n```python\nphones = {\"Maya\": \"555-0100\"}\nphones[\"Maya\"]\n```\n\nRead the code in plain English: line one stores Maya's phone number under her name, the **key**. Line two, `phones[\"Maya\"]`, means look up the value stored under Maya, which gives her number back.\n\n**So the difference is:** a hash set only tells whether present, while a hash map stores the phone number attached to her name."
     },
     {
      "id": "learn-2",
@@ -284,7 +284,7 @@
      "id": "learn-4",
      "kind": "learn",
      "title": "Hash set: the guest list",
-     "body": "A **hash set** stores unique elements with no values attached, like hash map keys with nothing under them, so it only answers whether each name is present.\n\nHashing makes checking, adding, and removing take about **constant time on average**, meaning about the same tiny time as the set grows. Adding the same username again changes nothing, so it removes **duplicates**, meaning repeats, automatically.\n\n```python\nseen = {\"ana\"}\n\"ana\" in seen  # True\n```\n\nIt has no meaningful order or indexes and cannot count appearances. Choose a **hash map** when information is attached to each key, and an array when order matters.\n\n**So remember:** use a hash set when only whether it is present matters, because adding again changes nothing and duplicates disappear automatically.",
+     "body": "A **hash set** stores unique elements with no values attached, like hash map keys with nothing under them, so it only answers whether each name is present.\n\nHashing makes checking, adding, and removing take about **constant time on average**, meaning about the same tiny time as the set grows. Adding the same username again changes nothing, so it removes **duplicates**, meaning repeats, automatically.\n\n```python\nseen = {\"ana\"}\n\"ana\" in seen  # True\n```\n\nRead the code in plain English: line one makes a set holding just ana, and `\"ana\" in seen` asks whether ana is present, which is true. A set cannot count appearances, but a hash map can, with the **frequency-counting** pattern: `counts[word] = counts.get(word, 0) + 1` means take this word's current count, or 0 if it is new, add one, and store it back. That lookup-with-a-fallback, **get-with-default**, is what lets the first appearance start from zero instead of failing.\n\nIt has no meaningful order or indexes and cannot count appearances. Choose a **hash map** when information is attached to each key, and an array when order matters.\n\n**So remember:** use a hash set when only whether it is present matters, because adding again changes nothing and duplicates disappear automatically.",
      "predict": "Before reading: a party guest list only needs to answer one question about each name. What do you think that question is?"
     },
     {
@@ -441,7 +441,7 @@
       "Reversing the list"
      ],
      "answer": 1,
-     "explanation": "Inserting after A only rewires two pointers, so it is O(1). Anything involving C or D first requires walking the list from the head."
+     "explanation": "First the notation: `A -> B -> C -> D` reads as node A points to B, B points to C, C points to D, and head means the first node, A. O(1), read oh-one, means constant time: the same tiny work no matter how long the list is. Inserting right after A only rewires two pointers, so it is O(1). Anything involving C or D first requires walking the list from the head, and that walk grows with the list."
     },
     {
      "q": "Trace this code. `head` points to the list 5 -> 9 -> 2, and `newNode` holds 7.\n\n```\nnewNode.next = head\nhead = newNode\n```\n\nWhat is the list now?",
@@ -452,7 +452,7 @@
       "7 -> 5 -> 9 -> 2"
      ],
      "answer": 3,
-     "explanation": "The new node points at the old head and then becomes the head, so 7 is first and nothing is lost. Doing it in the other order would orphan the rest of the list."
+     "explanation": "In plain English, line by line. `newNode.next = head` means the new node's next pointer aims at whatever head currently aims at, which is the 5 node, so the new node now sits in front of the whole old list. `head = newNode` means head itself now aims at the new node, making 7 the official start. The order is the whole trick, called **insert-at-head**: hook the new node to the list first, then move head, and nothing is lost. The list is 7 -> 5 -> 9 -> 2. Reversed, head would move first and the old list would be orphaned with no way to reach it."
     }
    ],
    "spot": {
@@ -483,7 +483,7 @@
      "id": "learn-3",
      "kind": "learn",
      "title": "Inserting and deleting",
-     "body": "Slipping someone into a hand-holding line only changes whose hands connect. Inserting into a linked list at the right spot works that way, because you **rewire** two pointers, meaning you change where they point, and nothing has to move.\n\n```python\nnew.next = current.next\ncurrent.next = new\n```\n\nDeleting points the previous node past the removed node, with no **shifting**. An array shifts everything over to make room or close a gap.\n\n**So remember:** a linked list insert rewires two pointers with no shifting, while an array shifts everything over.",
+     "body": "Slipping someone into a hand-holding line only changes whose hands connect. Inserting into a linked list at the right spot works that way, because you **rewire** two pointers, meaning you change where they point, and nothing has to move.\n\n```python\nnew.next = current.next\ncurrent.next = new\n```\n\nRead the code in plain English: line one points the new node at whatever current was pointing at, so the new node hooks onto the rest of the list. Line two points current at the new node, completing the insert. The order matters: hook on first, then redirect, or the rest of the list is lost.\n\nDeleting points the previous node past the removed node, with no **shifting**. An array shifts everything over to make room or close a gap.\n\n**So remember:** a linked list insert rewires two pointers with no shifting, while an array shifts everything over.",
      "predict": "Before reading: if everyone in a line is holding the hand of the person behind them, what has to change to slip a new person into the middle?"
     },
     {
@@ -617,7 +617,7 @@
       "7"
      ],
      "answer": 0,
-     "explanation": "After the pushes and pops the stack holds 4, 9 from bottom to top, so 9 is on top. A stack always removes the most recently pushed item."
+     "explanation": "In plain English, line by line. `push 4` puts 4 on top of the empty stack, and `push 7` puts 7 on top of that. `pop` removes whatever is on top, which is the most recent push, so 7 leaves and 4 is on top again. Then `push 9` and `push 1` stack 9 and then 1 above the 4, and the final `pop` removes 1. What remains, bottom to top, is 4 then 9, so 9 is on top. That last-in, first-out rule is what makes it a stack."
     },
     {
      "q": "A printer processes jobs in the order they arrived, and a browser Back button returns to the most recent page. Which pairing is correct?",
@@ -645,7 +645,7 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "The stack of plates",
-     "body": "Picture cafeteria plates, where you always take the top plate. A **stack** follows that rule, so the last item added is the first removed. That pattern is **LIFO**, meaning last in, first out.\n\n[[diagram]]\n\nYou add with a **push**, meaning placing an item on top, and remove with a **pop**, meaning taking the top item off. Both happen at the top.\n\n```text\npush A, push B, push C\npop -> C\n```\n\n**So remember:** C comes out first because the last one added leaves first, and push and pop happen at the top.",
+     "body": "Picture cafeteria plates, where you always take the top plate. A **stack** follows that rule, so the last item added is the first removed. That pattern is **LIFO**, meaning last in, first out.\n\n[[diagram]]\n\nYou add with a **push**, meaning placing an item on top, and remove with a **pop**, meaning taking the top item off. Both happen at the top.\n\n```text\npush A, push B, push C\npop -> C\n```\n\nRead it in plain English: push means put an item on top, so A, then B, then C stack up with C on top. Pop means remove the top item, so pop returns C, the most recent push. That last-in, first-out rule is the whole idea.\n\n**So remember:** C comes out first because the last one added leaves first, and push and pop happen at the top.",
      "predict": "Before reading: you pile plates one on top of another. Which plate do you take first when you need one?",
      "diagram": "stack-queue"
     },
@@ -1170,7 +1170,7 @@
      "id": "learn-3",
      "kind": "learn",
      "title": "How programs store a graph",
-     "body": "An **adjacency list** stores each node with a list of its **neighbors**, meaning nodes directly connected to it, like a card naming each student's friends.\n\n[[diagram]]\n\nAn **adjacency matrix** instead grids every possible connection, including unconnected pairs, wasting space when a graph is **sparse**, meaning each node connects to only a few others.\n\n```text\nAna: [Ben, Cara]\nBen: [Ana]\n```\n\n**So remember:** choose an adjacency list for a sparse friendship graph, because each student stores only a list of neighbors and most have few connections.",
+     "body": "An **adjacency list** stores each node with a list of its **neighbors**, meaning nodes directly connected to it, like a card naming each student's friends.\n\n[[diagram]]\n\nAn **adjacency matrix** instead grids every possible connection, including unconnected pairs, wasting space when a graph is **sparse**, meaning each node connects to only a few others.\n\n```text\nAna: [Ben, Cara]\nBen: [Ana]\n```\n\nRead it in plain English: each line names a person, then lists their neighbors, the people they connect to. Ana connects to Ben and Cara, and Ben connects back to Ana. Storing neighbors as a list per node is called an **adjacency list**.\n\n**So remember:** choose an adjacency list for a sparse friendship graph, because each student stores only a list of neighbors and most have few connections.",
      "diagram": "graph-representations"
     },
     {
@@ -1482,7 +1482,7 @@
       "2n times, O(n)"
      ],
      "answer": 0,
-     "explanation": "The inner loop runs n times for each of the n outer iterations, so print runs n squared times, which is O(n^2)."
+     "explanation": "In plain English, line by line. `for i in range(n)` means repeat the indented block n times, with i counting 0, 1, 2, and so on. Inside it, `for j in range(n)` means for each single i, run another full loop of n repeats. The innermost line, `print(i, j)`, runs once per j. So print runs n times for the first i, n more for the second i, and so on for all n values of i: n times n in total. That is the **nested-loop** pattern, and its cost is O(n^2), read as oh of n squared."
     },
     {
      "q": "An algorithm takes 2 seconds on 1,000 items and is O(n log n). Roughly how long on 2,000 items?",
@@ -1503,7 +1503,7 @@
      "O(1) is constant time, like hash map lookup, and does not grow with n."
     ],
     "correctIndex": 0,
-    "explanation": "That statement is the mistake, because Big O ignores constant factors like being twice as fast. Both algorithms grow in a straight line with the input, so both are O(n), and the growth rate is what Big O is measuring."
+    "explanation": "That statement is the mistake, because Big O ignores constant factors like being twice as fast. Both algorithms grow in a straight line with the input, so both are O(n), and the growth rate is what Big O is measuring. Notation check: O(n) means the work grows in direct proportion to the input size n, and constants like twice as fast are dropped because they do not change that growth shape."
    },
    "chunks": [
     {
@@ -1517,7 +1517,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "The growth rates to know",
-     "body": "Think of growth rates as gears, from barely moving to exploding as `n` grows. **O(1)**, pronounced oh of one, is constant time, like a hash map lookup by key, because the work does not grow with `n`.\n\n**O(log n)** grows very slowly because the problem keeps halving, while **O(n)** grows in a straight line, like searching an unsorted array. **O(n log n)** is the neighborhood of good sorting, so doubling `n` slightly more than doubles the work.\n\n```\nfor i in range(n):\n    for j in range(n):\n        print(i, j)  # n squared runs\n```\n\nThat nested loop is **O(n squared)**, the painful growth from comparing every pair, and efficient usually means slow growth, not winning one small test.\n\n**So remember:** hash map lookup is O(1), searching an unsorted array is O(n), and comparing every pair is O(n squared)."
+     "body": "Think of growth rates as gears, from barely moving to exploding as `n` grows. **O(1)**, pronounced oh of one, is constant time, like a hash map lookup by key, because the work does not grow with `n`.\n\n**O(log n)** grows very slowly because the problem keeps halving, while **O(n)** grows in a straight line, like searching an unsorted array. **O(n log n)** is the neighborhood of good sorting, so doubling `n` slightly more than doubles the work.\n\n```\nfor i in range(n):\n    for j in range(n):\n        print(i, j)  # n squared runs\n```\n\nRead the code in plain English: the outer loop repeats n times, and for each of those repeats, the inner loop runs its own full n repeats. So the print line runs n times n times in total. A loop inside a loop like this is called a **nested loop**, and it is the classic O(n squared) shape.\n\nThat nested loop is **O(n squared)**, the painful growth from comparing every pair, and efficient usually means slow growth, not winning one small test.\n\n**So remember:** hash map lookup is O(1), searching an unsorted array is O(n), and comparing every pair is O(n squared)."
     },
     {
      "id": "learn-3",
@@ -1650,7 +1650,7 @@
       "6"
      ],
      "answer": 2,
-     "explanation": "f(4) = 4 + 3 + 2 + 1 + 0 = 10. Each call waits for the smaller call beneath it, then adds its own n."
+     "explanation": "In plain English, line by line. `def f(n):` defines a function named f that takes a number n. `if n == 0: return 0` is the **base case**, the stopping rule: when n reaches 0, answer 0 directly and call nothing more. `return n + f(n - 1)` means the answer is n plus whatever f gives for one less, so f pauses and waits for that smaller call. Tracing it: f(4) waits on f(3), which waits on f(2), f(1), and finally f(0) = 0. Then the answers unwind: 1 + 0 = 1, 2 + 1 = 3, 3 + 3 = 6, 4 + 6 = 10."
     },
     {
      "q": "What goes wrong if a recursive function never reaches its base case?",
@@ -1685,7 +1685,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "The base case is the stopping rule",
-     "body": "Counting down only works if some number tells you to stop. In recursion, that stopping rule is the **base case**, the smallest version, answered directly without calling again.\n\n**Factorial** means multiplying a number by every smaller whole number down to 1, so 4 factorial is 4 times 3 times 2 times 1. Each call waits for the next smaller call.\n\n```\nfact(4)=4*fact(3)\nfact(3)=3*fact(2)\nfact(2)=2*fact(1)\nfact(1)=1\n```\n\nThen the answers unwind back up, multiplying until 4 factorial is 24. Every call must move closer to the base case, or it never reaches it.\n\n**So remember:** the base case is answered directly without calling again, and then the answers unwind back up.",
+     "body": "Counting down only works if some number tells you to stop. In recursion, that stopping rule is the **base case**, the smallest version, answered directly without calling again.\n\n**Factorial** means multiplying a number by every smaller whole number down to 1, so 4 factorial is 4 times 3 times 2 times 1. Each call waits for the next smaller call.\n\n```\nfact(4)=4*fact(3)\nfact(3)=3*fact(2)\nfact(2)=2*fact(1)\nfact(1)=1\n```\n\nRead the lines in plain English: fact(4) cannot finish until fact(3) answers, fact(3) waits on fact(2), and fact(2) waits on fact(1). fact(1) answers 1 directly, with no further call. That directly answerable smallest case is the **base case**, and then each waiting call multiplies and returns.\n\nThen the answers unwind back up, multiplying until 4 factorial is 24. Every call must move closer to the base case, or it never reaches it.\n\n**So remember:** the base case is answered directly without calling again, and then the answers unwind back up.",
      "predict": "Before reading: counting down from five, what number has to stop the countdown?"
     },
     {
@@ -1825,7 +1825,7 @@
       "7"
      ],
      "answer": 3,
-     "explanation": "The middle of seven elements is index 3, which holds 7, so it is found on the first check."
+     "explanation": "First the notation: `[1, 3, 5, 7, 9, 11, 13]` is a list of seven numbers in order, and positions count from 0, so index 0 holds 1 and index 3 holds 7. Binary search always checks the middle element first. The middle of seven elements is index 3, which holds 7, so the target is found on the very first check."
     },
     {
      "q": "Binary search requires which precondition?",
@@ -1981,7 +1981,7 @@
       "Both pointers move right together"
      ],
      "answer": 0,
-     "explanation": "The sum is 16, which is too small, so the left pointer moves right to 5 to make the sum bigger. Moving the right pointer left would only make the sum smaller, and on sorted data every pair using 2 with a smaller right value would be even smaller, so 2 can be safely discarded."
+     "explanation": "First the setup in plain words: one pointer sits on the smallest value, 2, the other on the largest, 14, and we want a pair adding to 19. 2 + 14 = 16, which is too small, so the only way to grow the sum is to move the left pointer right, from 2 to 5. Moving the right pointer left would only shrink the sum further, and because the list is sorted, 2 paired with anything smaller than 14 is even smaller, so 2 can be safely discarded forever."
     },
     {
      "q": "Why is it safe to discard the leftmost value when a pair sum is too small on sorted data?",
@@ -2025,7 +2025,7 @@
       "Restart the window from the second 4 and forget everything"
      ],
      "answer": 0,
-     "explanation": "The window shrinks from the left until the repeated value is gone, then grows to include the new 4. Nothing restarts from scratch, which is exactly why each element leaves the window at most once and the scan stays linear."
+     "explanation": "First the setup in plain words: the window is the current stretch being examined, right now holding the values 4 and 1, and the next value to enter is another 4, which would repeat. The fix is to shrink from the left: drop values from the front until the first 4 is gone, then let the new 4 in. Nothing restarts from scratch, which is exactly why each element leaves the window at most once and the whole scan stays O(n), meaning the work grows in direct proportion to the input."
     }
    ],
    "spot": {
@@ -2035,7 +2035,7 @@
      "A sliding window restarts from the beginning every time the condition breaks, which is why it is fast."
     ],
     "correctIndex": 2,
-    "explanation": "That statement is the mistake, because a sliding window never restarts. It shrinks from the left until the condition holds again and keeps going, and that refusal to restart is precisely what makes it O(n) instead of O(n squared)."
+    "explanation": "That statement is the mistake, because a sliding window never restarts. It shrinks from the left until the condition holds again and keeps going, and that refusal to restart is precisely what makes it O(n) instead of O(n squared). Notation check: O(n) means the work grows in direct proportion to the input size n, while O(n squared) means it grows with n times n, far faster."
    },
    "chunks": [
     {
@@ -2205,7 +2205,7 @@
       "[1, 5, 4, 2]"
      ],
      "answer": 0,
-     "explanation": "Swapping each out-of-order neighbor pair gives 1, 4, 2, then 5 settles at the end: [1, 4, 2, 5]. One pass guarantees only the last position."
+     "explanation": "First the notation: `[5, 1, 4, 2]` is the list in order, and one pass means walking through it once, comparing each neighboring pair and swapping any pair that is out of order. Compare 5 and 1: swap, giving [1, 5, 4, 2]. Compare 5 and 4: swap, giving [1, 4, 5, 2]. Compare 5 and 2: swap, giving [1, 4, 2, 5]. One pass guarantees only that the largest value has bubbled to the end; the rest may still be unsorted."
     },
     {
      "q": "Merge sort on 8 elements splits into halves. How many levels of splitting until pieces of size 1?",
@@ -2226,7 +2226,7 @@
      "Merge sort splits, sorts the pieces, and merges them back in O(n log n) time using extra memory."
     ],
     "correctIndex": 0,
-    "explanation": "That statement is the mistake, because comparing only neighbors is exactly what makes bubble sort slow. It needs O(n squared) time, while merge sort and quick sort finish in O(n log n) by splitting the problem."
+    "explanation": "That statement is the mistake, because comparing only neighbors is exactly what makes bubble sort slow. It needs O(n squared) time, while merge sort and quick sort finish in O(n log n) by splitting the problem. Notation check: O(n squared) means the work grows with n times n, while O(n log n) grows only slightly faster than n itself."
    },
    "chunks": [
     {
@@ -2985,7 +2985,7 @@
       "5, and outside x is 5"
      ],
      "answer": 2,
-     "explanation": "The inner let x is a separate variable scoped to the function. It shadows the outer x inside f, and the outer x is untouched."
+     "explanation": "In plain English, line by line. `let x = 10;` creates a variable x holding 10, out in the open where everything can see it. `function f() { ... }` defines a function, and inside it `let x = 5;` creates a second, separate x that exists only inside f. `return x;` hands back the nearest x, which is the inner one, so f() returns 5. The inner variable **shadows** the outer one inside the function, meaning it hides it there, but the outer x is untouched and still 10."
     },
     {
      "q": "An async function returns a promise that later rejects, and there is no catch handler. What happens?",
@@ -3031,14 +3031,14 @@
      "id": "learn-4",
      "kind": "learn",
      "title": "Async: waiting without freezing",
-     "body": "While water boils you can chop vegetables, and programs need that trick for slow work like fetching data.\n\n**Asynchronous programming**, or async, starts slow work, keeps doing other things, and returns when the answer arrives, so the app never freezes while waiting.\n\nA **promise** is the receipt for that future answer, eventually holding either the value or an error. The **async and await** syntax lets waiting code read top to bottom while the program stays responsive.\n\n```\nconst data = await fetchData();\nshow(data);\n```\n\n**So remember:** async keeps doing other things, and a promise holds the future answer, the value or an error.",
+     "body": "While water boils you can chop vegetables, and programs need that trick for slow work like fetching data.\n\n**Asynchronous programming**, or async, starts slow work, keeps doing other things, and returns when the answer arrives, so the app never freezes while waiting.\n\nA **promise** is the receipt for that future answer, eventually holding either the value or an error. The **async and await** syntax lets waiting code read top to bottom while the program stays responsive.\n\n```\nconst data = await fetchData();\nshow(data);\n```\n\nRead the code in plain English: `await fetchData()` means start fetching the data and pause this function until the answer arrives, without freezing the rest of the app. Once it arrives, it is stored in `data`, and `show(data)` displays it. The pause-and-resume is what **await** means.\n\n**So remember:** async keeps doing other things, and a promise holds the future answer, the value or an error.",
      "predict": "Before reading: while waiting for water to boil, do you stand frozen, or can you chop vegetables meanwhile?"
     },
     {
      "id": "learn-5",
      "kind": "learn",
      "title": "Exceptions: errors with a plan",
-     "body": "An **exception** is an error signal thrown when something goes wrong, like dividing by zero. Risky code runs in a **try block**, the watched section, and a **catch block** decides what to do when one is thrown.\n\n```\ntry {\n  result = 10 / 0;\n} catch {\n  show(\"Cannot divide by zero\");\n}\n```\n\nUncaught, it travels up through the callers and crashes the program, so handle errors where you can recover instead of swallowing them silently.\n\n**So remember:** an exception is thrown in a try block, a catch block decides what to do, and uncaught it crashes the program."
+     "body": "An **exception** is an error signal thrown when something goes wrong, like dividing by zero. Risky code runs in a **try block**, the watched section, and a **catch block** decides what to do when one is thrown.\n\n```\ntry {\n  result = 10 / 0;\n} catch {\n  show(\"Cannot divide by zero\");\n}\n```\n\nRead the code in plain English: the try block attempts the risky line, dividing 10 by 0, which is impossible and throws an exception. Execution jumps straight to the catch block, which shows the message instead of crashing. Try means attempt this, catch means here is the plan if it fails.\n\nUncaught, it travels up through the callers and crashes the program, so handle errors where you can recover instead of swallowing them silently.\n\n**So remember:** an exception is thrown in a try block, a catch block decides what to do, and uncaught it crashes the program."
     },
     {
      "id": "flashcards",
@@ -3165,7 +3165,7 @@
       "An error"
      ],
      "answer": 1,
-     "explanation": "Strings are immutable, so concat returns a new string that is thrown away here. s still holds cat."
+     "explanation": "In plain English, line by line. `String s = \"cat\";` creates a string variable s holding the text cat. `s.concat(\"s\");` asks for a new string made by joining s with the letter s, which would be cats, but the result is not stored anywhere, so it is thrown away. `System.out.println(s);` prints whatever s still holds, which is cat. Strings are **immutable**, meaning unchangeable after creation, so every edit builds a brand-new string that you must save or lose."
     }
    ],
    "spot": {
@@ -3175,20 +3175,20 @@
      "Building a long string by adding one character at a time in a loop is always O(n), because each addition is one small step."
     ],
     "correctIndex": 2,
-    "explanation": "That statement is the mistake, because immutable strings are copied on every addition. Each step copies everything built so far, so the total work grows like O(n squared) unless a builder or join assembles the pieces once."
+    "explanation": "That statement is the mistake, because immutable strings are copied on every addition. Each step copies everything built so far, so the total work grows like O(n squared) unless a builder or join assembles the pieces once. Notation check: O(n) means work proportional to the length n, while O(n squared) means proportional to n times n."
    },
    "chunks": [
     {
      "id": "learn-1",
      "kind": "learn",
      "title": "Beads on a string",
-     "body": "Picture beads on a string, each in order, and text in a program works the same way.\n\nA **string** is an ordered sequence of **characters**, where a character is a single letter, digit, or symbol. Each character sits at a numbered position, and the **length** tells you how many characters there are.\n\n```\nword = \"Maya\"\nword.length   // 4\nword[2]       // \"y\", counting positions from 0\n```\n\nSo strings behave like arrays of letters, and walking through one character at a time underlies almost every string question.\n\n**So remember:** a string is an ordered sequence of characters, its length counts them, and each one is reached by its numbered position."
+     "body": "Picture beads on a string, each in order, and text in a program works the same way.\n\nA **string** is an ordered sequence of **characters**, where a character is a single letter, digit, or symbol. Each character sits at a numbered position, and the **length** tells you how many characters there are.\n\n```\nword = \"Maya\"\nword.length   // 4\nword[2]       // \"y\", counting positions from 0\n```\n\nRead the code in plain English: line one stores the text Maya in the variable word. `word.length` asks how many characters it holds, which is 4. `word[2]` asks for the character at position 2, and because positions count from 0, that is the third character, y.\n\nSo strings behave like arrays of letters, and walking through one character at a time underlies almost every string question.\n\n**So remember:** a string is an ordered sequence of characters, its length counts them, and each one is reached by its numbered position."
     },
     {
      "id": "learn-2",
      "kind": "learn",
      "title": "Immutable means unchangeable",
-     "body": "If a printed sign cannot be edited, changing one letter means printing a whole new sign, and strings in many languages work that way.\n\n**Immutable** means unchangeable, so an immutable string can never be changed after creation. Every edit builds a brand-new string and leaves the original untouched.\n\nThat is why adding one piece at a time in a loop can become **O(n squared)**, meaning work grows with the square of the size. Each addition copies everything built so far, so copying piles up as the text grows.\n\nA **string builder** collects the pieces and assembles them once, and joining a list of pieces does the same.\n\n```\nbuilder.append(piece);   // collect pieces\ntext = builder.toString();\n```\n\n**So remember:** because immutable edits build a brand-new string and copy everything built so far, use a string builder or join to assemble the pieces once.",
+     "body": "If a printed sign cannot be edited, changing one letter means printing a whole new sign, and strings in many languages work that way.\n\n**Immutable** means unchangeable, so an immutable string can never be changed after creation. Every edit builds a brand-new string and leaves the original untouched.\n\nThat is why adding one piece at a time in a loop can become **O(n squared)**, meaning work grows with the square of the size. Each addition copies everything built so far, so copying piles up as the text grows.\n\nA **string builder** collects the pieces and assembles them once, and joining a list of pieces does the same.\n\n```\nbuilder.append(piece);   // collect pieces\ntext = builder.toString();\n```\n\nRead the code in plain English: `builder.append(piece)` means add one more piece onto the builder's growing collection, without copying everything so far. `builder.toString()` means join all the collected pieces into one finished string, stored in text. Collect first, join once: that is the **builder pattern**.\n\n**So remember:** because immutable edits build a brand-new string and copy everything built so far, use a string builder or join to assemble the pieces once.",
      "predict": "Before reading: if a printed sign cannot be edited, what do you do when one letter needs to change?"
     },
     {
@@ -3304,7 +3304,7 @@
       "Store 5 in the variable x"
      ],
      "answer": 3,
-     "explanation": "The arrow means assignment, so the value 5 is stored in the variable x. It is the pseudocode way of writing what many languages write with an equals sign."
+     "explanation": "In plain English: `x \u2190 5` reads as store 5 in the variable x. The arrow points from the value into the box, which is why it is called **assignment**. It is the pseudocode way of writing what many languages write as `x = 5`. It does not compare x with 5, and it says nothing about which is bigger."
     },
     {
      "q": "Total starts at 0, and a loop adds 1, then 2, then 3. What is total at the end?",
@@ -3315,7 +3315,7 @@
       "3"
      ],
      "answer": 1,
-     "explanation": "Total becomes 1 after the first addition, then 3, then 6. Tracing each step in order is what keeps the answer honest."
+     "explanation": "Trace it in plain words, one addition at a time. Total starts at 0. Adding 1 makes total 1. Adding 2 makes total 3. Adding 3 makes total 6. Each addition uses the newest total, not the starting one. Updating the variable step by step, in order, is what **tracing** means, and it is what keeps the answer honest."
     },
     {
      "q": "Trace this pseudocode.\n\n```\nx = 3\ny = 5\nx = x + y\ny = x - y\nx = x - y\n```\n\nWhat are `x` and `y` at the end?",
@@ -3326,7 +3326,7 @@
       "x = 8, y = 3"
      ],
      "answer": 2,
-     "explanation": "x becomes 8, then y = 8 - 5 = 3, then x = 8 - 3 = 5. The values have swapped without a temporary variable."
+     "explanation": "In plain English, line by line. `x = 3` stores 3 in x, and `y = 5` stores 5 in y. `x = x + y` means compute the right side first, 3 + 5 = 8, then store that 8 back into x, replacing the 3. `y = x - y` computes 8 - 5 = 3 and stores it in y. `x = x - y` computes 8 - 3 = 5 and stores it in x. The equals sign here is **assignment**, store the result, not a claim that both sides are equal. The values have swapped, x = 5 and y = 3, with no temporary variable."
     },
     {
      "q": "Trace this pseudocode.\n\n```\ntotal = 0\nfor i from 1 to 4:\n    if i is even:\n        total = total + i\n```\n\nWhat is `total` at the end?",
@@ -3337,7 +3337,7 @@
       "2"
      ],
      "answer": 2,
-     "explanation": "Only 2 and 4 are even, so total ends at 6."
+     "explanation": "In plain English, line by line. `total = 0` starts the running total at zero. `for i from 1 to 4:` means repeat the indented lines with i taking the values 1, then 2, then 3, then 4. `if i is even:` is a guard: the line under it runs only when the current i is even, so it runs for 2 and 4 and is skipped for 1 and 3. `total = total + i` adds the current i into the running total. So total goes 0, then 2, then 6, and ends at 6."
     }
    ],
    "spot": {
@@ -3360,7 +3360,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "Arrows and assignments",
-     "body": "Think of a labeled box, because pseudocode uses an arrow to say what goes into it. A **variable** is that named box that holds a value.\n\nThe arrow is **assignment**, which means store this value in that variable. So `total \u2190 0` means store 0 in `total`, the job many languages write with an equals sign.\n\n```\ntotal \u2190 0\nfor i from 1 to 4: add i to total\n```\n\nTrace it, updating `total` each pass: adding 1, 2, 3, then 4 makes it 1, 3, 6, then 10, so the final total is 10.\n\n**So remember:** the arrow stores a value in a variable, and tracing this loop gives total values of 1 then 3 then 6 then 10."
+     "body": "Think of a labeled box, because pseudocode uses an arrow to say what goes into it. A **variable** is that named box that holds a value.\n\nThe arrow is **assignment**, which means store this value in that variable. So `total \u2190 0` means store 0 in `total`, the job many languages write with an equals sign.\n\n```\ntotal \u2190 0\nfor i from 1 to 4: add i to total\n```\n\nRead the second line in plain English too: `for i from 1 to 4` means repeat with i taking the values 1, then 2, then 3, then 4, and each pass adds the current i into total.\n\nTrace it, updating `total` each pass: adding 1, 2, 3, then 4 makes it 1, 3, 6, then 10, so the final total is 10.\n\n**So remember:** the arrow stores a value in a variable, and tracing this loop gives total values of 1 then 3 then 6 then 10."
     },
     {
      "id": "learn-3",
@@ -3545,7 +3545,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "Inheritance is family resemblance",
-     "body": "A child inherits features from a parent and then adds their own, and classes can work the same way.\n\n**Inheritance** means a **subclass**, the more specific class, reuses and extends the behavior of a **parent class**, the more general class it inherits from. The relationship reads as an **is-a** sentence, because a savings account is a bank account.\n\nSo `SavingsAccount` inherits from `BankAccount` and reuses deposit and withdraw without rewriting them. Then it adds interest on top, the new behavior making it more specific.\n\n```\nclass SavingsAccount extends BankAccount {\n  addInterest() { ... }\n}\n```\n\n**So remember:** inheritance lets a subclass extend the parent class, so SavingsAccount reuses deposit and withdraw, adds interest on top, and a savings account is a bank account."
+     "body": "A child inherits features from a parent and then adds their own, and classes can work the same way.\n\n**Inheritance** means a **subclass**, the more specific class, reuses and extends the behavior of a **parent class**, the more general class it inherits from. The relationship reads as an **is-a** sentence, because a savings account is a bank account.\n\nSo `SavingsAccount` inherits from `BankAccount` and reuses deposit and withdraw without rewriting them. Then it adds interest on top, the new behavior making it more specific.\n\n```\nclass SavingsAccount extends BankAccount {\n  addInterest() { ... }\n}\n```\n\nRead the code in plain English: `class SavingsAccount extends BankAccount` means SavingsAccount is a kind of BankAccount and inherits everything BankAccount already has. Inside, `addInterest()` is the one new behavior it adds. Extends means builds on, keeping the parent's features and adding its own.\n\n**So remember:** inheritance lets a subclass extend the parent class, so SavingsAccount reuses deposit and withdraw, adds interest on top, and a savings account is a bank account."
     },
     {
      "id": "learn-3",
@@ -3691,7 +3691,7 @@
       "Neither, it is a compile error"
      ],
      "answer": 0,
-     "explanation": "This is dynamic dispatch: the method that runs is chosen by the real object at runtime, which is the heart of polymorphism."
+     "explanation": "First the notation: `animal.speak()` means call the speak method on whatever object animal currently holds. The variable is declared as type Animal, but the actual object inside it is a Dog, and the method that runs is chosen by the real object at runtime. So Dog's speak runs. That runtime choice is called **dynamic dispatch**, and it is the heart of polymorphism."
     }
    ],
    "spot": {
@@ -3714,7 +3714,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "The dog and the cat",
-     "body": "Tell every animal to make its sound, and they do not all make the same sound, because each already knows its own.\n\n**Polymorphism** means objects of different classes can be treated through a **shared interface**, a shared set of method names they all promise to answer. Each class provides its own version, so a `Dog` version of `makeSound` returns a bark and a `Cat` version returns a meow.\n\n```\nfor animal in animals:\n    animal.makeSound()\n```\n\nLooping over the animals, you never check the kind first. Each object knows how to respond for itself.\n\n**So remember:** through a shared interface each object knows how to respond, so the dog returns a bark and the cat returns a meow without any kind check.",
+     "body": "Tell every animal to make its sound, and they do not all make the same sound, because each already knows its own.\n\n**Polymorphism** means objects of different classes can be treated through a **shared interface**, a shared set of method names they all promise to answer. Each class provides its own version, so a `Dog` version of `makeSound` returns a bark and a `Cat` version returns a meow.\n\n```\nfor animal in animals:\n    animal.makeSound()\n```\n\nRead the code in plain English: `for animal in animals` means take each animal from the list one at a time. The indented line, `animal.makeSound()`, means ask that animal to make its sound, and each kind answers in its own way, bark or meow, with no checking of the kind first.\n\nLooping over the animals, you never check the kind first. Each object knows how to respond for itself.\n\n**So remember:** through a shared interface each object knows how to respond, so the dog returns a bark and the cat returns a meow without any kind check.",
      "predict": "Before reading: you tell every animal in the room to make its sound. Do they all make the same sound?"
     },
     {
@@ -3877,7 +3877,7 @@
      "id": "learn-3",
      "kind": "learn",
      "title": "References are shelf notes",
-     "body": "Two notes with the same shelf number both lead to the same shelf.\n\nA **reference** stores the address of data elsewhere, like that shelf number. Your variable holds the note, and following the address reaches the object.\n\nTwo variables can both point to the same object, so adding through one is visible through the other, because there was only one list.\n\n```\nlist1 = [1, 2]\nlist2 = list1\nlist1.push(3)   // list2 now sees [1, 2, 3] too\n```\n\n**So remember:** both point to the same object because a reference stores an address, so a change through one is visible through the other.",
+     "body": "Two notes with the same shelf number both lead to the same shelf.\n\nA **reference** stores the address of data elsewhere, like that shelf number. Your variable holds the note, and following the address reaches the object.\n\nTwo variables can both point to the same object, so adding through one is visible through the other, because there was only one list.\n\n```\nlist1 = [1, 2]\nlist2 = list1\nlist1.push(3)   // list2 now sees [1, 2, 3] too\n```\n\nRead the code in plain English: line one creates the list [1, 2] and stores its address in list1. Line two copies that address into list2, not the list itself. So `list1.push(3)`, adding 3 through list1, changes the one shared list, and list2 sees [1, 2, 3] too.\n\n**So remember:** both point to the same object because a reference stores an address, so a change through one is visible through the other.",
      "predict": "Before reading: two sticky notes both say the same shelf number. If you move the book, what do both notes now point to?"
     },
     {
@@ -4024,7 +4024,7 @@
       "15"
      ],
      "answer": 2,
-     "explanation": "An inner join produces one row per matching pair. Each of the 5 enrollments matches exactly one student, so there are 5 rows."
+     "explanation": "In plain English, line by line. `SELECT *` means return all the columns. `FROM Students` says start with the Students table. `JOIN Enrollments ON Students.id = Enrollments.student_id` means pair each enrollment row with the student row whose id matches the enrollment's student_id, keeping only pairs that match. That match-only pairing is an **inner join**: one output row per matching pair. Each of the 5 enrollments matches exactly one student, so the query returns 5 rows, not 3 and not 15."
     },
     {
      "q": "Which query finds students with more than 2 enrollments?",
@@ -4052,7 +4052,7 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "Filing cabinets and folders",
-     "body": "Imagine filing cabinets for customers and orders. That organized store of data is a **database**, and it is relational because its tables relate through matching values.\n\nEach cabinet is a table. Each folder is a **row**, so one row is one customer, and each labeled field is a **column**, like name or city. You use **SQL**, the language for asking questions, called queries.\n\n```sql\nSELECT name FROM customers\nWHERE city = 'Seattle';\n```\n\nThat asks for Seattle customers by name.\n\n**So remember:** a table holds rows and columns, and SQL is how you ask questions of them.",
+     "body": "Imagine filing cabinets for customers and orders. That organized store of data is a **database**, and it is relational because its tables relate through matching values.\n\nEach cabinet is a table. Each folder is a **row**, so one row is one customer, and each labeled field is a **column**, like name or city. You use **SQL**, the language for asking questions, called queries.\n\n```sql\nSELECT name FROM customers\nWHERE city = 'Seattle';\n```\n\nRead the query in plain English: `SELECT name` means return the name column, `FROM customers` means look in the customers table, and `WHERE city = 'Seattle'` means keep only rows whose city is Seattle. A query is just those three choices: which columns, from which table, keeping which rows.\n\nThat asks for Seattle customers by name.\n\n**So remember:** a table holds rows and columns, and SQL is how you ask questions of them.",
      "predict": "Before reading: a filing cabinet where each folder is one student. What would each labeled field on the folder be?"
     },
     {
@@ -4072,7 +4072,7 @@
      "id": "learn-4",
      "kind": "learn",
      "title": "Writing the actual query",
-     "body": "### Query pieces\n\n`SELECT` names the columns, `FROM` the table, and `WHERE` filters single rows before anything else. `GROUP BY` collapses rows into groups, and an **aggregate** like `COUNT`, `SUM`, or `AVG` summarizes each group, so grouping by customer lets `COUNT` work per customer. `HAVING` filters groups after counting, `ORDER BY` sorts, `LIMIT` caps rows returned, and `DISTINCT` removes duplicates.\n\n### Keeping customers with no orders\n\nA **LEFT JOIN** keeps every row from the left table even with no match on the right, filling the missing side with **null**, the marker for a missing value. Without `HAVING`, this lists every customer and their order count, including none. With it, only groups over two orders remain.\n\n```sql\nSELECT c.name, COUNT(o.id) AS order_count\nFROM customers c LEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.name\nHAVING COUNT(o.id) > 2\nORDER BY order_count DESC LIMIT 10;\n```\n\n**So remember:** `WHERE` filters rows before grouping, while `HAVING` filters groups after counting."
+     "body": "### Query pieces\n\n`SELECT` names the columns, `FROM` the table, and `WHERE` filters single rows first. `GROUP BY` collapses rows into groups, and an **aggregate** like `COUNT`, `SUM`, or `AVG` summarizes each group, so grouping by customer lets `COUNT` work per customer. `HAVING` filters groups after counting, `ORDER BY` sorts, `LIMIT` caps rows returned, and `DISTINCT` removes duplicates.\n\n### Keeping customers with no orders\n\nA **LEFT JOIN** keeps every row from the left table even with no match on the right, filling the missing side with **null**, the marker for a missing value. Without `HAVING`, every customer lists, including none. With it, only groups over two orders remain.\n\n```sql\nSELECT c.name, COUNT(o.id) AS order_count\nFROM customers c LEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.name\nHAVING COUNT(o.id) > 2\nORDER BY order_count DESC LIMIT 10;\n```\n\nRead the query in plain English, line by line: return each customer's name and their order count. Start from customers, keep every customer even with no orders, and pair orders by matching ids.\n\nGroup the paired rows by name so the count is per customer, keep only groups over two orders, sort largest first, and return at most ten rows.\n\n**So remember:** `WHERE` filters rows before grouping, while `HAVING` filters groups after counting."
     },
     {
      "id": "flashcards",
@@ -4876,7 +4876,7 @@
       "{1, 2}"
      ],
      "answer": 2,
-     "explanation": "The intersection keeps only elements in both sets, which is just 3."
+     "explanation": "First the notation: `A = {1, 2, 3}` means set A contains the elements 1, 2, and 3, and `B = {3, 4}` means set B contains 3 and 4. A intersect B, the **intersection**, keeps only elements that appear in both sets. Only 3 is in both, so the intersection is {3}."
     },
     {
      "q": "P is true and Q is false. What is P AND (NOT Q)?",
@@ -5368,7 +5368,7 @@
       "It halts and accepts"
      ],
      "answer": 1,
-     "explanation": "Deterministic means exactly one next state for each state and input symbol, so it moves to q2. A stack belongs to a pushdown automaton."
+     "explanation": "First the notation: `delta(q1, 0) = q2` reads as the transition rule delta, given current state q1 and input symbol 0, leads to state q2. Deterministic means there is exactly one such rule for each state and symbol, so there is no choice and no chance involved: the machine moves to q2. A stack belongs to a pushdown automaton, a stronger machine than this one."
     }
    ],
    "spot": {

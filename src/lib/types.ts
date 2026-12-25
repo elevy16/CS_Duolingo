@@ -78,6 +78,30 @@ export interface ErrorEntry {
   lastAttemptDay?: string;
 }
 
+/**
+ * A question the learner flagged "come back to this": answered right,
+ * maybe, but not really understood yet. It returns in review the next
+ * day, flagged shaky, and clears only when answered correctly there
+ * without being flagged again. Flagging never costs a heart or XP.
+ */
+export interface FlaggedQuestion {
+  /** Stable identity: topicId + question text, so the same question
+   * flagged in practice shows flagged in a checkpoint too. */
+  id: string;
+  topicId: string;
+  topicTitle: string;
+  question: string;
+  choices: string[];
+  /** The correct choice text, so choice order can reshuffle in review. */
+  correct: string;
+  explanation: string;
+  source: 'practice' | 'checkpoint' | 'spot';
+  /** ISO day first flagged. */
+  flaggedOn: string;
+  /** ISO day it next comes back in review. */
+  due: string;
+}
+
 export interface TopicProgress {
   /** chunkId -> ISO day it was completed. Green means only this. */
   chunksDone: Record<string, string>;
@@ -125,6 +149,8 @@ export interface Progress {
   xp: number;
   topics: Record<string, TopicProgress>;
   errors: ErrorEntry[];
+  /** Questions flagged "come back to this", awaiting review. */
+  flaggedQuestions?: FlaggedQuestion[];
   /** ISO days with at least one completed round, for the streak. */
   activeDays: string[];
   /** Rounds completed per ISO day; the daily finish line is 3. */
