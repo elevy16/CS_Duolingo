@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { topics, units } from '../data/curriculum';
 import { codingPatterns } from '../data/coding';
+import { mockSpins } from '../data/mockSpins';
 import { fakeStudentScripts, fakeStudentTopicIds } from '../data/fakeStudent';
 import { errorPatterns, patternById, patternForQuestion } from '../data/patterns';
 import {
@@ -19,7 +20,10 @@ import {
   bossQuestions,
   glossaryEntries,
   groupErrorPatterns,
+  mockEligibleTopics,
+  mockPool,
   nextMockPattern,
+  nextMockProblem,
   searchGlossary,
 } from './learningModes';
 import type { Progress } from './types';
@@ -148,14 +152,90 @@ describe('boss level', () => {
 });
 
 describe('mock interview', () => {
-  it('prefers problems from banked topics and rotates away from recent ones', () => {
+  it('draws only from banked topics, never unreached ones', () => {
     const p = emptyProgress();
     bank(p, 'linked-list');
     const first = nextMockPattern(p, topics, '2026-12-24');
-    expect(first.topicIds).toContain('linked-list');
+    expect(first.id).toBe('reverse-list');
+    // One eligible pattern means a repeat is unavoidable and allowed.
     const p2 = recordMockInterview(p, first.id, '2026-12-24');
-    const second = nextMockPattern(p2, topics, '2026-12-24');
-    expect(second.id).not.toBe(first.id);
+    expect(nextMockPattern(p2, topics, '2026-12-24').id).toBe('reverse-list');
+
+    const q = emptyProgress();
+    bank(q, 'hash-map');
+    // Anagram and sliding-window patterns also need unreached topics.
+    expect(mockPool(q, topics).patterns.map((x) => x.id)).toEqual(['two-sum']);
+  });
+
+  it('counts a topic at least 60 percent done as eligible, banked or not', () => {
+    const hashMap = topics.find((t) => t.id === 'hash-map')!;
+    const done = (n: number) =>
+      Object.fromEntries(hashMap.chunks.slice(0, n).map((c) => [c.id, '2026-12-24']));
+    const p = emptyProgress();
+    p.topics['hash-map'] = {
+      chunksDone: done(6), reviewDue: null, reviewIntervalDays: 1,
+      timesReviewed: 0, shaky: false, bankedOn: null, ease: 2.5, reviewStreak: 0,
+    };
+    expect(mockEligibleTopics(p, topics)).toEqual([]);
+    p.topics['hash-map'].chunksDone = done(7);
+    expect(mockEligibleTopics(p, topics).map((t) => t.id)).toEqual(['hash-map']);
+    expect(nextMockProblem(p, topics).pattern.id).toBe('two-sum');
+  });
+
+  it('falls back to the earliest in-progress topic with an honest note', () => {
+    const p = emptyProgress();
+    for (const id of ['stacks-queues', 'linked-list']) {
+      const topic = topics.find((t) => t.id === id)!;
+      p.topics[id] = {
+        chunksDone: { [topic.chunks[0].id]: '2026-12-24' },
+        reviewDue: null, reviewIntervalDays: 1, timesReviewed: 0,
+        shaky: false, bankedOn: null, ease: 2.5, reviewStreak: 0,
+      };
+    }
+    const problem = nextMockProblem(p, topics);
+    expect(problem.pool.patterns).toEqual([]);
+    expect(problem.pool.fallbackTopic?.id).toBe('linked-list');
+    expect(problem.pattern.id).toBe('reverse-list');
+    expect(problem.pool.note).toMatch(/partway through/);
+  });
+
+  it('previews the first path topic when nothing is started', () => {
+    const problem = nextMockProblem(emptyProgress(), topics);
+    expect(problem.pool.fallbackTopic?.id).toBe('hash-map');
+    expect(problem.pattern.id).toBe('two-sum');
+    expect(problem.pool.note).toMatch(/preview/);
+  });
+
+  it('never repeats the same problem consecutively when the pool allows', () => {
+    let p = emptyProgress();
+    bank(p, 'hash-map');
+    bank(p, 'strings');
+    expect(mockPool(p, topics).patterns.length).toBeGreaterThan(1);
+    let previous = '';
+    for (let i = 0; i < 6; i += 1) {
+      const next = nextMockProblem(p, topics, '2026-12-24').pattern;
+      expect(next.id).not.toBe(previous);
+      previous = next.id;
+      p = recordMockInterview(p, next.id, '2026-12-24');
+    }
+    expect(p.mockInterviewRecent).toHaveLength(6);
+    expect(p.mockInterviewRecent?.[5]).toBe(previous);
+  });
+
+  it('every pattern has a curated spin with verified model and one twist', () => {
+    for (const pattern of codingPatterns) {
+      const spin = mockSpins[pattern.id];
+      expect(spin, pattern.id).toBeDefined();
+      expect(spin.prompt).not.toBe(pattern.prompt);
+      expect(spin.prompt.length).toBeGreaterThan(40);
+      expect(spin.model.length).toBeGreaterThan(20);
+      expect(spin.complexity).toContain('O(');
+      expect(spin.concepts.length).toBeGreaterThanOrEqual(3);
+      expect(spin.twist.trim().endsWith('?')).toBe(true);
+      expect(spin.twistTeach.split(/\s+/).length).toBeGreaterThan(30);
+      expect(spin.twistConcept.length).toBeGreaterThan(10);
+    }
+    expect(Object.keys(mockSpins)).toHaveLength(codingPatterns.length);
   });
 
   it('every coding pattern names its topics', () => {
@@ -238,12 +318,14 @@ describe('migration compatibility', () => {
   it('defaults the new fields for older progress', () => {
     const old = { ...emptyProgress() } as Record<string, unknown>;
     delete old.mockInterviewDone;
+    delete old.mockInterviewRecent;
     delete old.mockInterviewDays;
     delete old.bossDays;
     delete old.bossBest;
     delete old.fakeStudentDone;
     const migrated = migrateProgress(old);
     expect(migrated.mockInterviewDone).toEqual({});
+    expect(migrated.mockInterviewRecent).toEqual([]);
     expect(migrated.bossDays).toEqual([]);
     expect(migrated.bossBest).toBeNull();
     expect(migrated.fakeStudentDone).toEqual({});

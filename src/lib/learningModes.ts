@@ -1,5 +1,6 @@
 import type { ErrorEntry, Progress, Question, Topic, Unit } from './types';
 import { codingPatterns, type CodingPattern } from '../data/coding';
+import { mockSpins, type MockSpin } from '../data/mockSpins';
 import { patternById, patternForQuestion, type ErrorPattern } from '../data/patterns';
 import { seededShuffle, shuffleChoices } from './shuffle';
 import { todayISO } from './progress';
@@ -82,31 +83,141 @@ export function bossQuestions(
 /* ---------------- Mock interview ---------------- */
 
 /**
- * Pick the next mock-interview problem. Problems whose topics are already
- * banked come first, least recently done first, so the rotation prefers
- * learned material and does not repeat yesterday's problem. With nothing
- * banked yet it simply rotates through the whole set.
+ * A topic is mock-eligible once it is banked, or at least this fraction
+ * of its chunks are done. Interviewing on material she has not reached
+ * teaches panic, not interviewing, so unreached topics never enter the
+ * pool. The spin and the one interviewer twist are where new learning
+ * is allowed to happen.
  */
+export const MOCK_ELIGIBLE_FRACTION = 0.6;
+
+export function topicChunkFraction(p: Progress, topic: Topic): number {
+  if (topic.chunks.length === 0) return 0;
+  const done = p.topics[topic.id]?.chunksDone ?? {};
+  const count = topic.chunks.filter((c) => done[c.id]).length;
+  return count / topic.chunks.length;
+}
+
+export function mockEligibleTopics(p: Progress, topics: Topic[]): Topic[] {
+  return topics.filter(
+    (t) =>
+      Boolean(p.topics[t.id]?.bankedOn) ||
+      topicChunkFraction(p, t) >= MOCK_ELIGIBLE_FRACTION,
+  );
+}
+
+export interface MockPool {
+  /** Patterns whose every topic is eligible. Empty triggers the fallback. */
+  patterns: CodingPattern[];
+  eligibleTopicIds: string[];
+  /**
+   * When no pattern is fully eligible, the earliest topic she has
+   * actually started (path order), or the first path topic when nothing
+   * is started. The mock then draws on that topic only, honestly noted.
+   */
+  fallbackTopic: Topic | null;
+  /** Plain-words note for the ready screen, or null for a normal pool. */
+  note: string | null;
+}
+
+export function mockPool(p: Progress, topics: Topic[]): MockPool {
+  const eligible = mockEligibleTopics(p, topics);
+  const eligibleIds = new Set(eligible.map((t) => t.id));
+  const patterns = codingPatterns.filter((pattern) =>
+    pattern.topicIds.every((id) => eligibleIds.has(id)),
+  );
+  if (patterns.length > 0) {
+    return {
+      patterns,
+      eligibleTopicIds: [...eligibleIds],
+      fallbackTopic: null,
+      note: null,
+    };
+  }
+  const started = topics.find((t) => topicChunkFraction(p, t) > 0);
+  const fallbackTopic = started ?? topics[0] ?? null;
+  const note = fallbackTopic
+    ? started
+      ? `Nothing is banked yet, so this one draws on ${fallbackTopic.short}, the topic you are partway through. It puts a spin on it, the way an interviewer would.`
+      : `You have not started a topic yet, so this is a preview from ${fallbackTopic.short}, the first topic on the path. Doing a few of its chunks first will make it land better.`
+    : null;
+  return { patterns: [], eligibleTopicIds: [...eligibleIds], fallbackTopic, note };
+}
+
+/**
+ * Fallback candidates for a topic with no fully eligible pattern: patterns
+ * that draw on it, fewest unreached companion topics first, then fewest
+ * topics overall, so the mock stays as close to learned material as the
+ * pattern set allows.
+ */
+function fallbackPatterns(pool: MockPool): CodingPattern[] {
+  if (!pool.fallbackTopic) return codingPatterns;
+  const eligibleIds = new Set(pool.eligibleTopicIds);
+  const unreached = (pattern: CodingPattern) =>
+    pattern.topicIds.filter(
+      (id) => id !== pool.fallbackTopic!.id && !eligibleIds.has(id),
+    ).length;
+  return codingPatterns
+    .filter((pattern) => pattern.topicIds.includes(pool.fallbackTopic!.id))
+    .sort(
+      (a, b) =>
+        unreached(a) - unreached(b) ||
+        a.topicIds.length - b.topicIds.length ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+export interface MockProblem {
+  pattern: CodingPattern;
+  /** Curated spin actually asked, with verified model and twist. */
+  spin: MockSpin;
+  pool: MockPool;
+}
+
+/**
+ * Pick the next mock problem: only from banked or substantially done
+ * topics, never repeating the most recent mock when the pool has an
+ * alternative, least recently done first after that. The asked problem
+ * is the pattern's curated spin, a different angle from the chunks.
+ */
+export function nextMockProblem(
+  p: Progress,
+  topics: Topic[],
+  today = todayISO(),
+): MockProblem {
+  const pool = mockPool(p, topics);
+  const candidates = pool.patterns.length > 0 ? pool.patterns : fallbackPatterns(pool);
+  const done = p.mockInterviewDone ?? {};
+  const recent = p.mockInterviewRecent ?? [];
+  const lastId = recent[recent.length - 1];
+  const rank = (pattern: CodingPattern) => {
+    // Never repeat the last mock consecutively when alternatives exist;
+    // then least recently done (recent list order beats the day stamp,
+    // which cannot order two mocks on the same day).
+    const repeat = candidates.length > 1 && pattern.id === lastId ? 1 : 0;
+    const recentIndex = recent.lastIndexOf(pattern.id);
+    const doneDay = done[pattern.id] ?? '';
+    return [repeat, recentIndex, doneDay] as const;
+  };
+  // Candidate order is the final tiebreak: in the fallback it encodes
+  // fewest unreached companion topics, which alphabetical order would undo.
+  const pattern = candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .sort((a, b) => {
+      const [ra, ia, da] = rank(a.candidate);
+      const [rb, ib, db] = rank(b.candidate);
+      return ra - rb || ia - ib || da.localeCompare(db) || a.index - b.index;
+    })[0]?.candidate ?? codingPatterns[0];
+  return { pattern, spin: mockSpins[pattern.id], pool };
+}
+
+/** Back-compatible pattern-only view of nextMockProblem. */
 export function nextMockPattern(
   p: Progress,
   topics: Topic[],
   today = todayISO(),
 ): CodingPattern {
-  const banked = new Set(learnedTopics(p, topics).map((t) => t.id));
-  const done = p.mockInterviewDone ?? {};
-  const rank = (pattern: CodingPattern) => {
-    // Never repeat today's problem when alternatives exist; then prefer
-    // learned topics; then least recently done.
-    const doneToday = done[pattern.id] === today ? 1 : 0;
-    const learned = pattern.topicIds.some((id) => banked.has(id)) ? 0 : 1;
-    const lastDone = done[pattern.id] ?? '';
-    return [doneToday, learned, lastDone] as const;
-  };
-  return [...codingPatterns].sort((a, b) => {
-    const [ta, la, da] = rank(a);
-    const [tb, lb, db] = rank(b);
-    return ta - tb || la - lb || da.localeCompare(db) || a.id.localeCompare(b.id);
-  })[0];
+  return nextMockProblem(p, topics, today).pattern;
 }
 
 export const MOCK_RUBRIC: { id: string; label: string; detail: string }[] = [

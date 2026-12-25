@@ -120,6 +120,7 @@ export function emptyProgress(): Progress {
     codingDone: {},
     codingReviews: {},
     mockInterviewDone: {},
+    mockInterviewRecent: [],
     mockInterviewDays: [],
     bossDays: [],
     bossBest: null,
@@ -614,8 +615,10 @@ export function gradeCodingReview(
 export function recordMockInterview(prev: Progress, patternId: string, today = todayISO()): Progress {
   const p: Progress = structuredClone(prev);
   p.mockInterviewDone = p.mockInterviewDone ?? {};
+  p.mockInterviewRecent = p.mockInterviewRecent ?? [];
   p.mockInterviewDays = p.mockInterviewDays ?? [];
   p.mockInterviewDone[patternId] = today;
+  p.mockInterviewRecent = [...p.mockInterviewRecent, patternId].slice(-10);
   if (!p.mockInterviewDays.includes(today)) {
     p.mockInterviewDays.push(today);
     p.xp += 20;
@@ -734,6 +737,9 @@ export function migrateProgress(parsed: unknown): Progress {
     }
   }
   migrated.mockInterviewDone = raw.mockInterviewDone ?? {};
+  migrated.mockInterviewRecent = Array.isArray(raw.mockInterviewRecent)
+    ? raw.mockInterviewRecent.filter((id) => typeof id === 'string').slice(-10)
+    : [];
   migrated.mockInterviewDays = raw.mockInterviewDays ?? [];
   migrated.bossDays = raw.bossDays ?? [];
   migrated.bossBest = raw.bossBest ?? null;

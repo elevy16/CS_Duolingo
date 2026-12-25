@@ -208,8 +208,13 @@ Five modes train performance and retention, not just recognition:
   one fix, and the short perfect answer with no analogies. The transcript
   stays visible as conversation bubbles, the model pseudocode and honest
   six-item rubric sit collapsed below the feedback, and finishing counts
-  as one quest round with XP once a day. Problems rotate and prefer
-  topics already banked.
+  as one quest round with XP once a day. Problems come only from topics
+  banked or at least 60 percent done (with an honest fallback note when
+  nothing qualifies yet), never repeat back to back when the pool has an
+  alternative, and each is a curated spin: the same core idea asked from
+  a different angle than the chunks, with its own verified model. The
+  second follow-up is one small interviewer twist she may not have been
+  taught; feedback teaches it as one new thing learned, not a failure.
 - **Error patterns.** Every question in the bank is tagged with a named
   trap (off-by-one, order matters, growth rate and average versus worst
   case, pointers and references, trace-it, missing precondition, choosing

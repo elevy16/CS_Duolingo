@@ -15,7 +15,7 @@ import {
   glossaryEntries,
   groupErrorPatterns,
   learnedTopics,
-  nextMockPattern,
+  nextMockProblem,
   searchGlossary,
 } from '../lib/learningModes';
 import { AnswerBox } from './AnswerBox';
@@ -153,7 +153,8 @@ export function MockInterview({
   onExit: () => void;
   onFinish: (patternId: string, rubricDone: number) => void;
 }) {
-  const [pattern] = useState(() => nextMockPattern(progress, topics));
+  const [problem] = useState(() => nextMockProblem(progress, topics));
+  const { pattern, spin, pool } = problem;
   const [stage, setStage] = useState<InterviewStage>('ready');
   const [turns, setTurns] = useState<InterviewTurn[]>([]);
   const [answer, setAnswer] = useState('');
@@ -175,7 +176,7 @@ export function MockInterview({
   }
 
   function start() {
-    const question = openingQuestion(pattern.prompt);
+    const question = openingQuestion(spin.prompt);
     setTurns([{ speaker: 'interviewer', text: question }]);
     setStage('conversation');
     voice.speak(question);
@@ -198,14 +199,22 @@ export function MockInterview({
     }
 
     setThinking(true);
+    // The second follow-up is the one interviewer twist: a small spin
+    // she may not have seen in the chunks. The AI may ask exactly that
+    // twist, in its own words; the built-in fallback asks it verbatim.
+    const isTwist = followupsAsked === 1;
     const followup = await interviewFollowup({
       topicTitle: pattern.title,
-      prompt: pattern.prompt,
+      prompt: spin.prompt,
       learnerAnswer: said,
-      context: `Interview so far:\n${transcriptText(withMine)}`,
+      context:
+        `Interview so far:\n${transcriptText(withMine)}` +
+        (isTwist
+          ? `\n\nAllowed twist (ask this one small twist as your follow-up, in natural interviewer words; introduce no other new concept): ${spin.twist}`
+          : ''),
     });
     setThinking(false);
-    const question = followup ?? builtInFollowup(followupsAsked);
+    const question = followup ?? (isTwist ? spin.twist : builtInFollowup(followupsAsked));
     setBuiltInNote(followup === null);
     setFollowupsAsked(followupsAsked + 1);
     setTurns([...withMine, { speaker: 'interviewer', text: question }]);
@@ -219,10 +228,13 @@ export function MockInterview({
     setGrading(true);
     const { grade: aiGrade } = await gradeAnswer({
       topicTitle: pattern.title,
-      prompt: `${pattern.prompt} Explain your approach, its time and space complexity, and the edge cases you checked.`,
+      prompt: `${spin.prompt} Explain your approach, its time and space complexity, and the edge cases you checked.`,
       learnerAnswer: `${transcriptText(turns)}\n\nPseudocode:\n${code}`,
-      concepts: MOCK_RUBRIC.map((r) => r.label),
-      context: `Model solution:\n${pattern.model}\n${pattern.complexity}`,
+      concepts: [...spin.concepts, ...MOCK_RUBRIC.map((r) => r.label)].slice(0, 12),
+      context:
+        `Model solution:\n${spin.model}\n${spin.complexity}\n\n` +
+        `Interviewer twist (a stretch she may not have been taught; missing it is learning, not failure): ${spin.twist}\n` +
+        `What the twist teaches: ${spin.twistTeach}`,
     });
     setGrade(aiGrade);
     setGrading(false);
@@ -234,6 +246,10 @@ export function MockInterview({
         <button className="link-button" onClick={exit}>← Home</button>
         <h2>Mock interview</h2>
         <p className="lesson-text">One problem, out loud, like the real thing. About 25 minutes, no lockout.</p>
+        <p className="hint">
+          {pool.note ??
+            'Drawn only from topics you have banked or mostly finished, with a spin on it, the way an interviewer would. A follow-up may teach you one small new thing; that is part of the point.'}
+        </p>
         <button className="primary interview-start" onClick={start}>Start interview</button>
         <p className="hint">
           {voice.supported
@@ -326,7 +342,7 @@ export function MockInterview({
             />
           </div>
           {showHint ? (
-            <p className="hint">Hint: {pattern.hint}</p>
+            <p className="hint">Hint: {spin.hint}</p>
           ) : (
             <button className="link-button" onClick={() => setShowHint(true)}>Need a hint?</button>
           )}
@@ -353,15 +369,21 @@ export function MockInterview({
                 yourself and check the rubric honestly.
               </p>
               <h4>Model solution</h4>
-              <pre className="code-block">{pattern.model}</pre>
-              <p className="lesson-text">{pattern.complexity}</p>
+              <pre className="code-block">{spin.model}</pre>
+              <p className="lesson-text">{spin.complexity}</p>
             </>
           )}
+          <div className="reveal">
+            <h4>One new thing from this interview</h4>
+            <p className="lesson-text">
+              <strong>{spin.twistConcept}.</strong> {spin.twistTeach}
+            </p>
+          </div>
           {grade && (
             <details className="model-answer">
               <summary>Model pseudocode</summary>
-              <pre className="code-block">{pattern.model}</pre>
-              <p className="lesson-text">{pattern.complexity}</p>
+              <pre className="code-block">{spin.model}</pre>
+              <p className="lesson-text">{spin.complexity}</p>
             </details>
           )}
           <details className="model-answer">

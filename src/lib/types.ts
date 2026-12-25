@@ -149,6 +149,12 @@ export interface Progress {
   codingReviews?: Record<string, CodingReview>;
   /** Mock-interview pattern id -> last ISO day completed, for rotation. */
   mockInterviewDone?: Record<string, string>;
+  /**
+   * Recent mock pattern ids, oldest first, most recent last (capped).
+   * Orders mocks within a day, which the day stamp cannot, so the same
+   * problem never repeats consecutively when the pool has alternatives.
+   */
+  mockInterviewRecent?: string[];
   /** ISO days a mock interview counted as a quest round. */
   mockInterviewDays?: string[];
   /** ISO days a boss level was completed. */
