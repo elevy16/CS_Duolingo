@@ -220,6 +220,7 @@ function systemPrompt(req: ValidatedRequest): string {
       'fix: one or two full sentences naming the single most important thing to fix, and how. For a correct answer, name only an optional sharpening, or say there is nothing important to fix.',
       'modelAnswer: a short model answer to the prompt in two or three full sentences, in plain tutor voice, defining terms before using them. This is shown after grading as the perfect short version.',
       'Be encouraging and specific, never generic praise. Speech-to-text may garble terms; grade the idea, not spelling or transcription errors.',
+      'Never use double-quote characters inside field values, because they break the JSON. When quoting the learner, use single quotes.',
     );
   } else if (req.mode === 'predict-react') {
     lines.push(
@@ -390,7 +391,26 @@ function parseGrade(text: string): GradeResult | null {
     const modelAnswer = typeof data.modelAnswer === 'string' ? data.modelAnswer.trim() : '';
     if (!gotRight || !fix || !modelAnswer) return null;
     return { verdict, gotRight: gotRight.slice(0, 1200), fix: fix.slice(0, 1200), modelAnswer: modelAnswer.slice(0, 1200) };
-  } catch { return null; }
+  } catch {
+    // Lenient fallback: pull fields out by pattern when the JSON is
+    // slightly malformed (for example unescaped quotes inside a value).
+    const field = (name: string): string => {
+      const m = text.match(new RegExp(`"${name}"\\s*:\\s*"([\\s\\S]*?)"\\s*(?:,|})`));
+      return m ? m[1].replace(/\\"/g, '"').trim() : '';
+    };
+    const rawVerdict = field('verdict').toLowerCase().replace(/[\s_]+/g, '-');
+    const verdict: GradeVerdict | null =
+      rawVerdict === 'correct' ? 'correct'
+      : rawVerdict.startsWith('part') ? 'partly'
+      : rawVerdict === 'not-yet' || rawVerdict === 'incorrect' || rawVerdict === 'wrong'
+        ? 'not-yet'
+        : null;
+    const gotRight = field('gotRight');
+    const fix = field('fix');
+    const modelAnswer = field('modelAnswer');
+    if (!verdict || !gotRight || !fix || !modelAnswer) return null;
+    return { verdict, gotRight: gotRight.slice(0, 1200), fix: fix.slice(0, 1200), modelAnswer: modelAnswer.slice(0, 1200) };
+  }
 }
 
 // ---------------------------------------------------------------------------
