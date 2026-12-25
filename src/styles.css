@@ -1298,9 +1298,7 @@ body { background: #dbe4f0; }
 .topic-audience { font-size: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: 0.04em; }
 .chunk-audience { font-size: 10px; padding: 2px 8px; white-space: nowrap; }
 .mft-only-note { color: #1273b8; font-weight: 600; }
-.path-intro { background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; }
-.path-intro .lesson-text { margin: 0 0 6px; }
-.path-intro .hint { margin: 0; }
+.path-intro-line { margin: 4px 2px 16px; font-size: 15.5px; line-height: 1.45; color: var(--muted); font-weight: 600; }
 @media (prefers-color-scheme: dark) {
   .tag-chip.audience-interview { background: #a31364; border-color: #a31364; }
   .tag-chip.audience-mft { background: #0d5487; border-color: #0d5487; }
@@ -1350,3 +1348,19 @@ body { background: #dbe4f0; }
   .menu-group-reference { color: #7dd3fc; }
   .menu-group-settings { color: #6ee7b7; }
 }
+
+/* Quest: one main bar, felt progress, Speak bonus chip, pace line. */
+.quest-progress-line { margin: 2px 0 8px; font-size: 14.5px; color: var(--muted); }
+.quest-progress-line strong { color: var(--text, inherit); font-size: 16px; }
+.quest-bonus-row { margin-top: 10px; }
+.quest-bonus {
+  display: inline-block; padding: 4px 10px; border-radius: 999px;
+  border: 1.5px dashed var(--border); color: var(--muted);
+  font-size: 13px; font-weight: 700;
+}
+.quest-bonus.earned {
+  border-style: solid; border-color: var(--green-bright, var(--accent));
+  color: var(--green-text, var(--green-bright, inherit));
+}
+.quest-pace { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.quest-pace.pace-on { color: var(--green-text, var(--muted)); font-weight: 700; }

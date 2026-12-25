@@ -6,6 +6,7 @@ import {
   emptyProgress,
   gradeDeckSession,
   recordQuestActivity,
+  setMftDate,
   setPlanPhases,
   toggleFlaggedQuestion,
 } from './progress';
@@ -33,30 +34,55 @@ const phases = [
 ];
 
 describe('plan-based quest', () => {
-  it('light phase asks Learn 2, heavy asks Learn 8, Speak 1, Review only what is due', () => {
+  it('one main bar: light asks 2, default 5, heavy 8; Review hidden when nothing due', () => {
     const p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
     const light = questStatus(p, topics, '2026-12-26');
-    expect(light.parts.map((part) => [part.label, part.target])).toEqual([
-      ['Learn', 2], ['Review', 0], ['Speak', 1],
-    ]);
-    expect(light.parts[1].detail).toBe('nothing due');
+    expect(light.parts.map((part) => [part.label, part.target])).toEqual([['Learn', 2]]);
+    expect(light.speakBonus).toEqual({ done: 0, earned: false });
     const heavy = questStatus(p, topics, '2027-01-01');
     expect(heavy.parts[0].target).toBe(8);
-    expect(heavy.parts[2].target).toBe(1);
+    // Default pace (no phases) asks 5, capped by chunks that exist.
+    expect(questStatus(emptyProgress(), topics, '2026-12-26').parts[0].target).toBe(5);
   });
 
-  it('completes only when all three parts are done, extra Learn counts past target', () => {
+  it('pace never inflates the target; it reports on/behind as a calm line', () => {
+    // Many chunks, near test date: pace needs far more than the floor.
+    const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
+    let p = setMftDate(emptyProgress(), '2027-01-14');
+    p = setPlanPhases(p, phases, '', '2026-12-25');
+    const light = questStatus(p, many, '2026-12-25');
+    expect(light.parts[0].target).toBe(2); // not 27-style pace math
+    expect(light.paceState).toBe('behind');
+    expect(light.paceLine).toContain('Behind the finish-everything pace');
+    expect(light.paceLine).toContain('keeping 3 days spare');
+    expect(light.pace?.requiredPerDay).toBeGreaterThan(2);
+    // Comfortable date and few chunks: on pace.
+    const comfy = questStatus(setMftDate(emptyProgress(), '2027-06-01'), topics, '2026-12-25');
+    expect(comfy.paceState).toBe('on');
+    expect(comfy.paceLine).toContain('On pace to finish every chunk');
+    // No date: no pace line, quest still works.
+    expect(questStatus(emptyProgress(), topics, '2026-12-25').paceLine).toBeNull();
+  });
+
+  it('Speak never gates: Learn alone completes, extra counts, progress is felt', () => {
     let p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
     p = completeChunk(p, topics[0], 'learn-1', '2026-12-26');
-    p = completeChunk(p, topics[0], 'learn-2', '2026-12-26');
-    expect(questStatus(p, topics, '2026-12-26').complete).toBe(false); // Speak missing
     const before = p;
-    p = completeChunk(p, topics[0], 'teachback', '2026-12-26');
+    expect(questStatus(p, topics, '2026-12-26').complete).toBe(false);
+    p = completeChunk(p, topics[0], 'learn-2', '2026-12-26');
     const status = questStatus(p, topics, '2026-12-26');
-    expect(status.parts[0]).toMatchObject({ done: 3, target: 2, complete: true });
-    expect(status.parts[2]).toMatchObject({ done: 1, target: 1, complete: true });
-    expect(status.complete).toBe(true);
+    expect(status.complete).toBe(true); // no speaking done, still complete
+    expect(status.speakBonus.earned).toBe(false);
+    expect(status.chunksToday).toBe(2);
+    expect(status.overallGreen).toBe(2);
+    expect(status.totalChunks).toBe(12);
     expect(questJustCompleted(before, p, topics, '2026-12-26')).toBe(true);
+    // Teach-back earns the bonus and counts past the Learn target.
+    p = completeChunk(p, topics[0], 'teachback', '2026-12-26');
+    const after = questStatus(p, topics, '2026-12-26');
+    expect(after.parts[0]).toMatchObject({ done: 3, target: 2, complete: true });
+    expect(after.speakBonus).toEqual({ done: 1, earned: true });
+    expect(after.chunksToday).toBe(3);
   });
 
   it('Review target is due plus flagged, capped at 3, and answering flagged counts', () => {
@@ -81,7 +107,7 @@ describe('plan-based quest', () => {
     expect(after.parts[1].target).toBe(3); // target does not shrink mid-quest
   });
 
-  it('voice flashcard deck counts as Speak and Review', () => {
+  it('voice flashcard deck earns Speak bonus and counts Review', () => {
     let p = emptyProgress();
     p.topics['a'] = {
       chunksDone: { teachback: '2026-12-20' }, reviewDue: '2026-12-26',
@@ -91,15 +117,15 @@ describe('plan-based quest', () => {
     p = gradeDeckSession(p, [{ topicId: 'a', gotIt: true, outcome: 'correct' }], '2026-12-26');
     const status = questStatus(p, topics, '2026-12-26');
     expect(status.parts[1].done).toBe(1);
-    expect(status.parts[2].done).toBe(1);
+    expect(status.speakBonus).toEqual({ done: 1, earned: true });
     // Self-graded deck is Review only, not Speak.
     let q = emptyProgress();
     q.topics['a'] = { ...p.topics['a'], reviewDue: '2026-12-26' };
     q = gradeDeckSession(q, [{ topicId: 'a', gotIt: true, outcome: 'self-got' }], '2026-12-26');
-    expect(questStatus(q, topics, '2026-12-26').parts[2].done).toBe(0);
+    expect(questStatus(q, topics, '2026-12-26').speakBonus.done).toBe(0);
     // Voice cards in a chunk record Speak directly.
     const r = recordQuestActivity(emptyProgress(), 'speak', 1, '2026-12-26');
-    expect(questStatus(r, topics, '2026-12-26').parts[2].done).toBe(1);
+    expect(questStatus(r, topics, '2026-12-26').speakBonus.done).toBe(1);
   });
 
   it('rest phase owes no quest', () => {

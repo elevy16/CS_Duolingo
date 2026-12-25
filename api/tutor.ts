@@ -279,14 +279,14 @@ function systemPrompt(req: ValidatedRequest): string {
   } else if (req.mode === 'plan-personalize') {
     lines.push(
       'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "hoursPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
-      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Copy the exact years from the plan facts: a December date the learner names is in the same year as today when today is in December, and a January date after it is the next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
+      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Copy the exact years from the plan facts: when the learner names a month and day without a year, infer the year from today and the test date, so a month earlier than the current month means next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
       'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the day before the MFT when an MFT date is set. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date. A final phase before the MFT may end the day before the test.',
       'Translate intensity words into hours relative to the default: light is about 0.5 to 0.75 hours a day, normal is the default, heavy is about 2 to 3 hours a day, really heavy is about 3 hours a day. Use hours the learner states explicitly when they state them. Never exceed 6 hours a day, and never schedule a punishing day to make the math work.',
       'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
-      'Labels are short and specific, naming the reason, for example Light until the final, Heavy before the interview, or Heavy before the test. Keep each label under 60 characters.',
+      'Labels are short and specific, naming the reason, for example Light until [event], Heavy before [event], or Steady until the test, using events the learner named. Keep each label under 60 characters.',
       'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not compute or claim total hours or whether the plan covers the remaining work: the app computes that math itself and shows it next to your phases, and your arithmetic would only contradict it. Name any trade-off in words only, with no guilt language and no alarm.',
       'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
-      'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"2026-12-25","end":"2026-12-28","hoursPerDay":0.5,"focus":"light"},{"label":"Heavy stretch","start":"2026-12-29","end":"2027-01-13","hoursPerDay":2.5,"focus":"mft"}],"explanation":"Two plain sentences."} Follow that shape exactly with the real dates from the plan facts and the learner note.',
+      'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","hoursPerDay":0.5,"focus":"light"},{"label":"Heavy stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","hoursPerDay":2.5,"focus":"balanced"}],"explanation":"Two plain sentences."} Follow that shape exactly, replacing every placeholder with the real dates from the plan facts and the learner note.',
     );
   } else if (req.mode === 'interview-followup') {
     lines.push(
@@ -620,7 +620,7 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
   }
   const today = req.planContext?.today;
   const horizon = req.planContext?.mftDate ?? undefined;
-  // Models sometimes emit full timestamps, or a December/January date with
+  // Models sometimes emit full timestamps, or a month/day date with
   // the wrong year. Normalize both instead of dropping the whole proposal:
   // take the date part, and shift a past date forward a year when that
   // lands it inside the plan window.

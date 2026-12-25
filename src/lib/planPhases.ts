@@ -153,14 +153,17 @@ export function chunksPerDayForHours(hoursPerDay: number): [number, number] {
 }
 
 /**
- * Floor learn target for the daily quest, scaled to the phase: a light
- * 0.5-hour phase asks 2, the 1.5-hour default 5, a heavy 2.5-hour
- * phase 8. When a finish-everything pace needs more than the floor,
- * finishPace below raises today's target; extra chunks always count.
+ * The daily quest's Learn target, scaled to the phase and capped at a
+ * sane finish line: a light 0.5-hour phase asks 2, the 1.5-hour
+ * default 5, a heavy 2.5-hour phase 8, and no phase ever asks more
+ * than 8. The finish-everything pace (finishPace below) is feedback,
+ * shown as a calm pace line and on the plan page; it never inflates
+ * today's quest target. Extra chunks always count past the target.
  */
+export const MAX_QUEST_LEARN_TARGET = 8;
 export function learnTargetForHours(hoursPerDay: number): number {
   if (hoursPerDay <= 0) return 0;
-  return Math.max(1, Math.round(hoursPerDay * 3.2));
+  return Math.min(MAX_QUEST_LEARN_TARGET, Math.max(1, Math.round(hoursPerDay * 3.2)));
 }
 
 /** Review items asked per day at most, so the queue never becomes debt. */
@@ -255,7 +258,7 @@ export interface FinishPace {
   studyDays: number;
   /** Average new chunks a day needed across those days. */
   requiredPerDay: number;
-  /** Today's Learn target, weighted by today's planned hours. */
+  /** Today's quest Learn target: the capped phase floor, never the pace. */
   todayTarget: number;
   /** Planned chunk capacity through finishBy at the midpoint estimate. */
   plannedCapacity: number;
@@ -267,11 +270,12 @@ export interface FinishPace {
 
 /**
  * Pace needed to finish every remaining chunk with buffer days spare
- * before the MFT. Today's target is today's share of the remaining
- * work, weighted by today's planned hours against all planned hours
- * through the buffer date, so a light phase asks little and a heavy
- * phase asks more, and the shares add up to finishing. Null when no
- * MFT date is set or it has passed; the quest then uses the floor.
+ * before the MFT: required chunks a day, whether planned hours cover
+ * the work, and the hours a day the goal needs. This is feedback for
+ * the pace line and the plan page. It deliberately does not set
+ * today's quest target, which stays the capped phase floor (light 2,
+ * default 5, heavy 8); extra chunks beyond the quest close the gap.
+ * Null when no MFT date is set or it has passed.
  */
 export function finishPace(input: {
   remainingChunks: number;
@@ -297,16 +301,13 @@ export function finishPace(input: {
     studyDays += 1;
   }
   const plannedCapacity = plannedMinutes / MID_MINUTES_PER_CHUNK;
-  const todayMinutes = hoursOn(today) * 60;
-  const todayShare = plannedMinutes > 0 ? todayMinutes / plannedMinutes : 0;
   const floor = learnTargetForHours(hoursOn(today));
-  const derived = Math.ceil(remainingChunks * todayShare);
   return {
     finishBy,
     bufferDays,
     studyDays,
     requiredPerDay: studyDays > 0 ? Math.ceil(remainingChunks / studyDays) : remainingChunks,
-    todayTarget: remainingChunks === 0 ? 0 : Math.max(floor, derived),
+    todayTarget: remainingChunks === 0 ? 0 : floor,
     plannedCapacity: Math.floor(plannedCapacity),
     onPace: plannedCapacity >= remainingChunks,
     requiredHoursPerDay:

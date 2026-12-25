@@ -263,7 +263,8 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
     }
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
     expect(html).toContain('MFT only');
-    expect(html).toContain('Chips mark every topic Interview only, MFT only, or Both.');
+    expect(html).toContain('Cover the whole ETS test, in the order and weight it is tested.');
+    expect(html).not.toContain('Chips mark every topic');
     expect(html).toContain('Export progress');
     expect(html).toContain('Import progress');
     expect(html).toContain('Streak freezes');

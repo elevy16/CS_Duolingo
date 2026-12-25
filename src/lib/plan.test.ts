@@ -95,10 +95,14 @@ describe('plan analytics pacing math', () => {
     expect(plan.projection.daysToFinish).toEqual([27, 43]);
     expect(plan.projection.finishWindow).toEqual(['2027-01-20', '2027-02-05']);
     expect(plan.projection.bufferDays).toEqual([-22, -6]);
-    // Finish-everything pace keeps 3 buffer days and drives the target.
+    // Finish-everything pace keeps 3 buffer days as feedback; the
+    // quest target stays the default phase floor, never 26.
     expect(plan.pace?.finishBy).toBe('2027-01-11');
     expect(plan.pace?.requiredPerDay).toBe(26);
-    expect(plan.todayTarget.questLearnTarget).toBe(26);
+    expect(plan.pace?.onPace).toBe(false);
+    expect(plan.todayTarget.questLearnTarget).toBe(5);
+    expect(plan.headline).toContain('26');
+    expect(plan.headline).toContain('floor');
     expect(plan.headline).toContain('finish every chunk');
     // Effort levels: more hours, earlier finish, bigger buffer.
     const [one, , two] = plan.projections;
@@ -151,15 +155,16 @@ describe('personalized phase plan', () => {
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.hoursPerDay).toBe(0.5);
     expect(plan.todayTarget.chunksPerDay).toEqual([3, 6]);
-    // Today's target is today's share of finishing everything with
-    // buffer, weighted by the light phase hours.
-    expect(plan.todayTarget.questLearnTarget).toBe(7);
+    // Light phase quest target is the light floor, even though the
+    // finish-everything pace needs far more per day on average.
+    expect(plan.todayTarget.questLearnTarget).toBe(2);
+    expect(plan.pace?.requiredPerDay).toBeGreaterThan(20);
     expect(plan.phaseProjection?.finishesByMft).toBe(false);
     expect(plan.framing).toContain('Finishing every chunk');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questLearnTarget).toBeGreaterThan(8);
+    expect(heavy.todayTarget.questLearnTarget).toBe(8);
     expect(heavy.todayTarget.chunksPerDay).toEqual([18, 30]);
 
     const roundTripped = parseProgressImport(exportProgress(p));
@@ -169,7 +174,7 @@ describe('personalized phase plan', () => {
     const cleared = clearPlanPhases(p);
     expect(cleared.planPhases).toEqual([]);
     expect(planAnalytics(cleared, topics, '2026-12-25').personalized).toBe(false);
-    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questLearnTarget).toBe(27);
+    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questLearnTarget).toBe(5);
   });
 
   it('migration sanitizes stored phases and defaults legacy progress', () => {

@@ -1,34 +1,58 @@
 import type { PlanPhase, Progress, Topic } from './types';
-import { finishPace, learnTargetForHours, phaseForDate, REVIEW_QUEST_CAP } from './planPhases';
+import {
+  finishPace,
+  learnTargetForHours,
+  phaseForDate,
+  REVIEW_QUEST_CAP,
+  type FinishPace,
+} from './planPhases';
 import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
 
 /**
- * The plan-based daily quest. No random quests: today's quest is today's
- * plan, in three named parts. Learn is new chunks at the pace needed
- * to finish every chunk with buffer days spare before the learner's
- * MFT date, weighted by today's planned hours and never below the
- * phase floor (light 0.5h asks 2, heavy 2.5h asks 8), Review is what is
- * actually due (spaced reviews plus flagged questions, capped so the
- * queue never becomes debt, and zero when nothing is due), and Speak is
- * one teach-back, interview answer, mock, fake-student round, or voice
- * flashcard set said out loud. Extra work always counts past the
- * target; nothing is capped and stopping after the quest is fine.
+ * The daily quest: one main bar, not three obligations.
+ *
+ * Learn is today's new chunks at the phase's sane finish line (light
+ * 0.5h asks 2, the 1.5h default 5, heavy 2.5h asks 8, never more).
+ * Review appears only when something is actually due (spaced reviews
+ * plus flagged questions, capped at 3 so the queue never becomes
+ * debt). Speak is a bonus chip, earned by a teach-back, interview
+ * answer, mock, fake-student round, or voice flashcard set said out
+ * loud; it never gates quest completion, because some days speaking
+ * is simply not on.
+ *
+ * The finish-everything goal (every chunk done 3 days before the
+ * test, buffer spare) is pace feedback, not today's quota: paceLine
+ * says calmly whether the plan is on pace or behind and what average
+ * the goal needs, and the plan page carries the full math. Extra
+ * chunks always count past the target toward that pace.
  */
 
 export interface QuestPart {
-  id: 'learn' | 'review' | 'speak';
+  id: 'learn' | 'review';
   label: string;
   done: number;
   target: number;
-  /** Short plain-words detail, e.g. "new chunks" or "nothing due". */
+  /** Short plain-words detail, e.g. "new chunks" or "due and flagged". */
   detail: string;
   complete: boolean;
 }
 
 export interface QuestStatus {
+  /** Bars to show: Learn always, Review only when something is due. */
   parts: QuestPart[];
   complete: boolean;
-  /** Hours driving today's targets, from the phase or the default pace. */
+  /** New chunks completed today; the progress that should feel real. */
+  chunksToday: number;
+  /** Chunks green overall, and the curriculum total. */
+  overallGreen: number;
+  totalChunks: number;
+  /** Speak bonus: counted, celebrated, never required. */
+  speakBonus: { done: number; earned: boolean };
+  /** Calm finish-everything pace feedback; null without a test date. */
+  paceLine: string | null;
+  paceState: 'on' | 'behind' | 'done' | null;
+  pace: FinishPace | null;
+  /** Hours driving today's target, from the phase or the default pace. */
   hoursPerDay: number;
   phase: PlanPhase | null;
   /** True on a planned rest phase (0 hours): no quest is owed. */
@@ -39,6 +63,14 @@ export function questHours(progress: Progress, today: string): { hours: number; 
   const applied = !progress.planCreatedOn || today >= progress.planCreatedOn;
   const phase = applied ? phaseForDate(progress.planPhases, today) : null;
   return { hours: phase ? phase.hoursPerDay : (progress.studyHoursPerDay ?? 1.5), phase };
+}
+
+function shortDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export function questStatus(
@@ -52,28 +84,55 @@ export function questStatus(
   let learnDone = 0;
   let speakChunks = 0;
   let remainingChunks = 0;
+  let overallGreen = 0;
+  let totalChunks = 0;
   for (const topic of topics) {
     const done = progress.topics[topic.id]?.chunksDone ?? {};
     for (const chunk of topic.chunks) {
-      if (done[chunk.id] === today) {
-        learnDone += 1;
-        if (chunk.kind === 'teachback' || chunk.kind === 'interview') speakChunks += 1;
-      } else if (!done[chunk.id]) {
+      totalChunks += 1;
+      if (done[chunk.id]) {
+        overallGreen += 1;
+        if (done[chunk.id] === today) {
+          learnDone += 1;
+          if (chunk.kind === 'teachback' || chunk.kind === 'interview') speakChunks += 1;
+        }
+      } else {
         remainingChunks += 1;
       }
     }
   }
-  // Finish-everything pace when an MFT date is set; phase floor otherwise.
-  // Never ask for more new chunks than exist; none left means Learn is done.
+
+  // Today's finish line is the capped phase target, full stop. The
+  // finish-everything pace below only feeds the pace line. Never ask
+  // for more new chunks than exist; none left means Learn is done.
+  const learnTarget = restDay
+    ? 0
+    : Math.min(learnTargetForHours(hours), remainingChunks + learnDone);
+
   const pace = finishPace({
-    remainingChunks: remainingChunks + learnDone,
+    remainingChunks,
     phases: !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [],
     defaultHours: progress.studyHoursPerDay ?? 1.5,
     today,
     mftDate: progress.mftDate,
   });
-  const derivedTarget = restDay ? 0 : (pace?.todayTarget ?? learnTargetForHours(hours));
-  const learnTarget = Math.min(derivedTarget, remainingChunks + learnDone);
+  let paceLine: string | null = null;
+  let paceState: QuestStatus['paceState'] = null;
+  if (pace) {
+    if (remainingChunks === 0) {
+      paceState = 'done';
+      paceLine = 'Every chunk is done. Reviews and simulations from here.';
+    } else if (pace.onPace) {
+      paceState = 'on';
+      paceLine = `On pace to finish every chunk by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare.`;
+    } else {
+      paceState = 'behind';
+      paceLine =
+        `Behind the finish-everything pace: about ${pace.requiredPerDay} chunks a day ` +
+        `on average finishes by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. ` +
+        `Today's quest is the floor; extra chunks close the gap.`;
+    }
+  }
 
   const dueCount =
     dueReviews(progress, topics, today, Number.MAX_SAFE_INTEGER).length +
@@ -93,43 +152,38 @@ export function questStatus(
     activity.speak +
     Object.values(progress.fakeStudentDone ?? {}).filter((day) => day === today).length +
     ((progress.mockInterviewDays ?? []).includes(today) ? 1 : 0);
-  const speakTarget = restDay ? 0 : 1;
 
-  const parts: QuestPart[] = [
-    {
-      id: 'learn',
-      label: 'Learn',
-      done: learnDone,
-      target: learnTarget,
-      detail: learnTarget === 0 ? 'every chunk done' : 'new chunks',
-      complete: learnDone >= learnTarget,
-    },
-    {
-      id: 'review',
-      label: 'Review',
-      done: reviewDone,
-      target: reviewTarget,
-      detail:
-        reviewTarget === 0
-          ? 'nothing due'
-          : dueCount > reviewTarget
-            ? 'due and flagged, capped'
-            : 'due and flagged',
-      complete: reviewDone >= reviewTarget,
-    },
-    {
-      id: 'speak',
-      label: 'Speak',
-      done: speakDone,
-      target: speakTarget,
-      detail: 'teach-back or voice cards',
-      complete: speakDone >= speakTarget,
-    },
-  ];
-  const totalTarget = parts.reduce((sum, part) => sum + part.target, 0);
+  const learn: QuestPart = {
+    id: 'learn',
+    label: 'Learn',
+    done: learnDone,
+    target: learnTarget,
+    detail: learnTarget === 0 ? 'every chunk done' : 'new chunks',
+    complete: learnDone >= learnTarget,
+  };
+  const review: QuestPart = {
+    id: 'review',
+    label: 'Review',
+    done: reviewDone,
+    target: reviewTarget,
+    detail: dueCount > reviewTarget ? 'due and flagged, capped' : 'due and flagged',
+    complete: reviewDone >= reviewTarget,
+  };
+  // Review only shows when something is (or was, earlier today) due.
+  const parts = reviewTarget > 0 ? [learn, review] : [learn];
+  const didSomething = learnDone > 0 || reviewDone > 0;
   return {
     parts,
-    complete: totalTarget > 0 && parts.every((part) => part.complete),
+    // Speak never gates. A rest day owes nothing and never completes;
+    // an all-done curriculum completes only on a day with real work.
+    complete: !restDay && didSomething && parts.every((part) => part.complete),
+    chunksToday: learnDone,
+    overallGreen,
+    totalChunks,
+    speakBonus: { done: speakDone, earned: speakDone > 0 },
+    paceLine,
+    paceState,
+    pace,
     hoursPerDay: hours,
     phase,
     restDay,

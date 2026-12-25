@@ -219,7 +219,7 @@ export function recordRound(p: Progress, today = todayISO()): void {
 
 /**
  * Cover missed days with held streak freezes, Duolingo-style, so a rest
- * day (Shabbos, an exam day, a plain tired day) does not break the chain.
+ * day (a rest day, an exam day, a plain tired day) does not break the chain.
  * A freeze is only spent when it actually bridges back to the existing
  * streak: if the gap is longer than the freezes held, nothing is spent
  * and the streak honestly ends. Mutates the passed progress object,
@@ -708,7 +708,7 @@ export function recordCoding(prev: Progress, patternId: string, today = todayISO
     p.xp += 15;
     recordRound(p, today);
     // First completion starts the spaced-review clock, like banking a
-    // topic: writing two-sum once does not mean you can write it in January.
+    // topic: writing two-sum once does not mean you can write it cold later.
     p.codingReviews[patternId] = {
       due: addDays(today, 1),
       intervalDays: 1,

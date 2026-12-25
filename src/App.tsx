@@ -663,7 +663,7 @@ export default function App() {
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as Speak in today's quest.`); setView({ name: 'home' }); }} />;
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That earns today's Speak bonus.`); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
@@ -962,6 +962,10 @@ export default function App() {
                 <span title="Experience points">⭐ {progress.xp} XP</span>
               </div>
             </div>
+            <p className="quest-progress-line">
+              <strong>{quest.chunksToday} chunk{quest.chunksToday === 1 ? '' : 's'} today</strong>
+              {' · '}{quest.overallGreen} / {quest.totalChunks} green overall
+            </p>
             <div className="quest-parts">
               {quest.parts.map((part) => (
                 <div className="quest-part" key={part.id}>
@@ -988,6 +992,16 @@ export default function App() {
                 </div>
               ))}
             </div>
+            <div className="quest-bonus-row">
+              <span className={quest.speakBonus.earned ? 'quest-bonus earned' : 'quest-bonus'}>
+                {quest.speakBonus.earned
+                  ? '🎤 Speak bonus earned'
+                  : '🎤 Speak bonus: teach-back or voice cards (optional)'}
+              </span>
+            </div>
+            {quest.paceLine && (
+              <p className={`quest-pace pace-${quest.paceState ?? 'none'}`}>{quest.paceLine}</p>
+            )}
             {quest.complete && <p className="quest-complete">Quest complete. Extra still counts toward your pace.</p>}
             {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
             {todayPhase && (
@@ -1086,26 +1100,11 @@ export default function App() {
         )}
 
         <div className="path-column">
-          <section className="path-intro" aria-label="About this path">
-            {pathMode === 'interview' ? (
-              <p className="lesson-text">
-                <strong>Interview Path:</strong> core structures and patterns
-                first, including interview-only topics the MFT does not name.
-                Progress is shared with the MFT Path, so green here is green
-                there. Set your interview date in Your plan.
-              </p>
-            ) : (
-              <p className="lesson-text">
-                <strong>MFT Path:</strong> every ETS category in test-weight
-                order, with Systems pulled earlier and ETS test craft up
-                front. Progress is shared with the Interview Path, so work
-                done there already counts here. Set your MFT date in Your plan.
-              </p>
-            )}
-            <p className="hint">
-              Chips mark every topic Interview only, MFT only, or Both.
-            </p>
-          </section>
+          <p className="path-intro-line">
+            {pathMode === 'interview'
+              ? 'Learn the topics interviews actually ask about, and practice saying them out loud.'
+              : 'Cover the whole ETS test, in the order and weight it is tested.'}
+          </p>
           {PATH_STAGES[pathMode].map((stage, stageIndex) => {
             const stageTopics = stage.topicIds
               .map((id) => topicById.get(id))
@@ -1756,7 +1755,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Coding patterns</h2>
-      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough. Once you have written a pattern, it enters spaced review and resurfaces here and on your dashboard, because writing two-sum once does not mean you can write it in January.</p>
+      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough. Once you have written a pattern, it enters spaced review and resurfaces here and on your dashboard, because writing two-sum once does not mean you can write it cold, under pressure, weeks later.</p>
       {due.length > 0 && (
         <>
           <h3>Due for review</h3>
@@ -2117,9 +2116,10 @@ function YourPlan({
   );
 
   const exampleChips = [
-    'Lighter until my final next week, then heavier until my interview, then stay heavy before the test.',
-    'Light on weekdays, heavier on Sundays.',
-    'Almost nothing this week, then 2.5 hours a day until the MFT.',
+    'Light until [your busy stretch ends], then heavier until my test.',
+    'Light on weekdays, heavier on weekends.',
+    'Almost nothing until [date], then 2.5 hours a day until my test.',
+    'Steady until my interview, then switch focus to the test.',
   ];
 
   return (
@@ -2136,13 +2136,13 @@ function YourPlan({
           </li>
           <li>
             <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.hoursPerDay}{' '}
-            hrs. Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due,
-            and speak one teach-back.
+            hrs. Learn {plan.todayTarget.questLearnTarget} new chunks and review what is
+            due. Speaking is a bonus, never required.
           </li>
           <li>
             <strong>The pace:</strong>{' '}
             {plan.pace
-              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day, and today's target is today's share of it.`
+              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day. Today's quest is the floor; extra chunks close the gap.`
               : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
           </li>
           {plan.pace && !plan.pace.onPace && (
@@ -2283,8 +2283,8 @@ function YourPlan({
             </ul>
             <p className="hint">
               Today&apos;s quest follows this plan at {plan.todayTarget.hoursPerDay} hrs:
-              Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due,
-              speak one teach-back.
+              Learn {plan.todayTarget.questLearnTarget} new chunks, review what is due.
+              Speaking is a bonus, never required.
             </p>
             <div className="button-row">
               <button className="secondary" onClick={() => setEditing(true)}>
@@ -2410,7 +2410,7 @@ function YourPlan({
             <AnswerBox
               value={note}
               onChange={setNote}
-              placeholder="For example: lighter until my final, heavier before my interview, stay heavy before the MFT…"
+              placeholder="Describe your stretch in your own words: light until [date or event], heavier after, any dates that matter…"
               micLabel="🎤 Describe it out loud"
               hint="Type or talk. Dates and events help."
             />

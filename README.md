@@ -124,15 +124,17 @@ actually open every day.
   skipped or shaky topics behind your position, and only names a
   biggest gap when most of the path is done or in final-week triage
   within 7 days of the MFT.
-- **A plan-based quest, not random quests.** Today's quest is today's
-  plan in three named parts, each with its own bar: Learn (new chunks
-  scaled to the phase, 2 in a light 0.5-hour phase and 8 in a heavy
-  2.5-hour phase), Review (spaced reviews and flagged questions that are
-  actually due, capped at 3 so the queue never becomes debt, and zero
-  when nothing is due), and Speak (one teach-back, interview answer,
-  mock, fake-student round, or voice flashcard set said out loud).
-  Finishing all three completes the quest; extra work still counts past
-  the target toward your pace, with no cap and nothing owed after.
+- **A plan-based quest, not random quests.** Today's quest is one main
+  bar: new chunks at the phase's sane finish line (2 in a light
+  0.5-hour phase, 5 at the 1.5-hour default, 8 in a heavy 2.5-hour
+  phase, never more), with a Review bar only when spaced reviews or
+  flagged questions are actually due (capped at 3 so the queue never
+  becomes debt). Speaking out loud earns a bonus chip and never gates
+  completion. The finish-everything goal (every chunk done 3 days
+  before your test date) shows as a calm pace line, on pace or behind
+  with the average it needs, and in full on the plan page; it never
+  inflates today's target. Extra work still counts past the target
+  toward your pace, with no cap and nothing owed after.
   Hearts refill daily and running out never locks you out of learning.
 - **Checkpoints** at the end of each path stage mix that stage's
   questions, unlocking when every topic in the stage is complete.

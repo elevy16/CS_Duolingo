@@ -89,7 +89,7 @@ describe('phase math and quest target', () => {
     expect(bufferLabel(null)).toContain('Set a date');
   });
 
-  it('derives today target from finishing every chunk with buffer', () => {
+  it('pace is feedback only; today target stays the capped phase floor', () => {
     const pace = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
       today: '2026-12-25', mftDate: '2027-01-14',
@@ -97,14 +97,14 @@ describe('phase math and quest target', () => {
     expect(pace.finishBy).toBe('2027-01-11');
     expect(pace.bufferDays).toBe(3);
     expect(pace.requiredPerDay).toBe(10);
-    // Light today carries a small share of the remaining work.
-    expect(pace.todayTarget).toBeGreaterThanOrEqual(2);
+    // Light today asks the light floor, not a share of 180 chunks.
+    expect(pace.todayTarget).toBe(2);
     expect(pace.todayTarget).toBeLessThan(pace.requiredPerDay);
     const heavy = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultHours: 1.5,
       today: '2027-01-01', mftDate: '2027-01-14',
     })!;
-    expect(heavy.todayTarget).toBeGreaterThan(8);
+    expect(heavy.todayTarget).toBe(8); // heavy floor, capped, never pace-inflated
     expect(finishPace({ remainingChunks: 10, defaultHours: 1.5, today: '2026-12-25', mftDate: null })).toBeNull();
   });
 });
