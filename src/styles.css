@@ -963,3 +963,95 @@ body { background: #dbe4f0; }
 .ai-grade h4 { margin: 14px 0 4px; }
 .model-answer { border: 2px solid var(--border); border-radius: 14px; padding: 10px 14px; margin: 12px 0; background: var(--surface); }
 .model-answer summary { font-weight: 700; cursor: pointer; }
+
+/* --- Your plan redesign + personalized AI phases --- */
+.plan-page h2 { margin-bottom: 4px; }
+.plan-headline { font-size: 17px; line-height: 1.5; margin: 4px 0 14px; color: var(--ink); }
+.plan-card { padding: 16px; margin: 12px 0; }
+.plan-card h3 { margin: 0 0 10px; }
+.plan-stats { align-items: stretch; }
+.plan-stat { justify-content: flex-start; min-height: 84px; }
+.plan-stat-value { font-size: clamp(19px, 5.4vw, 24px); line-height: 1.15; white-space: nowrap; }
+.plan-stat-buffer { font-size: clamp(15px, 4.4vw, 19px); white-space: normal; }
+.plan-stat-label { margin-top: auto; }
+.plan-details { margin-top: 10px; }
+.plan-details summary { font-weight: 700; cursor: pointer; color: var(--green-text); }
+.plan-date-row {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+  justify-content: space-between;
+}
+.plan-date-copy { flex: 1 1 220px; min-width: 0; }
+.plan-date-copy h3 { margin-bottom: 2px; }
+.plan-date-copy .hint { margin: 0; }
+.plan-date-controls {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.plan-date-controls .mft-date-input { padding: 10px; }
+.plan-date-controls .mft-setup-save { padding: 11px 16px; }
+.plan-clear-date { padding: 8px 4px; }
+.plan-optional {
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.05em; vertical-align: middle;
+}
+.plan-chips { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.plan-chip {
+  text-align: left; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1.5px dashed var(--border); background: var(--soft);
+  color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4;
+}
+.phase-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.phase-row {
+  border: 1.5px solid var(--border); border-radius: 14px;
+  padding: 12px 14px; background: var(--soft);
+}
+.phase-row.today { border-color: var(--accent); background: var(--surface); }
+.phase-main { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.phase-label { font-weight: 800; color: var(--ink); }
+.phase-today-chip {
+  font-size: 11px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.05em; color: #fff; background: var(--accent);
+  border-radius: 999px; padding: 2px 8px;
+}
+.phase-focus {
+  margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted);
+  border: 1.5px solid var(--border); border-radius: 999px; padding: 2px 9px;
+  text-transform: capitalize; background: var(--surface);
+}
+.phase-meta { margin-top: 4px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+.phase-edit-label {
+  width: 100%; padding: 10px 12px; border: 2px solid var(--border);
+  border-radius: 10px; background: var(--surface); color: var(--ink);
+  font: inherit; font-weight: 700;
+}
+.phase-edit-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; margin-top: 8px;
+}
+.phase-edit-grid label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px; font-weight: 700; color: var(--muted);
+}
+.phase-edit-grid input, .phase-edit-grid select {
+  padding: 9px 10px; border: 2px solid var(--border); border-radius: 10px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 15px;
+  min-width: 0; color-scheme: light dark;
+}
+@media (min-width: 700px) {
+  .phase-edit-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.plan-error { color: var(--red); font-weight: 600; }
+.plan-standing { display: grid; gap: 2px; margin-bottom: 14px; }
+.plan-standing-row {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 8px 2px; border-bottom: 1px solid var(--border);
+  font-size: 15px; color: var(--ink);
+}
+.plan-standing-row:last-child { border-bottom: none; }
+.plan-standing-row span { color: var(--muted); }
+.quest-phase { margin: 8px 0 0; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.effort-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .effort-row { grid-template-columns: 1fr; }
+  .plan-date-controls { width: 100%; }
+  .plan-date-controls .mft-date-input { flex: 1 1 160px; }
+}

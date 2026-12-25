@@ -18,7 +18,11 @@
  * through this module.
  */
 
-export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react';
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize';
+
+import { parsePlanProposal, type PlanProposal } from './planPhases';
+
+export type { PlanProposal };
 
 export interface TutorRequest {
   mode: TutorMode;
@@ -40,6 +44,16 @@ export interface TutorRequest {
   context?: string;
   /** Concepts the prompt tests; used to ground AI grading. */
   concepts?: string[];
+  /** Aggregate plan facts for plan-personalize; sent only on request. */
+  planContext?: PlanContext;
+}
+
+export interface PlanContext {
+  today: string;
+  mftDate: string | null;
+  remainingChunks: number;
+  remainingHours: [number, number];
+  defaultHoursPerDay: number;
 }
 
 export interface TutorResponse {
@@ -198,6 +212,12 @@ function fallbackResponse(
         answer: `${opening} Your answer was checked with the built-in concept check instead.`,
       };
     }
+    case 'plan-personalize': {
+      return {
+        source: 'fallback',
+        answer: `${opening} Your default plan stays exactly as it is.`,
+      };
+    }
     case 'predict-react': {
       // No fake reaction: the caller treats fallback as "skip silently
       // and just show the lesson".
@@ -276,6 +296,7 @@ function buildPayload(req: TutorRequest): Record<string, unknown> {
   if (req.hintLevel !== undefined) payload.hintLevel = req.hintLevel;
   if (req.context !== undefined) payload.context = req.context;
   if (req.concepts !== undefined) payload.concepts = req.concepts;
+  if (req.planContext !== undefined) payload.planContext = req.planContext;
   return payload;
 }
 
@@ -493,6 +514,64 @@ export async function reactToPrediction(
     return reaction;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Personalized study plan. Optional and explicit: only when the learner
+// describes their constraints and taps ask does anything leave the device,
+// and only aggregate facts (dates, remaining chunks/hours) plus their own
+// note. The AI proposes phases; parsePlanProposal validates and clamps
+// them, and nothing applies until the learner confirms in the UI.
+// ---------------------------------------------------------------------------
+export interface PersonalizePlanResponse {
+  proposal: PlanProposal | null;
+  source: 'ai' | 'fallback';
+  error?: string;
+}
+
+export async function personalizePlan(
+  note: string,
+  planContext: PlanContext,
+  options: AskTutorOptions = {},
+): Promise<PersonalizePlanResponse> {
+  const trimmed = note.trim();
+  if (!trimmed) return { proposal: null, source: 'fallback', error: 'Describe your constraints first.' };
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint) {
+    return { proposal: null, source: 'fallback', error: 'The AI tutor is not connected, so your default plan stays as it is.' };
+  }
+  const req: TutorRequest = {
+    mode: 'plan-personalize',
+    topicTitle: 'Study plan',
+    learnerAnswer: trimmed.slice(0, 4000),
+    planContext,
+  };
+  const fetchFn = options.fetchFn ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(req)),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { proposal: null, source: 'fallback', error: 'The AI tutor could not be reached just now. Your default plan is unchanged; try again in a bit.' };
+    }
+    const proposal = parsePlanProposal(await res.json().catch(() => null), {
+      today: planContext.today,
+      mftDate: planContext.mftDate,
+    });
+    if (!proposal) {
+      return { proposal: null, source: 'fallback', error: 'The AI reply did not contain a usable plan, so nothing changed. Try describing the phases with dates.' };
+    }
+    return { proposal, source: 'ai' };
+  } catch {
+    return { proposal: null, source: 'fallback', error: 'The AI tutor could not be reached just now. Your default plan is unchanged; try again in a bit.' };
   } finally {
     clearTimeout(timer);
   }

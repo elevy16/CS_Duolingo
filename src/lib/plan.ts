@@ -1,4 +1,15 @@
-import type { Progress, Topic } from './types';
+import type { PlanPhase, Progress, Topic } from './types';
+import {
+  bufferLabel,
+  chunksPerDayForHours,
+  dailyQuestGoal,
+  phaseForDate,
+  projectPhases,
+  sanitizePlanPhases,
+  type PhaseProjection,
+} from './planPhases';
+
+export { bufferLabel } from './planPhases';
 import { topicTags, topicsForPath } from '../data/tags';
 import {
   addDays,
@@ -60,6 +71,22 @@ export interface PlanAnalytics {
   projections: EffortProjection[];
   /** Confident, honest one-paragraph framing of where things stand. */
   framing: string;
+  /** Applied personalized phases; empty means the default plan. */
+  phases: PlanPhase[];
+  personalized: boolean;
+  /** Phase covering today, when personalized and today is inside one. */
+  currentPhase: PlanPhase | null;
+  /** Today's target under the active plan. */
+  todayTarget: {
+    hoursPerDay: number;
+    chunksPerDay: [number, number];
+    questRounds: number;
+    label: string;
+  };
+  /** Finish projection across phases; null on the default plan. */
+  phaseProjection: PhaseProjection | null;
+  /** Short summary for the top of Your plan; framing has the full math. */
+  headline: string;
 }
 
 function remainingIn(progress: Progress, topics: Topic[]): number {
@@ -122,11 +149,42 @@ export function planAnalytics(
   const projections = EFFORT_LEVELS.map((h) =>
     project(remainingChunks, h, daysLeft, today),
   );
-  const projection = projections.find((p) => p.hoursPerDay === effort)!;
+  const defaultProjection = projections.find((p) => p.hoursPerDay === effort)!;
+  const phases = sanitizePlanPhases(progress.planPhases, { mftDate });
+  const personalized = phases.length > 0;
+  const currentPhase = personalized ? phaseForDate(phases, today) : null;
+  const phaseProjection = personalized
+    ? projectPhases(remainingChunks, phases, today, mftDate, effort)
+    : null;
+  const todayHours = currentPhase ? currentPhase.hoursPerDay : effort;
+  const todayTarget = {
+    hoursPerDay: todayHours,
+    chunksPerDay: chunksPerDayForHours(todayHours),
+    questRounds: dailyQuestGoal(phases, today, progress.planCreatedOn),
+    label: currentPhase ? currentPhase.label : 'Default pace',
+  };
+  const projection: EffortProjection = phaseProjection
+    ? {
+        hoursPerDay: todayHours,
+        chunksPerDay: todayTarget.chunksPerDay,
+        daysToFinish: phaseProjection.daysToFinish,
+        finishWindow: phaseProjection.finishWindow,
+        bufferDays: phaseProjection.bufferDays,
+      }
+    : defaultProjection;
   const buffer = projection.bufferDays;
 
   let framing: string;
-  if (remainingChunks === 0) {
+  if (personalized && remainingChunks > 0 && daysLeft !== null && daysLeft > 0 && buffer) {
+    if (buffer[0] >= 0) {
+      framing = `Your phases work. About ${remainingHours[0]} to ${remainingHours[1]} hours remain, your plan schedules ${phaseProjection!.plannedHours} hours before the MFT, and you finish around ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, with ${bufferLabel(buffer).toLowerCase()}. Today is ${todayTarget.label.toLowerCase()} at ${todayHours} hours, about ${todayTarget.chunksPerDay[0]} to ${todayTarget.chunksPerDay[1]} chunks.`;
+    } else if (buffer[1] >= 0) {
+      framing = `Your phases are close. About ${remainingHours[0]} to ${remainingHours[1]} hours remain and the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, which is ${bufferLabel(buffer).toLowerCase()} before your MFT. A little more time in a heavy phase, or finishing the interview core first, closes that gap. Today is ${todayTarget.label.toLowerCase()} at ${todayHours} hours, about ${todayTarget.chunksPerDay[0]} to ${todayTarget.chunksPerDay[1]} chunks.`;
+    } else {
+      const core = project(interviewRemainingChunks, Math.max(todayHours, effort), daysLeft, today);
+      framing = `Straight with you: these phases do not quite finish every chunk before ${formatMftDate(mftDate!)}. The finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, ${bufferLabel(buffer).toLowerCase()}. Your options are adding time to a heavy phase, or mastering the interview core first (${interviewRemainingChunks} chunks, done around ${formatMftDate(core.finishWindow[0])} to ${formatMftDate(core.finishWindow[1])} at a steady pace) and spending leftover days on MFT-only topics. Either is a strong position.`;
+    }
+  } else if (remainingChunks === 0) {
     framing =
       'Every chunk is done. What is left is reviews, boss levels, and a timed simulation or two, which is exactly how you walk in feeling prepared.';
   } else if (daysLeft === null) {
@@ -163,6 +221,19 @@ export function planAnalytics(
     projection,
     projections,
     framing,
+    phases,
+    personalized,
+    currentPhase,
+    todayTarget,
+    phaseProjection,
+    headline:
+      remainingChunks === 0
+        ? 'Every chunk is done. Reviews and simulations from here.'
+        : personalized
+          ? `${todayTarget.label}: ${todayHours} hrs today, about ${todayTarget.chunksPerDay[0]}–${todayTarget.chunksPerDay[1]} chunks. Finish ${formatMftDate(projection.finishWindow[0])}–${formatMftDate(projection.finishWindow[1])}.`
+          : daysLeft !== null && daysLeft > 0
+            ? `${remainingChunks} chunks left, about ${remainingHours[0]}–${remainingHours[1]} hours. At ${effort} hrs/day you finish ${formatMftDate(projection.finishWindow[0])}–${formatMftDate(projection.finishWindow[1])}.`
+            : `${remainingChunks} chunks left, about ${remainingHours[0]}–${remainingHours[1]} hours of real work.`,
   };
 }
 

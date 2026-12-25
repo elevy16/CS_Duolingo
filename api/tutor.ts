@@ -43,7 +43,10 @@ interface TutorApiResponse {
 // Avoids needing @types/node just to read environment variables.
 declare const process: { env: Record<string, string | undefined> };
 
-type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react';
+type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize';
+type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
+interface PlanPhase { label: string; start: string; end: string; hoursPerDay: number; focus: PlanFocus; }
+interface PlanContext { today: string; mftDate: string | null; remainingChunks: number; remainingHours: [number, number]; defaultHoursPerDay: number; }
 type GradeVerdict = 'correct' | 'partly' | 'not-yet';
 interface GradeResult { verdict: GradeVerdict; gotRight: string; fix: string; modelAnswer: string; }
 
@@ -57,9 +60,10 @@ interface ValidatedRequest {
   hintLevel?: 1 | 2 | 3;
   context?: string;
   concepts?: string[];
+  planContext?: PlanContext;
 }
 
-const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react'];
+const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react', 'plan-personalize'];
 const MAX_TITLE_CHARS = 200;
 const MAX_TEXT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 700;
@@ -159,6 +163,30 @@ function validateBody(body: unknown): ValidatedRequest | null {
     concepts = raw.concepts as string[];
   }
 
+  let planContext: PlanContext | undefined;
+  if (raw.planContext !== undefined && raw.planContext !== null) {
+    const pc = raw.planContext as Record<string, unknown>;
+    const iso = (v: unknown): v is string =>
+      typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const hours = pc.remainingHours;
+    if (!pc || typeof pc !== 'object' || !iso(pc.today) ||
+        !(pc.mftDate === null || iso(pc.mftDate)) ||
+        typeof pc.remainingChunks !== 'number' || !Number.isInteger(pc.remainingChunks) ||
+        pc.remainingChunks < 0 || pc.remainingChunks > 10000 ||
+        !Array.isArray(hours) || hours.length !== 2 ||
+        hours.some((h) => typeof h !== 'number' || !Number.isFinite(h) || h < 0 || h > 1000) ||
+        typeof pc.defaultHoursPerDay !== 'number' ||
+        !Number.isFinite(pc.defaultHoursPerDay) ||
+        pc.defaultHoursPerDay < 0 || pc.defaultHoursPerDay > 6) return null;
+    planContext = {
+      today: pc.today,
+      mftDate: pc.mftDate as string | null,
+      remainingChunks: pc.remainingChunks,
+      remainingHours: [hours[0] as number, hours[1] as number],
+      defaultHoursPerDay: pc.defaultHoursPerDay,
+    };
+  }
+
   let hintLevel: 1 | 2 | 3 | undefined;
   if (raw.hintLevel !== undefined && raw.hintLevel !== null) {
     if (raw.hintLevel !== 1 && raw.hintLevel !== 2 && raw.hintLevel !== 3) return null;
@@ -175,6 +203,7 @@ function validateBody(body: unknown): ValidatedRequest | null {
     hintLevel,
     context: context.value,
     concepts,
+    planContext,
   };
 }
 
@@ -230,6 +259,17 @@ function systemPrompt(req: ValidatedRequest): string {
       'This guess is never graded. Never mention scores, verdicts, correctness marks, hearts, or XP, and never sound like a judge: a wrong guess is a good guess here, because it gives the lesson something to resolve.',
       'Speech-to-text may garble terms; react to the idea, not spelling or transcription errors.',
     );
+  } else if (req.mode === 'plan-personalize') {
+    lines.push(
+      'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "hoursPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
+      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
+      'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the day before the MFT when an MFT date is set. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date. A final phase before the MFT may end the day before the test.',
+      'Translate intensity words into hours relative to the default: light is about 0.5 to 0.75 hours a day, normal is the default, heavy is about 2 to 3 hours a day, really heavy is about 3 hours a day. Use hours the learner states explicitly when they state them. Never exceed 6 hours a day, and never schedule a punishing day to make the math work.',
+      'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
+      'Labels are short and specific, naming the reason, for example Light until biology final, Heavy before SpaceX interview, or Heavy before the MFT. Keep each label under 60 characters.',
+      'explanation: two or three full sentences in plain words saying how the phases follow what the learner asked for and whether the hours honestly cover the remaining work. If they do not cover it, say so plainly and name the trade-off, with no guilt language and no alarm.',
+      'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
+    );
   } else if (req.mode === 'feedback') {
     lines.push(
       'The learner gave a teach-back, mock-interview, or teach-the-student answer and wants feedback on it.',
@@ -264,7 +304,17 @@ function userPrompt(req: ValidatedRequest): string {
   if (req.learnerAnswer) {
     parts.push(req.mode === 'predict-react'
       ? `Learner's predict-first guess (never graded):\n${req.learnerAnswer}`
-      : `Learner's attempt:\n${req.learnerAnswer}`);
+      : req.mode === 'plan-personalize'
+        ? `How the learner wants to personalize the plan:\n${req.learnerAnswer}`
+        : `Learner's attempt:\n${req.learnerAnswer}`);
+  }
+  if (req.planContext) {
+    const pc = req.planContext;
+    parts.push(
+      `Plan facts: today is ${pc.today}. MFT date: ${pc.mftDate ?? 'not set'}. ` +
+      `Remaining chunks: ${pc.remainingChunks}. Remaining study time: about ${pc.remainingHours[0]} to ${pc.remainingHours[1]} hours. ` +
+      `Default pace: ${pc.defaultHoursPerDay} hours a day.`,
+    );
   }
   if (req.mode === 'hint') parts.push(`Hint level requested: ${req.hintLevel ?? 1} of 3.`);
   return parts.join('\n\n');
@@ -280,6 +330,9 @@ function attemptGate(req: ValidatedRequest): string | null {
   if (hasAttempt) return null;
   if (req.mode === 'predict-react') {
     return 'No guess yet, and that is fine: take a genuine guess first, even a wrong one, and the lesson will have something to resolve.';
+  }
+  if (req.mode === 'plan-personalize') {
+    return 'Tell me how you want the plan shaped first, for example lighter until an exam, heavier before an interview, and I will propose dated phases for you to confirm.';
   }
   if (req.mode === 'grade') {
     return 'I need your answer first before I can grade it. Say or write it in your own words, even roughly, and then I will tell you what is right, what to fix, and show a short model answer.';
@@ -413,6 +466,62 @@ function parseGrade(text: string): GradeResult | null {
   }
 }
 
+function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; explanation: string } | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(data.phases)) return null;
+  const iso = (v: unknown): v is string =>
+    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
+    !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+  const today = req.planContext?.today;
+  const horizon = req.planContext?.mftDate ?? undefined;
+  const phases: PlanPhase[] = [];
+  for (const entry of data.phases.slice(0, 8)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Record<string, unknown>;
+    if (!iso(e.start) || !iso(e.end)) continue;
+    const hours = typeof e.hoursPerDay === 'number' ? e.hoursPerDay : Number(e.hoursPerDay);
+    if (!Number.isFinite(hours)) continue;
+    let phaseStart = e.start;
+    let phaseEnd = e.end;
+    if (today && phaseStart < today) phaseStart = today;
+    if (horizon && phaseEnd > horizon) phaseEnd = horizon;
+    if (phaseEnd < phaseStart) continue;
+    const focus = (['interview', 'mft', 'balanced', 'light'] as string[]).includes(String(e.focus))
+      ? (e.focus as PlanFocus)
+      : 'balanced';
+    phases.push({
+      label: (typeof e.label === 'string' && e.label.trim() ? e.label.trim() : 'Study phase').slice(0, 60),
+      start: phaseStart,
+      end: phaseEnd,
+      hoursPerDay: Math.min(6, Math.max(0, Math.round(hours * 4) / 4)),
+      focus,
+    });
+  }
+  phases.sort((a, b) => a.start.localeCompare(b.start));
+  const deduped: PlanPhase[] = [];
+  for (const phase of phases) {
+    const prev = deduped[deduped.length - 1];
+    const phaseStart = prev && phase.start <= prev.end
+      ? new Date(Date.parse(`${prev.end}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)
+      : phase.start;
+    if (phase.end < phaseStart) continue;
+    deduped.push({ ...phase, start: phaseStart });
+  }
+  if (deduped.length === 0) return null;
+  const explanation = typeof data.explanation === 'string'
+    ? data.explanation.trim().replace(/\s+/g, ' ').slice(0, 600)
+    : '';
+  return { phases: deduped, explanation };
+}
+
 // ---------------------------------------------------------------------------
 // Handler.
 // ---------------------------------------------------------------------------
@@ -443,7 +552,7 @@ export default async function handler(
   if (!validated) {
     res.status(400).json({
       error:
-        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, or predict-react), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
+        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, predict-react, or plan-personalize), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
     });
     return;
   }
@@ -478,6 +587,19 @@ export default async function handler(
       // provider flake into a reaction instead of a silently missing card.
       if (validated.mode !== 'predict-react') throw err;
       answer = await callProvider();
+    }
+    if (validated.mode === 'plan-personalize') {
+      let plan = parsePlan(answer, validated);
+      if (!plan) {
+        const retry = await callProvider();
+        plan = parsePlan(retry, validated);
+      }
+      if (!plan) {
+        res.status(502).json({ error: 'The tutor provider could not answer right now.' });
+        return;
+      }
+      res.status(200).json({ answer: plan.explanation, plan });
+      return;
     }
     if (validated.mode === 'grade') {
       let grade = parseGrade(answer);

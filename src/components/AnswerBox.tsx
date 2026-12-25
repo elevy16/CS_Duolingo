@@ -100,10 +100,14 @@ export function AnswerBox({
   value,
   onChange,
   placeholder,
+  micLabel = '🎤 Answer out loud',
+  hint = 'Say it in your own words. Short is fine.',
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  micLabel?: string;
+  hint?: string;
 }) {
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -348,12 +352,12 @@ export function AnswerBox({
           onClick={toggleMic}
           aria-pressed={listening}
         >
-          {listening ? '🔴 Listening… tap to stop' : '🎤 Answer out loud'}
+          {listening ? '🔴 Listening… tap to stop' : micLabel}
         </button>
         <span className="hint" aria-live="polite">
           {listening
             ? 'Words appear in italics while you talk, then settle. Tap the mic to finish.'
-            : 'Say it in your own words. Short is fine.'}
+            : hint}
         </span>
       </div>
       {micNote && <p className="hint">{micNote}</p>}

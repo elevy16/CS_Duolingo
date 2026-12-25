@@ -1,5 +1,7 @@
 import type { Card, Progress, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
+import { dailyQuestGoal, sanitizePlanPhases } from './planPhases';
+import type { PlanPhase } from './types';
 
 export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
@@ -53,6 +55,30 @@ export function setStudyHours(prev: Progress, hours: number): Progress {
   return p;
 }
 
+/** Apply AI-proposed phases after the learner confirms them. Phases are
+ * re-sanitized here so no caller can store an unvalidated plan. */
+export function setPlanPhases(
+  prev: Progress,
+  phases: PlanPhase[],
+  explanation = '',
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  p.planPhases = sanitizePlanPhases(phases, { mftDate: p.mftDate });
+  p.planExplanation = explanation.trim().slice(0, 600);
+  p.planCreatedOn = today;
+  return p;
+}
+
+/** Back to the default plan: one daily effort, 3-round quest. */
+export function clearPlanPhases(prev: Progress): Progress {
+  const p: Progress = structuredClone(prev);
+  p.planPhases = [];
+  p.planExplanation = '';
+  delete p.planCreatedOn;
+  return p;
+}
+
 export function skipMftSetup(prev: Progress): Progress {
   const p: Progress = structuredClone(prev);
   p.mftSetupSeen = true;
@@ -101,6 +127,8 @@ export function emptyProgress(): Progress {
     mftDate: null,
     mftSetupSeen: false,
     studyHoursPerDay: 1.5,
+    planPhases: [],
+    planExplanation: '',
   };
 }
 
@@ -162,10 +190,12 @@ export function recordRound(p: Progress, today = todayISO()): void {
   applyStreakFreezes(p, today);
   p.roundsByDay[today] = (p.roundsByDay[today] ?? 0) + 1;
   if (!p.activeDays.includes(today)) p.activeDays.push(today);
-  if (p.roundsByDay[today] === DAILY_ROUND_GOAL) {
+  if (p.roundsByDay[today] === dailyQuestGoal(p.planPhases, today, p.planCreatedOn)) {
     // Quest just completed. Every 7 quest-complete days earns a freeze.
-    const questDays = Object.values(p.roundsByDay).filter(
-      (n) => n >= DAILY_ROUND_GOAL,
+    // Days before a personalized plan was applied keep the default goal,
+    // so applying a light phase never retroactively earns freezes.
+    const questDays = Object.entries(p.roundsByDay).filter(
+      ([day, n]) => n >= dailyQuestGoal(p.planPhases, day, p.planCreatedOn),
     ).length;
     const milestones = Math.floor(questDays / QUEST_DAYS_PER_FREEZE);
     if (milestones > p.freezeMilestonesAwarded) {
@@ -713,6 +743,12 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.studyHoursPerDay = [1, 1.5, 2].includes(raw.studyHoursPerDay ?? 0)
     ? raw.studyHoursPerDay
     : 1.5;
+  migrated.planPhases = sanitizePlanPhases(raw.planPhases, {
+    mftDate: migrated.mftDate,
+  });
+  migrated.planExplanation =
+    typeof raw.planExplanation === 'string' ? raw.planExplanation.slice(0, 600) : '';
+  migrated.planCreatedOn = isISODate(raw.planCreatedOn) ? raw.planCreatedOn : undefined;
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;

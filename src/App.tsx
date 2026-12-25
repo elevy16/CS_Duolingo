@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicsInUnit, topicById, units } from './data/curriculum';
 import { audienceLabel, mftCurriculum, topicTags, topicsForPath, type PathMode } from './data/tags';
-import type { Chunk, Progress, Topic, Unit } from './lib/types';
+import type { Chunk, PlanFocus, PlanPhase, Progress, Topic, Unit } from './lib/types';
 import {
-  DAILY_ROUND_GOAL,
   chunksDoneCount,
   completeChunk,
   currentTopic,
@@ -38,8 +37,14 @@ import {
   setMftDate,
   skipMftSetup,
   setStudyHours,
+  setPlanPhases,
+  clearPlanPhases,
 } from './lib/progress';
-import { countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
+import { bufferLabel, countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
+import { chunksPerDayForHours, dailyQuestGoal, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { personalizePlan } from './lib/tutor';
+import { mftGapAdvice, type BehindHole } from './lib/mftGap';
+import { AnswerBox } from './components/AnswerBox';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
@@ -249,6 +254,8 @@ export default function App() {
   );
   const mixed = useMemo(() => mixedReviewTopic(progress, topics), [progress]);
   const rounds = roundsToday(progress);
+  const questGoal = dailyQuestGoal(progress.planPhases, todayISO(), progress.planCreatedOn);
+  const todayPhase = phaseForDate(progress.planPhases, todayISO());
   const hearts = heartsToday(progress);
   const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
   const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
@@ -291,7 +298,7 @@ export default function App() {
     if (
       !wasDone &&
       (isTopicComplete(next, topic) ||
-        (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL))
+        (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal))
     ) {
       fireConfetti();
     }
@@ -368,7 +375,7 @@ export default function App() {
             const graded = gradeReview(progress, topic, true);
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
-            if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
+            if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
             setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
             setView({ name: 'home' });
           }}
@@ -379,7 +386,7 @@ export default function App() {
             const graded = gradeReview(progress, topic, false);
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
-            if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
+            if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
             setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
             setView({ name: 'home' });
           }}
@@ -399,7 +406,7 @@ export default function App() {
         onFinish={(results) => {
           const next = gradeDeckSession(progress, results);
           setProgress(next);
-          if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti();
+          if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
           const got = results.filter((r) => r.gotIt).length;
           setCelebration(
             results.length === 0
@@ -552,20 +559,20 @@ export default function App() {
   if (view.name === 'coding') {
     return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))}
-      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); }} />;
+      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); }} />;
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
+      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation,patternId)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,patternId,day:todayISO()}))} />;
   }
   if (view.name === 'fake-student') {
     return <FakeStudent progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
+      onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'glossary') {
     return <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />;
@@ -604,6 +611,14 @@ export default function App() {
         onExit={() => setView({ name: 'home' })}
         onSetDate={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(date ? `MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}` : 'MFT date cleared. No clock running.'); }}
         onSetEffort={(hours) => setProgress((p) => setStudyHours(p, hours))}
+        onApplyPlan={(phases, explanation) => {
+          setProgress((p) => setPlanPhases(p, phases, explanation));
+          setCelebration('Personalized plan applied. Today\'s quest now follows your phases.');
+        }}
+        onClearPlan={() => {
+          setProgress((p) => clearPlanPhases(p));
+          setCelebration('Back to the default plan.');
+        }}
       />
     );
   }
@@ -833,12 +848,19 @@ export default function App() {
                 <span title="Experience points">⭐ {progress.xp} XP</span>
               </div>
             </div>
-            <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
-              {Array.from({ length: DAILY_ROUND_GOAL }, (_, i) => (
+            <div className="quest-bars" aria-label={`${rounds} of ${questGoal} rounds done`}>
+              {Array.from({ length: questGoal }, (_, i) => (
                 <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
               ))}
             </div>
-            {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
+            {rounds >= questGoal && <p className="quest-complete">Quest complete</p>}
+            {todayPhase && (
+              <p className="quest-phase">
+                {todayPhase.label} · {todayPhase.hoursPerDay} hrs · about{' '}
+                {chunksPerDayForHours(todayPhase.hoursPerDay)[0]}–
+                {chunksPerDayForHours(todayPhase.hoursPerDay)[1]} chunks today
+              </p>
+            )}
             {countdownLabel(progress) && (
               <p className="mft-countdown">🗓 {countdownLabel(progress)}</p>
             )}
@@ -1089,36 +1111,46 @@ function MftCurriculum({
   });
   const totalTopics = groups.reduce((n, g) => n + g.topics.length, 0);
   const totalBanked = groups.reduce((n, g) => n + g.bankedCount, 0);
-  // Weakest heavily-tested category: among the big four (roughly 15%+ of
-  // the test each), the lowest chunk completion, heavier category winning
-  // ties. That is where final-week time earns the most points.
-  const heavy = groups.filter((g) => g.weightMid >= 15);
-  const weakest = heavy
-    .filter((g) => g.pct < 1)
-    .sort((a, b) => a.pct - b.pct || b.weightMid - a.weightMid)[0];
+  const totalChunks = groups.reduce((n, g) => n + g.chunksTotal, 0);
+  const doneChunks = groups.reduce((n, g) => n + g.chunksDone, 0);
+  // Path position: she learns in path order, so a least-covered category
+  // early on is just later material. Only holes BEHIND her position, a
+  // mostly-done path, or final-week triage earn gap advice.
+  const current = currentTopic(progress, topics);
+  const currentIndex = current ? topics.findIndex((t) => t.id === current.id) : topics.length;
+  const behindHoles: BehindHole[] = topics
+    .slice(0, currentIndex)
+    .filter((t) => topicTags[t.id]?.audience !== 'interview')
+    .flatMap((t): BehindHole[] => {
+      const tp = progress.topics[t.id];
+      if (tp?.shaky) return [{ topicTitle: t.short, category: topicTags[t.id].ets, kind: 'shaky' }];
+      if (!isTopicComplete(progress, t)) {
+        return [{ topicTitle: t.short, category: topicTags[t.id].ets, kind: 'skipped' }];
+      }
+      return [];
+    });
+  const advice = mftGapAdvice({
+    groups,
+    overallPct: totalChunks ? doneChunks / totalChunks : 0,
+    bankedTopics: totalBanked,
+    totalTopics,
+    daysLeft: progress.mftDate ? Math.round((new Date(progress.mftDate).getTime() - new Date(todayISO()).getTime()) / 86400000) : null,
+    behindHoles,
+    currentTopicTitle: current?.short ?? null,
+  });
+  const openCategory = advice.kind === 'gap' ? advice.category : groups[0]?.category;
   return (
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>MFT Curriculum</h2>
       <p className="lesson-text">
-        The whole Major Field Test map, heaviest category first. This is a
-        coverage checklist, not a learning order: learn on the path, then
-        walk these categories before the test to find gaps. Interview-only
-        topics are not MFT material, so they do not appear here.
+        Coverage map, heaviest category first. Learn on the path; use this
+        as a checklist near the test. {totalBanked} of {totalTopics} topics banked.
       </p>
-      <p className="lesson-text">
-        {totalBanked} of {totalTopics} MFT topics banked.
-      </p>
-      {weakest && (
-        <p className="banner weakest-category">
-          Biggest gap worth closing: <strong>{weakest.category}</strong> ({weakest.weight}),
-          at {weakest.chunksDone} of {weakest.chunksTotal} chunks. Among the
-          heavily tested categories, this is your least covered.
-        </p>
-      )}
+      <p className="banner weakest-category">{advice.message}</p>
       <div className="mft-curriculum">
-        {groups.map((group, i) => (
-          <details key={group.category} className="mft-category" open={weakest?.category === group.category || i === 0}>
+        {groups.map((group) => (
+          <details key={group.category} className="mft-category" open={openCategory === group.category}>
             <summary className="mft-category-summary">
               <span className="mft-category-head">
                 <span className="mft-category-name">{group.category}</span>
@@ -1679,25 +1711,35 @@ function MftSetupCard({
 }
 
 /**
- * Your plan: gentle analytics. Remaining work as an honest time range, a
- * effort-level finish projections with review buffer, progress by path and by
- * ETS category, and the date itself, editable. Framing stays calm: slack
- * is named when it exists, and a heavy full-curriculum pace points at the
- * minimum-effective core instead of panicking.
+ * Your plan: neat summary first, honest math one tap down, and an
+ * optional AI-personalized phase plan. The AI only proposes; nothing
+ * applies until she confirms the phases, and resetting to the default
+ * plan is always one tap. Applied phases drive today's quest target,
+ * chunks-per-day, and the finish projection.
  */
 function YourPlan({
   progress,
   onExit,
   onSetDate,
   onSetEffort,
+  onApplyPlan,
+  onClearPlan,
 }: {
   progress: Progress;
   onExit: () => void;
   onSetDate: (date: string | null) => void;
   onSetEffort: (hours: number) => void;
+  onApplyPlan: (phases: PlanPhase[], explanation: string) => void;
+  onClearPlan: () => void;
 }) {
   const plan = planAnalytics(progress, topics);
   const [date, setDate] = useState(progress.mftDate ?? '');
+  const [note, setNote] = useState('');
+  const [proposal, setProposal] = useState<PlanProposal | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [planError, setPlanError] = useState('');
+  const [editing, setEditing] = useState(false);
+
   const interviewTopics = topicsForPath(topics, 'interview');
   const interviewDone = interviewTopics.reduce(
     (n, t) => n + chunksDoneCount(progress, t),
@@ -1712,59 +1754,78 @@ function YourPlan({
     );
     return { ...group, chunksTotal, chunksDone, pct: chunksTotal ? chunksDone / chunksTotal : 0 };
   });
+
+  const askAi = async () => {
+    setAsking(true);
+    setPlanError('');
+    const res = await personalizePlan(note, {
+      today: todayISO(),
+      mftDate: plan.mftDate,
+      remainingChunks: plan.remainingChunks,
+      remainingHours: plan.remainingHours,
+      defaultHoursPerDay: plan.effort,
+    });
+    setAsking(false);
+    if (res.proposal) {
+      setProposal(res.proposal);
+      setEditing(false);
+    } else {
+      setPlanError(res.error ?? 'The AI tutor could not propose a plan just now.');
+    }
+  };
+
+  const updateProposalPhase = (index: number, patch: Partial<PlanPhase>) => {
+    setProposal((prev) =>
+      prev
+        ? { ...prev, phases: prev.phases.map((p, i) => (i === index ? { ...p, ...patch } : p)) }
+        : prev,
+    );
+  };
+
+  const applyProposal = () => {
+    if (!proposal) return;
+    const phases = sanitizePlanPhases(proposal.phases, {
+      today: todayISO(),
+      mftDate: plan.mftDate,
+    });
+    if (phases.length === 0) {
+      setPlanError('Those phases do not form a usable plan. Check the dates and hours.');
+      return;
+    }
+    onApplyPlan(phases, proposal.explanation);
+    setProposal(null);
+    setNote('');
+    setEditing(false);
+  };
+
+  const phaseRow = (phase: PlanPhase, today: boolean) => (
+    <li key={`${phase.start}-${phase.label}`} className={today ? 'phase-row today' : 'phase-row'}>
+      <div className="phase-main">
+        <span className="phase-label">{phase.label}</span>
+        {today && <span className="phase-today-chip">today</span>}
+        <span className={`phase-focus focus-${phase.focus}`}>{phase.focus}</span>
+      </div>
+      <div className="phase-meta">
+        {formatMftDate(phase.start)} – {formatMftDate(phase.end)} · {phase.hoursPerDay} hrs/day ·{' '}
+        about {chunksPerDayForHours(phase.hoursPerDay)[0]}–
+        {chunksPerDayForHours(phase.hoursPerDay)[1]} chunks/day
+      </div>
+    </li>
+  );
+
+  const exampleChips = [
+    'Lighter until my biology final on Dec 29, then heavier until my SpaceX interview on Jan 4, then stay heavy before the MFT.',
+    'Light on weekdays, heavier on Sundays.',
+    'Almost nothing this week, then 2.5 hours a day until the MFT.',
+  ];
+
   return (
-    <main className="page">
+    <main className="page plan-page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Your plan</h2>
-      <p className="lesson-text">{plan.framing}</p>
+      <p className="plan-headline">{plan.headline}</p>
 
-      <section className="plan-card" aria-label="MFT date">
-        <h3>Your MFT date</h3>
-        {plan.mftDate ? (
-          <p className="lesson-text">
-            🗓 {formatMftDate(plan.mftDate)}
-            {plan.daysLeft !== null && plan.daysLeft > 0
-              ? ` · ${plan.daysLeft} days from now to study, review, and simulate.`
-              : plan.daysLeft === 0
-                ? ' · That is today. Light review only.'
-                : ' · That date has passed. Set a new one if you are retaking or planning ahead.'}
-          </p>
-        ) : (
-          <p className="lesson-text">
-            No date set yet. Add one and this page will show your finish projection
-            and review buffer. Until then, there is no clock running.
-          </p>
-        )}
-        <div className="mft-setup-row">
-          <label className="mft-date-label">
-            Planned MFT date
-            <input
-              type="date"
-              className="mft-date-input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
-          <button
-            className="primary mft-setup-save"
-            disabled={!date || date === progress.mftDate}
-            onClick={() => onSetDate(date)}
-          >
-            Save date
-          </button>
-          {progress.mftDate && (
-            <button
-              className="secondary mft-setup-skip"
-              onClick={() => { setDate(''); onSetDate(null); }}
-            >
-              Clear date
-            </button>
-          )}
-        </div>
-      </section>
-
-      <section className="plan-card" aria-label="Remaining work and pace">
-        <h3>The remaining work, honestly</h3>
+      <section className="plan-card" aria-label="Plan summary">
         <div className="plan-stats">
           <div className="plan-stat">
             <span className="plan-stat-value">{plan.remainingChunks}</span>
@@ -1772,77 +1833,286 @@ function YourPlan({
           </div>
           <div className="plan-stat">
             <span className="plan-stat-value">
-              {plan.remainingHours[0]}–{plan.remainingHours[1]} hrs
+              {Math.round(plan.remainingHours[0])}–{Math.round(plan.remainingHours[1])} hrs
             </span>
-            <span className="plan-stat-label">total, at 3–5 min a chunk</span>
+            <span className="plan-stat-label">estimated total work</span>
           </div>
           <div className="plan-stat">
             <span className="plan-stat-value">
-              {formatMftDate(plan.projection.finishWindow[1])}
+              {formatMftDate(plan.projection.finishWindow[0]).replace(/, \d{4}$/, '')}–
+              {formatMftDate(plan.projection.finishWindow[1]).replace(/, \d{4}$/, '')}
             </span>
             <span className="plan-stat-label">
-              projected finish at {plan.effort} hrs/day, possibly as early as{' '}
-              {formatMftDate(plan.projection.finishWindow[0])}
+              projected finish{plan.personalized ? ' on your phases' : ` at ${plan.effort} hrs/day`}
             </span>
           </div>
           <div className="plan-stat">
-            <span className="plan-stat-value">
-              {plan.projection.bufferDays
-                ? `${plan.projection.bufferDays[0]}–${plan.projection.bufferDays[1]} days`
-                : '—'}
+            <span className="plan-stat-value plan-stat-buffer">
+              {plan.projection.bufferDays ? bufferLabel(plan.projection.bufferDays) : '—'}
             </span>
             <span className="plan-stat-label">
               {plan.projection.bufferDays
-                ? 'buffer before your MFT for review and simulation'
+                ? 'before your MFT'
                 : 'set a date to see your review buffer'}
             </span>
           </div>
         </div>
-        <p className="lesson-text">
-          Pick a daily effort and the projection updates. Reviews ride along
-          inside it: passing a teach-back starts spaced review, capped at
-          three a day, so retention is built in rather than added on top.
-        </p>
-        <div className="effort-row" role="group" aria-label="Daily study effort">
-          {plan.projections.map((proj) => (
+        <details className="plan-details">
+          <summary>How the math works</summary>
+          <p className="lesson-text">{plan.framing}</p>
+          <p className="hint">
+            Estimates use 3–5 minutes a chunk. Reviews ride along inside the
+            hours: passing a teach-back starts spaced review, capped at three
+            a day, so retention is built in rather than added on top.
+          </p>
+        </details>
+      </section>
+
+      <section className="plan-card" aria-label="MFT date">
+        <div className="plan-date-row">
+          <div className="plan-date-copy">
+            <h3>MFT date</h3>
+            <p className="hint">
+              {plan.mftDate
+                ? `🗓 ${formatMftDate(plan.mftDate)}${plan.daysLeft !== null && plan.daysLeft > 0 ? ` · ${plan.daysLeft} days to study, review, and simulate` : plan.daysLeft === 0 ? ' · today, light review only' : ' · date passed'}`
+                : 'No date set. Add one to see your finish projection and buffer.'}
+            </p>
+          </div>
+          <div className="plan-date-controls">
+            <input
+              type="date"
+              className="mft-date-input"
+              aria-label="Planned MFT date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
             <button
-              key={proj.hoursPerDay}
-              className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
-              aria-pressed={proj.hoursPerDay === plan.effort}
-              onClick={() => onSetEffort(proj.hoursPerDay)}
+              className="primary mft-setup-save"
+              disabled={!date || date === progress.mftDate}
+              onClick={() => onSetDate(date)}
             >
-              <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
-              <span className="effort-sub">
-                ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
-                {formatMftDate(proj.finishWindow[1])}
-                {proj.bufferDays
-                  ? ` · ${proj.bufferDays[0]}–${proj.bufferDays[1]} buffer days`
-                  : ''}
-              </span>
+              Save
             </button>
-          ))}
+            {progress.mftDate && (
+              <button
+                className="link-button plan-clear-date"
+                onClick={() => { setDate(''); onSetDate(null); }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
+      <section className="plan-card" aria-label="Personalize with AI">
+        <h3>Personalize with AI <span className="plan-optional">optional</span></h3>
+        {plan.personalized && !proposal && !editing ? (
+          <>
+            {progress.planExplanation && (
+              <p className="lesson-text">{progress.planExplanation}</p>
+            )}
+            <ul className="phase-list">
+              {plan.phases.map((phase) =>
+                phaseRow(phase, plan.currentPhase?.start === phase.start),
+              )}
+            </ul>
+            <p className="hint">
+              Today&apos;s quest finish line is {plan.todayTarget.questRounds} rounds
+              {plan.currentPhase
+                ? `, and the chunk target is about ${plan.todayTarget.chunksPerDay[0]}–${plan.todayTarget.chunksPerDay[1]} chunks at ${plan.todayTarget.hoursPerDay} hrs.`
+                : ' at the default pace today.'}
+            </p>
+            <div className="button-row">
+              <button className="secondary" onClick={() => setEditing(true)}>
+                Edit with AI
+              </button>
+              <button className="secondary" onClick={onClearPlan}>
+                Reset to default plan
+              </button>
+            </div>
+          </>
+        ) : proposal ? (
+          <>
+            <p className="lesson-text">
+              {proposal.explanation || 'Here is the proposed plan. Check it before applying.'}
+            </p>
+            <ul className="phase-list">
+              {proposal.phases.map((phase, i) => (
+                <li key={`${phase.start}-${i}`} className="phase-row phase-edit-row">
+                  <input
+                    className="phase-edit-label"
+                    aria-label={`Phase ${i + 1} label`}
+                    value={phase.label}
+                    maxLength={60}
+                    onChange={(e) => updateProposalPhase(i, { label: e.target.value })}
+                  />
+                  <div className="phase-edit-grid">
+                    <label>
+                      From
+                      <input
+                        type="date"
+                        value={phase.start}
+                        onChange={(e) => updateProposalPhase(i, { start: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      To
+                      <input
+                        type="date"
+                        value={phase.end}
+                        onChange={(e) => updateProposalPhase(i, { end: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Hrs/day
+                      <input
+                        type="number"
+                        min={0}
+                        max={6}
+                        step={0.25}
+                        value={phase.hoursPerDay}
+                        onChange={(e) =>
+                          updateProposalPhase(i, { hoursPerDay: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Focus
+                      <select
+                        value={phase.focus}
+                        onChange={(e) =>
+                          updateProposalPhase(i, { focus: e.target.value as PlanFocus })
+                        }
+                      >
+                        <option value="light">light</option>
+                        <option value="balanced">balanced</option>
+                        <option value="interview">interview</option>
+                        <option value="mft">mft</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p className="hint">
+                    About {chunksPerDayForHours(phase.hoursPerDay)[0]}–
+                    {chunksPerDayForHours(phase.hoursPerDay)[1]} chunks/day
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {planError && <p className="hint plan-error">{planError}</p>}
+            <div className="button-row">
+              <button className="primary" onClick={applyProposal}>Apply this plan</button>
+              <button
+                className="secondary"
+                onClick={() => { setProposal(null); setEditing(true); }}
+              >
+                Edit description
+              </button>
+              <button
+                className="secondary"
+                onClick={() => { setProposal(null); setEditing(false); setPlanError(''); }}
+              >
+                Discard
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="lesson-text">
+              Describe your real schedule and the AI will propose dated phases,
+              light stretches and heavy stretches, for you to confirm. Nothing
+              changes until you apply it.
+            </p>
+            <div className="plan-chips">
+              {exampleChips.map((chip) => (
+                <button key={chip} className="plan-chip" onClick={() => setNote(chip)}>
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <AnswerBox
+              value={note}
+              onChange={setNote}
+              placeholder="For example: lighter until Dec 29, heavier Dec 29 to Jan 4, stay heavy before the MFT…"
+              micLabel="🎤 Describe it out loud"
+              hint="Type or talk. Dates and events help."
+            />
+            {planError && <p className="hint plan-error">{planError}</p>}
+            <div className="button-row">
+              <button
+                className="primary"
+                disabled={!note.trim() || asking}
+                onClick={askAi}
+              >
+                {asking ? 'Asking the AI…' : 'Propose phases with AI'}
+              </button>
+              {plan.personalized && (
+                <button className="secondary" onClick={() => setEditing(false)}>
+                  Keep current plan
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      {!plan.personalized && (
+        <section className="plan-card" aria-label="Daily effort">
+          <h3>Daily effort</h3>
+          <div className="effort-row" role="group" aria-label="Daily study effort">
+            {plan.projections.map((proj) => (
+              <button
+                key={proj.hoursPerDay}
+                className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
+                aria-pressed={proj.hoursPerDay === plan.effort}
+                onClick={() => onSetEffort(proj.hoursPerDay)}
+              >
+                <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
+                <span className="effort-sub">
+                  ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
+                  {formatMftDate(proj.finishWindow[1])}
+                  {proj.bufferDays ? ` · ${bufferLabel(proj.bufferDays)}` : ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="plan-card" aria-label="Progress by path">
         <h3>Where you stand</h3>
-        <p className="lesson-text">
-          Interview Path: {interviewDone} of {interviewTotal} chunks done.
-          MFT-only material still ahead: {mftOnlyRemaining(progress, topics)}{' '}
-          chunks, which naturally come after the interview core. Overall:{' '}
-          {plan.doneChunks} of {plan.totalChunks} segments green, and green
-          only ever means a chunk you actually finished.
-        </p>
-        <p className="lesson-text">
-          🔥 {plan.streakDays}-day streak
-          {plan.bossBest
-            ? ` · Boss level best ${plan.bossBest.score} of ${plan.bossBest.total}`
-            : ' · Boss level unlocks at 4 banked topics'}
-          {plan.simulationsDone > 0
-            ? ` · ${plan.simulationsDone} timed simulation${plan.simulationsDone === 1 ? '' : 's'} done`
-            : ''}
-          .
-        </p>
+        <div className="plan-standing">
+          <div className="plan-standing-row">
+            <span>Interview Path</span>
+            <strong>{interviewDone}/{interviewTotal} chunks</strong>
+          </div>
+          <div className="plan-standing-row">
+            <span>MFT-only ahead</span>
+            <strong>{mftOnlyRemaining(progress, topics)} chunks</strong>
+          </div>
+          <div className="plan-standing-row">
+            <span>Overall green</span>
+            <strong>{plan.doneChunks}/{plan.totalChunks}</strong>
+          </div>
+          <div className="plan-standing-row">
+            <span>Streak</span>
+            <strong>🔥 {plan.streakDays} days</strong>
+          </div>
+          <div className="plan-standing-row">
+            <span>Boss level</span>
+            <strong>
+              {plan.bossBest
+                ? `best ${plan.bossBest.score}/${plan.bossBest.total}`
+                : 'unlocks at 4 banked topics'}
+            </strong>
+          </div>
+          {plan.simulationsDone > 0 && (
+            <div className="plan-standing-row">
+              <span>Timed simulations</span>
+              <strong>{plan.simulationsDone} done</strong>
+            </div>
+          )}
+        </div>
         <div className="mft-curriculum">
           {groups.map((group) => (
             <div key={group.category} className="mft-category plan-category">

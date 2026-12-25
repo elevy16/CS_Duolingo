@@ -8,6 +8,7 @@ import {
   reactToPrediction,
   DEFAULT_TUTOR_ENDPOINT,
   gradeAnswer,
+  personalizePlan,
   isTutorConfigured,
   parseGrade,
   tutorEndpoint,
@@ -317,5 +318,63 @@ describe('predict-first reaction (never graded)', () => {
     const res = await askTutor({ ...predictReq, mode: 'predict-react' }, { endpoint: '' });
     expect(res.source).toBe('fallback');
     expect(res.answer).toBe('');
+  });
+});
+
+describe('personalized plan proposal', () => {
+  const context = {
+    today: '2026-12-25',
+    mftDate: '2027-01-14',
+    remainingChunks: 401,
+    remainingHours: [20.1, 33.4] as [number, number],
+    defaultHoursPerDay: 1.5,
+  };
+  const note =
+    'Lighter until my biology final on Dec 29, then heavier until my SpaceX interview on Jan 4, then stay heavy before the MFT.';
+
+  it('posts only the note and aggregate plan facts, parses phases', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        answer: 'Light, then heavy.',
+        plan: {
+          explanation: 'Light until biology, heavy after.',
+          phases: [
+            { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' },
+            { label: 'Heavy before SpaceX interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
+            { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' },
+          ],
+        },
+      }),
+    );
+    const res = await personalizePlan(note, context, { endpoint: ENDPOINT, fetchFn });
+    expect(res.source).toBe('ai');
+    expect(res.proposal?.phases).toHaveLength(3);
+    expect(res.proposal?.phases[0].hoursPerDay).toBe(0.5);
+    const body = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
+    expect(body.mode).toBe('plan-personalize');
+    expect(body.learnerAnswer).toBe(note);
+    expect(body.planContext).toEqual(context);
+    expect(body).not.toHaveProperty('progress');
+  });
+
+  it('falls back honestly with no endpoint or unusable reply', async () => {
+    const fetchFn = vi.fn<typeof fetch>();
+    const noEndpoint = await personalizePlan(note, context, { endpoint: '', fetchFn });
+    expect(noEndpoint.proposal).toBeNull();
+    expect(noEndpoint.error).toContain('default plan');
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    const bad = await personalizePlan(note, context, {
+      endpoint: ENDPOINT,
+      fetchFn: vi.fn<typeof fetch>(async () => jsonResponse({ answer: 'prose' })),
+    });
+    expect(bad.proposal).toBeNull();
+    expect(bad.error).toContain('nothing changed');
+  });
+
+  it('server prompt carries plan guardrails', () => {
+    expect(tutorApiSource).toContain('plan-personalize');
+    expect(tutorApiSource).toContain('Never invent progress');
+    expect(tutorApiSource).toContain('Never exceed 6 hours a day');
   });
 });

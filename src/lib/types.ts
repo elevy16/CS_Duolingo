@@ -106,6 +106,20 @@ export interface CodingReview {
   lastDone: string;
 }
 
+export type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
+
+/** One dated stretch of a personalized study plan. Dates are inclusive. */
+export interface PlanPhase {
+  label: string;
+  /** Inclusive ISO start day, YYYY-MM-DD. */
+  start: string;
+  /** Inclusive ISO end day, YYYY-MM-DD. */
+  end: string;
+  /** Planned study hours per day in this phase, 0 to 6. */
+  hoursPerDay: number;
+  focus: PlanFocus;
+}
+
 export interface Progress {
   version: 2;
   xp: number;
@@ -149,4 +163,10 @@ export interface Progress {
   mftSetupSeen?: boolean;
   /** Chosen daily study effort in hours, for plan projections. */
   studyHoursPerDay?: number;
+  /** Optional AI-personalized study phases; absent means the default plan. */
+  planPhases?: PlanPhase[];
+  /** Short explanation that came with the personalized phases. */
+  planExplanation?: string;
+  /** ISO day the personalized plan was applied. */
+  planCreatedOn?: string;
 }

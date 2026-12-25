@@ -11,6 +11,8 @@ import {
   parseProgressImport,
   setMftDate,
   setStudyHours,
+  setPlanPhases,
+  clearPlanPhases,
   skipMftSetup,
 } from './progress';
 import { countdownLabel, planAnalytics, shouldShowMftSetup } from './plan';
@@ -126,5 +128,70 @@ describe('plan analytics pacing math', () => {
     expect(plan.projection.bufferDays).toBeNull();
     expect(plan.remainingHours).toEqual([20.1, 33.5]);
     expect(plan.framing).toContain('hours');
+  });
+});
+
+describe('personalized phase plan', () => {
+  const phases = [
+    { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' as const },
+    { label: 'Heavy before SpaceX interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' as const },
+    { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' as const },
+  ];
+
+  it('drives today target, quest, projection, and survives export/import', () => {
+    let p = setMftDate(emptyProgress(), '2027-01-14');
+    p = setPlanPhases(p, phases, 'Light, then heavy.', '2026-12-25');
+    const plan = planAnalytics(p, topics, '2026-12-25');
+    expect(plan.personalized).toBe(true);
+    expect(plan.currentPhase?.label).toContain('biology');
+    expect(plan.todayTarget.hoursPerDay).toBe(0.5);
+    expect(plan.todayTarget.chunksPerDay).toEqual([6, 10]);
+    expect(plan.todayTarget.questRounds).toBe(2);
+    expect(plan.phaseProjection?.finishesByMft).toBe(true);
+    expect(plan.framing).toContain('Your phases work');
+    expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
+
+    const heavy = planAnalytics(p, topics, '2027-01-01');
+    expect(heavy.todayTarget.questRounds).toBe(4);
+    expect(heavy.todayTarget.chunksPerDay).toEqual([30, 50]);
+
+    const roundTripped = parseProgressImport(exportProgress(p));
+    expect(roundTripped.planPhases).toEqual(phases);
+    expect(roundTripped.planExplanation).toBe('Light, then heavy.');
+
+    const cleared = clearPlanPhases(p);
+    expect(cleared.planPhases).toEqual([]);
+    expect(planAnalytics(cleared, topics, '2026-12-25').personalized).toBe(false);
+    expect(planAnalytics(cleared, topics, '2026-12-25').todayTarget.questRounds).toBe(3);
+  });
+
+  it('migration sanitizes stored phases and defaults legacy progress', () => {
+    const legacy = { ...emptyProgress() } as Record<string, unknown>;
+    delete legacy.planPhases;
+    expect(migrateProgress(legacy).planPhases).toEqual([]);
+    const dirty = migrateProgress({
+      ...emptyProgress(),
+      mftDate: '2027-01-14',
+      planPhases: [
+        { label: 'Wild', start: '2026-12-25', end: '2027-03-01', hoursPerDay: 40, focus: 'nope' },
+        { label: 'Bad', start: 'x', end: 'y', hoursPerDay: 1, focus: 'mft' },
+      ],
+    });
+    expect(dirty.planPhases).toHaveLength(1);
+    expect(dirty.planPhases![0].hoursPerDay).toBe(6);
+    expect(dirty.planPhases![0].end).toBe('2027-01-14');
+    expect(dirty.planPhases![0].focus).toBe('balanced');
+  });
+
+  it('insufficient phases get plain options, no guilt or red language', () => {
+    let p = setMftDate(emptyProgress(), '2027-01-14');
+    p = setPlanPhases(p, [
+      { label: 'Very light', start: '2026-12-25', end: '2027-01-13', hoursPerDay: 0.25, focus: 'light' },
+    ], '', '2026-12-25');
+    const plan = planAnalytics(p, topics, '2026-12-25');
+    expect(plan.phaseProjection?.finishesByMft).toBe(false);
+    expect(plan.framing).toContain('do not quite finish');
+    expect(plan.framing).toContain('options');
+    expect(plan.framing).not.toMatch(/guilt|behind|debt|alarm/i);
   });
 });

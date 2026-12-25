@@ -3,7 +3,8 @@
 This folder holds one optional piece: a small serverless function that lets
 the CS Duolingo app ask an AI tutor for hints, individualized grading
 (verdict, what was right, one fix, short model answer), feedback on teach-back /
-mock / teach-the-student answers, and explain-it-differently explanations.
+mock / teach-the-student answers, explain-it-differently explanations, and
+optional personalized study-plan phases.
 
 The app itself is a static GitHub Pages PWA and works fully without this.
 Anything shipped to the browser is public, so a provider API key can never
@@ -23,6 +24,13 @@ the attempt gate, in code before any provider call):
   asks exactly one follow-up question. It does not rewrite the answer.
 - **Explain differently** uses a new analogy at a simpler level, then maps
   it back onto the real concept.
+- **Plan-personalize** turns a learner's described constraints into
+  dated study phases (label, start, end, hours per day capped at 6,
+  focus) plus a short explanation, returned as structured JSON. It uses
+  only the aggregate plan facts sent with the request (today, MFT date,
+  remaining chunks/hours, default pace) and never invents progress. The
+  client re-validates and clamps every phase, and nothing applies until
+  the learner confirms in the UI.
 - **Predict-react** answers a predict-first guess in one or two sentences:
   it acknowledges the specific guess, says right / close / twist coming,
   and teases the lesson contrast without teaching the lesson. Guesses are
@@ -139,8 +147,9 @@ case no matter what.
   progress work fully offline and never leave the device through this.
 - When the tutor is asked, the app sends only the tutor request fields:
   mode, topic/chunk titles, the prompt, the learner's answer or question,
-  the hint level, and any lesson context passed in. No progress data, no
-  identity, nothing else.
+  the hint level, and any lesson context passed in. For plan-personalize
+  only, it also sends the learner's plan note and aggregate plan facts
+  (dates, remaining chunks/hours, default pace). No identity, nothing else.
 - That request goes to your own Vercel function, which forwards it to the
   one provider whose key you configured (Anthropic or OpenAI) and returns
   the answer. The function never logs learner answers.

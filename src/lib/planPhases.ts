@@ -1,0 +1,254 @@
+import type { PlanFocus, PlanPhase } from './types';
+
+/**
+ * Personalized study-plan phases: pure validation and pacing math.
+ *
+ * The AI only ever proposes phases. Everything it returns passes through
+ * sanitizePlanPhases before the learner even sees it as applicable, and
+ * again on apply/import, so a malformed or over-eager model response can
+ * never write nonsense into progress: hours are capped at a sane 0 to 6
+ * per day, dates must be real ISO days inside the planning window,
+ * phases are sorted and de-overlapped, and focus is one of four values.
+ * The AI cannot invent progress here because phases carry no progress.
+ */
+
+export const PLAN_FOCI: readonly PlanFocus[] = ['interview', 'mft', 'balanced', 'light'];
+export const MAX_PLAN_PHASES = 8;
+export const MAX_HOURS_PER_DAY = 6;
+/** Honest per-chunk time range, in minutes (mirrors plan.ts). */
+export const PHASE_MINUTES_PER_CHUNK: [number, number] = [3, 5];
+
+export interface PlanProposal {
+  phases: PlanPhase[];
+  explanation: string;
+}
+
+export interface SanitizeOptions {
+  /** Phases may not start before this ISO day (clamped up to it). */
+  today?: string;
+  /** Phases may not end after this ISO day (clamped down to it). */
+  mftDate?: string | null;
+}
+
+function isISODate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+}
+
+export function addDaysISO(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d + days);
+  const yy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+/** Whole days from a to b (b minus a); negative when b is earlier. */
+export function diffDaysISO(a: string, b: string): number {
+  const [ay, am, ad] = a.split('-').map(Number);
+  const [by, bm, bd] = b.split('-').map(Number);
+  return Math.round(
+    (new Date(by, bm - 1, bd).getTime() - new Date(ay, am - 1, ad).getTime()) / 86400000,
+  );
+}
+
+function cleanLabel(value: unknown, fallback: string): string {
+  const label = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  return (label || fallback).slice(0, 60);
+}
+
+function cleanHours(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return null;
+  // Quarter-hour steps, capped to a sane day. 0 is allowed: a planned
+  // rest stretch is a legitimate phase, it just adds no study minutes.
+  return Math.min(MAX_HOURS_PER_DAY, Math.max(0, Math.round(n * 4) / 4));
+}
+
+function cleanFocus(value: unknown): PlanFocus {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return (PLAN_FOCI as readonly string[]).includes(v) ? (v as PlanFocus) : 'balanced';
+}
+
+/**
+ * Validate and normalize raw phases from the AI, an import file, or the
+ * proposal editor. Invalid entries drop out; overlaps trim forward so no
+ * day is ever double-counted; the result is sorted and capped.
+ */
+export function sanitizePlanPhases(raw: unknown, options: SanitizeOptions = {}): PlanPhase[] {
+  if (!Array.isArray(raw)) return [];
+  const today = isISODate(options.today) ? options.today : null;
+  const horizon = isISODate(options.mftDate)
+    ? options.mftDate
+    : today
+      ? addDaysISO(today, 180)
+      : null;
+
+  const cleaned: PlanPhase[] = [];
+  for (const entry of raw.slice(0, MAX_PLAN_PHASES * 2)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Record<string, unknown>;
+    if (!isISODate(e.start) || !isISODate(e.end)) continue;
+    const hours = cleanHours(e.hoursPerDay);
+    if (hours === null) continue;
+    let start = e.start;
+    let end = e.end;
+    if (today && start < today) start = today;
+    if (horizon && end > horizon) end = horizon;
+    if (end < start) continue;
+    cleaned.push({
+      label: cleanLabel(e.label, 'Study phase'),
+      start,
+      end,
+      hoursPerDay: hours,
+      focus: cleanFocus(e.focus),
+    });
+  }
+
+  cleaned.sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
+  const result: PlanPhase[] = [];
+  for (const phase of cleaned) {
+    const prev = result[result.length - 1];
+    const start = prev && phase.start <= prev.end ? addDaysISO(prev.end, 1) : phase.start;
+    if (phase.end < start) continue;
+    result.push({ ...phase, start });
+    if (result.length >= MAX_PLAN_PHASES) break;
+  }
+  return result;
+}
+
+/** Parse an AI plan proposal payload; null when it is not usable. */
+export function parsePlanProposal(data: unknown, options: SanitizeOptions = {}): PlanProposal | null {
+  if (!data || typeof data !== 'object') return null;
+  const root = data as Record<string, unknown>;
+  const plan = (root.plan && typeof root.plan === 'object' ? root.plan : root) as Record<string, unknown>;
+  const phases = sanitizePlanPhases(plan.phases, options);
+  if (phases.length === 0) return null;
+  const explanation = typeof plan.explanation === 'string'
+    ? plan.explanation.trim().replace(/\s+/g, ' ').slice(0, 600)
+    : '';
+  return { phases, explanation };
+}
+
+/** The phase covering a day, or null on a gap/default day. */
+export function phaseForDate(phases: PlanPhase[] | undefined, day: string): PlanPhase | null {
+  if (!phases) return null;
+  return phases.find((p) => day >= p.start && day <= p.end) ?? null;
+}
+
+/** Chunks a day at this many hours, as a range from the per-chunk estimate. */
+export function chunksPerDayForHours(hoursPerDay: number): [number, number] {
+  const minutes = Math.max(0, hoursPerDay) * 60;
+  const [lo, hi] = PHASE_MINUTES_PER_CHUNK;
+  return [Math.floor(minutes / hi), Math.floor(minutes / lo)];
+}
+
+/**
+ * Daily quest finish line in rounds for a phase's hours. The quest is a
+ * finish line, not the whole study target (that is chunks per day), so it
+ * scales gently: a light phase asks 2 rounds, the default 3, a heavy
+ * phase 4 or 5. A planned rest day still asks 1 gentle round, never 0,
+ * so the streak habit survives without pretending rest is study.
+ */
+export function questRoundsForHours(hoursPerDay: number): number {
+  if (hoursPerDay <= 0) return 1;
+  if (hoursPerDay <= 0.75) return 2;
+  if (hoursPerDay <= 1.75) return 3;
+  if (hoursPerDay <= 2.75) return 4;
+  return 5;
+}
+
+/** Quest finish line for a day under a personalized plan (3 by default). */
+export function dailyQuestGoal(
+  phases: PlanPhase[] | undefined,
+  day: string,
+  planCreatedOn?: string,
+): number {
+  if (!phases?.length) return 3;
+  if (planCreatedOn && day < planCreatedOn) return 3;
+  const phase = phaseForDate(phases, day);
+  return phase ? questRoundsForHours(phase.hoursPerDay) : 3;
+}
+
+export interface PhaseProjection {
+  /** Projected finish window [earliest, latest] as ISO days. */
+  finishWindow: [string, string];
+  /** Study days from today until finishing, range. */
+  daysToFinish: [number, number];
+  /** Days between finishing and the MFT; negative means short. Null w/o date. */
+  bufferDays: [number, number] | null;
+  /** Total planned study hours from today through the last phase. */
+  plannedHours: number;
+  /** True when even the slow end of the estimate finishes by the MFT. */
+  finishesByMft: boolean | null;
+}
+
+/**
+ * Honest finish projection across phases. Each day contributes its
+ * phase's hours (gap days contribute the default effort). After the last
+ * phase ends, the projection continues at the last phase's pace, or the
+ * default effort when that pace is zero, so an insufficient plan still
+ * gets a real finish date instead of a shrug.
+ */
+export function projectPhases(
+  remainingChunks: number,
+  phases: PlanPhase[],
+  today: string,
+  mftDate: string | null,
+  defaultHours: number,
+): PhaseProjection {
+  const [lo, hi] = PHASE_MINUTES_PER_CHUNK;
+  const minutesNeeded: [number, number] = [remainingChunks * lo, remainingChunks * hi];
+  const lastPhase = phases[phases.length - 1];
+  const tailHours = lastPhase && lastPhase.hoursPerDay > 0 ? lastPhase.hoursPerDay : defaultHours;
+
+  const finishFor = (minutes: number): { day: string; days: number } => {
+    if (minutes <= 0) return { day: today, days: 0 };
+    let remaining = minutes;
+    for (let offset = 0; offset < 730; offset += 1) {
+      const day = addDaysISO(today, offset);
+      const phase = phaseForDate(phases, day);
+      const hours = phase
+        ? phase.hoursPerDay
+        : lastPhase && day > lastPhase.end
+          ? tailHours
+          : defaultHours;
+      remaining -= hours * 60;
+      if (remaining <= 0) return { day, days: offset + 1 };
+    }
+    return { day: addDaysISO(today, 730), days: 730 };
+  };
+
+  const fast = finishFor(minutesNeeded[0]);
+  const slow = finishFor(minutesNeeded[1]);
+
+  let plannedMinutes = 0;
+  if (lastPhase) {
+    for (let day = today; day <= lastPhase.end; day = addDaysISO(day, 1)) {
+      const phase = phaseForDate(phases, day);
+      plannedMinutes += (phase ? phase.hoursPerDay : defaultHours) * 60;
+    }
+  }
+
+  return {
+    finishWindow: [fast.day, slow.day],
+    daysToFinish: [fast.days, slow.days],
+    bufferDays: mftDate
+      ? [diffDaysISO(slow.day, mftDate), diffDaysISO(fast.day, mftDate)]
+      : null,
+    plannedHours: Math.round((plannedMinutes / 60) * 10) / 10,
+    finishesByMft: mftDate ? slow.day <= mftDate : null,
+  };
+}
+
+/** Plain-words buffer label; never a bare negative range. */
+export function bufferLabel(buffer: [number, number] | null): string {
+  if (!buffer) return 'Set a date to see your review buffer';
+  const [low, high] = buffer;
+  if (low >= 0) return `${low}–${high} days spare for review`;
+  if (high < 0) return `${Math.abs(high)}–${Math.abs(low)} days short of finishing`;
+  return `${Math.abs(low)} days short to ${high} days spare`;
+}

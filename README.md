@@ -76,12 +76,29 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows the remaining chunks as an honest hours range, finish-date
-  projections at 1, 1.5, and 2 hours of daily study, and the buffer left
-  before the test for reviews and timed simulations. Confidence through
-  clear math, not softening: the projections assume a real daily effort.
-  The chosen date also drives the spaced-review interval cap, so reviews
-  stay within a week until your test, then stretch normally.
+  menu shows a neat summary first (chunks left, estimated hours, finish
+  window, buffer in plain words) with the full math one tap down.
+  Confidence through clear math, not softening: the projections assume a
+  real daily effort. The chosen date also drives the spaced-review
+  interval cap, so reviews stay within a week until your test, then
+  stretch normally.
+- **Personalize the plan with AI, optionally.** In Your plan you can
+  describe your real schedule by typing or talking ("lighter until my
+  biology final on Dec 29, heavier before my interview on Jan 4, stay
+  heavy before the MFT") and the AI proposes dated phases with hours per
+  day and a focus. You review and can edit every phase before applying;
+  nothing changes until you confirm, and resetting to the default plan
+  is one tap. Applied phases drive today's quest finish line, the
+  chunks-per-day target, and the finish projection, which stays honest
+  when phases are not enough and names the options plainly. Only your
+  note and aggregate facts (dates, remaining chunks and hours) are sent,
+  and only when you tap ask.
+- **Stage-aware MFT gap advice.** The MFT Curriculum map does not call
+  later, unreached categories a "biggest gap" while you are learning in
+  path order. It shows a neutral coverage summary early, surfaces
+  skipped or shaky topics behind your position, and only names a
+  biggest gap when most of the path is done or in final-week triage
+  within 7 days of the MFT.
 - **A finish line, not a guilt ledger.** Three small rounds is a complete
   day. After that the app tells you stopping is fine; another round is
   optional, never owed. Hearts refill daily and running out never locks
