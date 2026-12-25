@@ -200,6 +200,14 @@ describe('desktop layout fixes', () => {
     expect(html).toContain('Review deck');
     expect(html).toContain('>Coding<');
     expect(html).toContain('>MFT sim<');
+    expect(html).toContain('>Mock<');
+    expect(html).toContain('>Boss<');
+    expect(html).toContain('>Teach<');
+    expect(html).toContain('>Glossary<');
+    // Boss starts locked for a new learner: banked count shown, chip disabled.
+    expect(html).toContain('0/4 banked');
+    // No confidence ranking anywhere on the home screen.
+    expect(html.toLowerCase()).not.toContain('confident');
     // Long labels that overflowed narrow phone columns are gone.
     expect(html).not.toContain('Coding patterns<');
     expect(html).not.toContain('MFT simulation<');

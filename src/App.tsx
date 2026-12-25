@@ -19,6 +19,9 @@ import {
   recordErrorRetest,
   recordSimulation,
   recordCoding,
+  recordMockInterview,
+  recordBoss,
+  recordFakeStudent,
   todayISO,
   exportProgress,
   parseProgressImport,
@@ -35,6 +38,8 @@ import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
 import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
+import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
+import { bossLockReason, learnedTopics } from './lib/learningModes';
 
 type View =
   | { name: 'home' }
@@ -46,7 +51,11 @@ type View =
   | { name: 'mixed' }
   | { name: 'errors' }
   | { name: 'coding' }
-  | { name: 'simulation' };
+  | { name: 'simulation' }
+  | { name: 'mock' }
+  | { name: 'boss' }
+  | { name: 'fake-student' }
+  | { name: 'glossary' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -453,6 +462,22 @@ export default function App() {
     return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))} />;
   }
+  if (view.name === 'mock') {
+    return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
+  }
+  if (view.name === 'boss') {
+    return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
+      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
+      onWrong={(topic,q,chosen,correct,explanation,patternId)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,patternId,day:todayISO()}))} />;
+  }
+  if (view.name === 'fake-student') {
+    return <FakeStudent progress={progress} onExit={() => setView({ name: 'home' })}
+      onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
+  }
+  if (view.name === 'glossary') {
+    return <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />;
+  }
   if (view.name === 'simulation') {
     return <Simulation onExit={() => setView({ name: 'home' })}
       onFinish={(score,total) => { setProgress((p)=>recordSimulation(p)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
@@ -609,6 +634,30 @@ export default function App() {
               <button className="secondary dashboard-chip" onClick={() => setView({ name: 'simulation' })}>
                 <span className="button-main">MFT sim</span>
                 <span className="button-sub">66 Q · 2 hr</span>
+              </button>
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mock' })}>
+                <span className="button-main">Mock</span>
+                <span className="button-sub">Interview</span>
+              </button>
+              <button
+                className="secondary dashboard-chip"
+                disabled={bossLockReason(progress, topics) !== null}
+                onClick={() => setView({ name: 'boss' })}
+              >
+                <span className="button-main">Boss</span>
+                <span className="button-sub">
+                  {bossLockReason(progress, topics)
+                    ? `${learnedTopics(progress, topics).length}/4 banked`
+                    : '20 Q · learned'}
+                </span>
+              </button>
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'fake-student' })}>
+                <span className="button-main">Teach</span>
+                <span className="button-sub">Fake student</span>
+              </button>
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'glossary' })}>
+                <span className="button-main">Glossary</span>
+                <span className="button-sub">Terms met</span>
               </button>
               {progress.errors.some((e) => !e.resolved) && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'errors' })}>
@@ -788,6 +837,7 @@ export default function App() {
                 </div>
               </div>
             )}
+            <TrapsView progress={progress} />
             {progress.errors.filter((e) => !e.resolved).length > 0 && (
               <>
                 <h4>Error log</h4>
@@ -1091,6 +1141,7 @@ function ErrorReview({ progress, onExit, onRetest }: {
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Error review</h2>
+      <TrapsView progress={progress} />
       <p className="hint">{index + 1} of {errors.length} · {error.topicTitle} · missed {error.day}. {laterDay ? 'A correct answer today clears it.' : 'Same-day practice only; it clears on a correct re-answer on a later day.'}</p>
       <p className="lesson-text prompt">{error.question}</p>
       <div className="choices">

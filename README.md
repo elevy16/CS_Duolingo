@@ -123,3 +123,34 @@ that clears only on a later day, review intervals capped at seven days
 before the MFT, a five-topic mixed round, rotating checkpoint questions,
 15 write-then-compare coding patterns, and a timed 66-question MFT
 simulation with an ETS-category breakdown.
+
+## Learning modes round
+
+Five modes train performance and retention, not just recognition:
+
+- **Mock interview.** One coding problem, a gentle elapsed timer, and the
+  order a real interview demands: talk the approach out loud first
+  (microphone with an editable transcript, typing fallback), then write
+  pseudocode, then compare against the model solution and honestly check
+  a six-item rubric (clarify, brute force, optimize, complexity, edge
+  cases, communication). Problems rotate and prefer topics already banked.
+  Finishing counts as one quest round.
+- **Error patterns.** Every question in the bank is tagged with a named
+  trap (off-by-one, order matters, growth rate and average versus worst
+  case, pointers and references, trace-it, missing precondition, choosing
+  the structure, paired terms swapped, state and timing, counting,
+  representation, definition check). The error log groups misses under
+  "Your traps" with what to check next time, and a pattern clears only
+  when its misses are re-answered correctly on a later day.
+- **Boss level.** Twenty mixed timed questions drawn only from banked
+  topics, with no topic labels, because recognizing what kind of problem
+  you are looking at is half the test. It stays locked until four topics
+  are banked, and ends with category and error-pattern breakdowns.
+- **Teach the fake student.** Scripted "but why not just..." follow-ups
+  for 18 core topics, answered out loud or typed, graded on the concepts
+  each question tests, with the model answer revealed only after a
+  genuine attempt.
+- **Growing glossary.** Terms appear only after they have actually been
+  met in a completed chunk or a topic's flashcards, in plain words,
+  searchable, grouped by level and topic. It grows with the learner
+  instead of overwhelming her.

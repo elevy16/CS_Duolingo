@@ -72,6 +72,8 @@ export interface ErrorEntry {
   explanation: string;
   day: string;
   resolved: boolean;
+  /** Named error pattern (see data/patterns.ts); derived when absent. */
+  patternId?: string;
   /** Last retest day; an error clears only on a correct later-day re-answer. */
   lastAttemptDay?: string;
 }
@@ -120,4 +122,14 @@ export interface Progress {
   simulationDays?: string[];
   /** Coding-pattern ids completed via write-then-compare. */
   codingDone?: Record<string, string>;
+  /** Mock-interview pattern id -> last ISO day completed, for rotation. */
+  mockInterviewDone?: Record<string, string>;
+  /** ISO days a mock interview counted as a quest round. */
+  mockInterviewDays?: string[];
+  /** ISO days a boss level was completed. */
+  bossDays?: string[];
+  /** Best boss-level score so far. */
+  bossBest?: { score: number; total: number; day: string } | null;
+  /** Topic id -> ISO day the fake-student teach-back was completed. */
+  fakeStudentDone?: Record<string, string>;
 }

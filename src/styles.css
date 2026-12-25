@@ -648,3 +648,26 @@ body { background: #dbe4f0; }
   .dashboard-secondary-grid { flex: 1.6 1 0; grid-auto-rows: 1fr; }
   .dashboard-chip { min-height: 0; height: 100%; }
 }
+
+/* --- Learning modes: mock interview, boss, fake student, glossary, traps --- */
+.dashboard-chip:disabled {
+  opacity: 0.5; background: transparent; border-style: dashed; cursor: default;
+}
+.mock-timer { font-weight: 800; font-variant-numeric: tabular-nums; }
+.rubric-list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.rubric-row {
+  display: flex; gap: 10px; align-items: flex-start; text-align: left;
+  padding: 12px 14px; border: 2px solid var(--border); border-radius: 14px;
+  background: var(--surface); color: var(--ink); line-height: 1.45; cursor: pointer;
+}
+.rubric-row input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--accent, #12805c); }
+.glossary-search {
+  width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 14px;
+  font: inherit; font-size: 16px; background: var(--surface); color: var(--ink);
+}
+.glossary-entry, .trap-entry {
+  text-align: left; padding: 12px 14px; border: 2px solid var(--border);
+  border-radius: 14px; background: var(--surface); color: var(--ink);
+}
+.glossary-entry .lesson-text, .trap-entry .lesson-text { margin: 6px 0; }
+.traps-section { margin: 14px 0; }

@@ -1,4 +1,5 @@
 import type { Card, Progress, Topic, TopicProgress } from './types';
+import { patternForQuestion } from '../data/patterns';
 
 export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
@@ -49,6 +50,11 @@ export function emptyProgress(): Progress {
     freezeMilestonesAwarded: 0,
     simulationDays: [],
     codingDone: {},
+    mockInterviewDone: {},
+    mockInterviewDays: [],
+    bossDays: [],
+    bossBest: null,
+    fakeStudentDone: {},
   };
 }
 
@@ -405,6 +411,7 @@ export function recordError(
   const p: Progress = structuredClone(prev);
   p.errors.unshift({
     ...entry,
+    patternId: entry.patternId ?? patternForQuestion(entry.topicId, entry.question),
     id: `${entry.topicId}-${entry.day}-${p.errors.length}`,
     resolved: false,
   });
@@ -452,6 +459,49 @@ export function recordCoding(prev: Progress, patternId: string, today = todayISO
   const p: Progress = structuredClone(prev);
   p.codingDone = p.codingDone ?? {};
   if (!p.codingDone[patternId]) { p.codingDone[patternId] = today; p.xp += 15; recordRound(p, today); }
+  return p;
+}
+
+/**
+ * A finished mock interview counts as one quest round. XP and the round
+ * land once per day so it cannot be farmed; the rotation record updates
+ * every time so tomorrow's problem differs.
+ */
+export function recordMockInterview(prev: Progress, patternId: string, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  p.mockInterviewDone = p.mockInterviewDone ?? {};
+  p.mockInterviewDays = p.mockInterviewDays ?? [];
+  p.mockInterviewDone[patternId] = today;
+  if (!p.mockInterviewDays.includes(today)) {
+    p.mockInterviewDays.push(today);
+    p.xp += 20;
+    recordRound(p, today);
+  }
+  return p;
+}
+
+/** Boss level: one quest round and XP for the first completion each day. */
+export function recordBoss(prev: Progress, score: number, total: number, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  p.bossDays = p.bossDays ?? [];
+  if (!p.bossBest || score > p.bossBest.score) p.bossBest = { score, total, day: today };
+  if (!p.bossDays.includes(today)) {
+    p.bossDays.push(today);
+    p.xp += 20;
+    recordRound(p, today);
+  }
+  return p;
+}
+
+/** Fake-student teach-back: XP and a round the first time per topic per day. */
+export function recordFakeStudent(prev: Progress, topicId: string, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  p.fakeStudentDone = p.fakeStudentDone ?? {};
+  if (p.fakeStudentDone[topicId] !== today) {
+    p.fakeStudentDone[topicId] = today;
+    p.xp += 15;
+    recordRound(p, today);
+  }
   return p;
 }
 
@@ -523,6 +573,11 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.freezeMilestonesAwarded = raw.freezeMilestonesAwarded ?? 0;
   migrated.simulationDays = raw.simulationDays ?? [];
   migrated.codingDone = raw.codingDone ?? {};
+  migrated.mockInterviewDone = raw.mockInterviewDone ?? {};
+  migrated.mockInterviewDays = raw.mockInterviewDays ?? [];
+  migrated.bossDays = raw.bossDays ?? [];
+  migrated.bossBest = raw.bossBest ?? null;
+  migrated.fakeStudentDone = raw.fakeStudentDone ?? {};
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;
