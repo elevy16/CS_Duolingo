@@ -185,8 +185,28 @@ body { background: #f4f6f3; }
   .reference-stack { grid-area: refs; }
   .app-header { margin-bottom: 20px; }
 }
+/* Ordinary chunk finish: a subtle check pop and a small +10 XP label
+   on the finished row. Confetti is reserved for real milestones. */
+.chunk-row.just-done .chunk-check { animation: check-pop 0.35s ease; }
+.xp-pop {
+  color: var(--green-text, var(--green)); font-size: 12px; font-weight: 800;
+  white-space: nowrap; animation: xp-pop 1.6s ease forwards;
+}
+@keyframes check-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@keyframes xp-pop {
+  0% { opacity: 0; transform: translateY(4px); }
+  20% { opacity: 1; transform: translateY(0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .banner.celebration { animation: none; }
+  .chunk-row.just-done .chunk-check, .xp-pop { animation: none; }
+  .xp-pop { opacity: 1; }
   .ring, .ring circle { transition: none; }
 }
 @media (prefers-color-scheme: dark) {

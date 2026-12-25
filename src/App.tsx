@@ -55,6 +55,14 @@ import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './co
 import { bossLockReason, learnedTopics } from './lib/learningModes';
 import { shortWhy } from './lib/topicPage';
 import { jumpArrow, jumpDirection, type JumpDirection } from './lib/jumpPill';
+import {
+  CONFETTI_FRAMES,
+  CONFETTI_PIECES,
+  isConfettiMilestone,
+  questJustFinished,
+  rankJustUp,
+  type ConfettiSignals,
+} from './lib/confetti';
 
 type View =
   | { name: 'home' }
@@ -109,9 +117,11 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
 }
 
 /**
- * Lightweight canvas confetti, fired only for milestones: finishing a whole
- * topic, passing a checkpoint, or completing the daily quest. Never per
- * chunk. Skipped entirely when the user prefers reduced motion.
+ * Lightweight canvas confetti, fired only for real milestones: a topic
+ * banked, a checkpoint passed, the daily quest finished, a rank up, or a
+ * mock interview completed. Never for an ordinary chunk — that gets a
+ * subtle check/XP pop on its row. Skipped entirely when the user prefers
+ * reduced motion.
  */
 let lastConfettiBurst = 0;
 
@@ -128,12 +138,12 @@ function Confetti({ burst }: { burst: number }) {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     const colors = ['#0aa06e', '#7c3aed', '#c2187a', '#d92b4f', '#12805c', '#1273b8', '#4263eb'];
-    const pieces = Array.from({ length: 90 }, () => ({
+    const pieces = Array.from({ length: CONFETTI_PIECES }, () => ({
       x: Math.random() * canvas.width,
       y: -20 - Math.random() * canvas.height * 0.3,
-      w: 6 + Math.random() * 6,
-      h: 8 + Math.random() * 8,
-      vy: 2 + Math.random() * 3,
+      w: 4 + Math.random() * 4,
+      h: 6 + Math.random() * 5,
+      vy: 1.6 + Math.random() * 2.2,
       vx: -1.5 + Math.random() * 3,
       angle: Math.random() * Math.PI,
       spin: -0.15 + Math.random() * 0.3,
@@ -155,7 +165,7 @@ function Confetti({ burst }: { burst: number }) {
         ctx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
         ctx.restore();
       }
-      if (frame < 150) raf = requestAnimationFrame(tick);
+      if (frame < CONFETTI_FRAMES) raf = requestAnimationFrame(tick);
       else ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
     raf = requestAnimationFrame(tick);
@@ -199,6 +209,7 @@ export default function App() {
     }
   };
   const [confettiBurst, setConfettiBurst] = useState(0);
+  const [justFinishedChunkId, setJustFinishedChunkId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<Progress | null>(null);
   const [importError, setImportError] = useState('');
@@ -256,6 +267,21 @@ export default function App() {
   const rounds = roundsToday(progress);
   const questGoal = dailyQuestGoal(progress.planPhases, todayISO(), progress.planCreatedOn);
   const todayPhase = phaseForDate(progress.planPhases, todayISO());
+  // Single gate for every celebration: confetti only when a real
+  // milestone happened (see lib/confetti). Quest-finish and rank-up are
+  // derived from the before/after progress so no call site can forget
+  // them or fire for an ordinary chunk.
+  const maybeConfetti = (prev: Progress, next: Progress, signals: ConfettiSignals = {}) => {
+    if (
+      isConfettiMilestone({
+        ...signals,
+        questFinished: questJustFinished(roundsToday(prev), roundsToday(next), questGoal),
+        rankUp: rankJustUp(rank(prev.xp).title, rank(next.xp).title),
+      })
+    ) {
+      fireConfetti();
+    }
+  };
   const hearts = heartsToday(progress);
   const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
   const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
@@ -292,15 +318,18 @@ export default function App() {
 
   function finishChunk(topic: Topic, chunk: Chunk) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
+    const wasBanked = Boolean(progress.topics[topic.id]?.bankedOn);
     const next = completeChunk(progress, topic, chunk.id);
     setProgress(next);
-    // Milestones only: whole topic finished, or the daily quest completed.
-    if (
-      !wasDone &&
-      (isTopicComplete(next, topic) ||
-        (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal))
-    ) {
-      fireConfetti();
+    // Ordinary chunk: no confetti, just a subtle check/XP pop on its row.
+    // Confetti only if this chunk banked the topic, finished the quest,
+    // or crossed into a new rank.
+    setJustFinishedChunkId(wasDone ? null : chunk.id);
+    if (!wasDone) {
+      maybeConfetti(progress, next, {
+        topicBanked: !wasBanked && Boolean(next.topics[topic.id]?.bankedOn),
+        ordinaryChunk: true,
+      });
     }
     // No banner for an ordinary chunk: the green row and count already say it.
     setCelebration(
@@ -374,7 +403,7 @@ export default function App() {
             const graded = gradeReview(progress, topic, true);
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
-            if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
+            maybeConfetti(progress, next);
             setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
             setView({ name: 'home' });
           }}
@@ -385,7 +414,7 @@ export default function App() {
             const graded = gradeReview(progress, topic, false);
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
-            if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
+            maybeConfetti(progress, next);
             setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
             setView({ name: 'home' });
           }}
@@ -405,7 +434,7 @@ export default function App() {
         onFinish={(results) => {
           const next = gradeDeckSession(progress, results);
           setProgress(next);
-          if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti();
+          maybeConfetti(progress, next);
           const got = results.filter((r) => r.gotIt).length;
           setCelebration(
             results.length === 0
@@ -427,22 +456,24 @@ export default function App() {
         onExit={() => setView({ name: 'home' })}
         onFinish={(score, total) => {
           const passed = score / total >= 0.7;
-          setProgress((p) => {
-            const prev = p.checkpoints[unit.id] ?? { passed: false, best: 0, attempts: 0 };
-            return {
-              ...p,
-              xp: p.xp + (passed && !prev.passed ? 30 : 0),
-              checkpoints: {
-                ...p.checkpoints,
-                [unit.id]: {
-                  passed: prev.passed || passed,
-                  best: Math.max(prev.best, score),
-                  attempts: prev.attempts + 1,
-                },
+          const prevCheckpoint = progress.checkpoints[unit.id] ?? { passed: false, best: 0, attempts: 0 };
+          const next: Progress = {
+            ...progress,
+            xp: progress.xp + (passed && !prevCheckpoint.passed ? 30 : 0),
+            checkpoints: {
+              ...progress.checkpoints,
+              [unit.id]: {
+                passed: prevCheckpoint.passed || passed,
+                best: Math.max(prevCheckpoint.best, score),
+                attempts: prevCheckpoint.attempts + 1,
               },
-            };
+            },
+          };
+          setProgress(next);
+          // First pass only: re-passing a checkpoint is not a milestone.
+          maybeConfetti(progress, next, {
+            checkpointPassed: passed && !prevCheckpoint.passed,
           });
-          if (passed) fireConfetti();
           setCelebration(
             passed
               ? `Checkpoint passed: ${score} of ${total}. Level ${unit.level} is genuinely yours.`
@@ -505,14 +536,22 @@ export default function App() {
           {topic.chunks.map((chunk) => (
             <button
               key={chunk.id}
-              className={done[chunk.id] ? 'chunk-row done' : 'chunk-row'}
+              className={
+                done[chunk.id]
+                  ? `chunk-row done${chunk.id === justFinishedChunkId ? ' just-done' : ''}`
+                  : 'chunk-row'
+              }
               onClick={() => {
                 setCelebration('');
+                setJustFinishedChunkId(null);
                 setView({ name: 'chunk', topicId: topic.id, chunkId: chunk.id });
               }}
             >
               <span className="chunk-check">{done[chunk.id] ? '✓' : '○'}</span>
               <span>{chunk.title}</span>
+              {chunk.id === justFinishedChunkId && (
+                <span className="xp-pop" aria-label="10 XP earned">+10 XP</span>
+              )}
               <span className="chunk-kind">{chunk.kind}</span>
             </button>
           ))}
@@ -558,20 +597,20 @@ export default function App() {
   if (view.name === 'coding') {
     return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))}
-      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); }} />;
+      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); maybeConfetti(progress, next); }} />;
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That counts as a quest round.`); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
+      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); maybeConfetti(progress, next); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation,patternId)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,patternId,day:todayISO()}))} />;
   }
   if (view.name === 'fake-student') {
     return <FakeStudent progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); if (roundsToday(progress) < questGoal && roundsToday(next) >= questGoal) fireConfetti(); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
+      onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); maybeConfetti(progress, next); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'glossary') {
     return <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />;
