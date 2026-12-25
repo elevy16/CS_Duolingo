@@ -27,6 +27,13 @@ actually open every day.
 - **Definitions before examples.** Every lesson defines its terms in full
   sentences before using them, because using a word before explaining it is
   where I used to get lost.
+- **One woven pass, no walls of text.** Each learn chunk teaches one main
+  idea in short paragraphs, with the story and the definition woven
+  together instead of repeated, key terms bolded where they are defined,
+  a tiny code or trace anchor where it helps, diagrams placed inside the
+  lesson, and a one-sentence summary right before the quick check. A
+  format test keeps every chunk under 220 words, forbids repeated
+  sentences, and checks that every quick-check concept is still taught.
 - **Teach-back, not recitation.** Chunks end with one short, specific
   question about exactly what that chunk taught (never a generic "main
   idea" prompt), which you can answer out loud (Web Speech API

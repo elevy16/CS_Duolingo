@@ -6,24 +6,13 @@ import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
 import { quickCheck } from '../data/quickChecks';
+import { LessonText, hasDiagramMarker } from './LessonText';
 
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
   onComplete: () => void;
   onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => void;
   onRightAnswer: () => void;
-}
-
-function Paragraphs({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/\n\n+/).map((para, i) => (
-        <p key={i} className="lesson-text">
-          {para}
-        </p>
-      ))}
-    </>
-  );
 }
 
 /**
@@ -160,8 +149,15 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
   }
   return (
     <div>
-      {chunk.body && <Paragraphs text={chunk.body} />}
-      {chunk.diagram && <Diagram kind={chunk.diagram as DiagramKind} />}
+      {chunk.body && (
+        <LessonText
+          text={chunk.body}
+          diagram={chunk.diagram ? <Diagram kind={chunk.diagram as DiagramKind} /> : undefined}
+        />
+      )}
+      {chunk.diagram && !hasDiagramMarker(chunk.body) && (
+        <Diagram kind={chunk.diagram as DiagramKind} />
+      )}
       <hr />
       <h4>Quick check</h4>
       <FreeTextCheck
