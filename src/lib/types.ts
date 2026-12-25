@@ -12,6 +12,10 @@ export interface Chunk {
   kind: ChunkKind;
   title: string;
   body: string | null;
+  /** Guessable predict-first prompt shown before the lesson, when present. */
+  predict?: string;
+  /** Diagram kind rendered inside this chunk, when present. */
+  diagram?: string;
 }
 
 export interface Card {
@@ -40,6 +44,8 @@ export interface Topic {
   teachBackPrompt: string;
   interviewQuestion: string;
   reviewQuestion: string;
+  /** Explicit concepts each free-text prompt tests, so reveal matches prompt. */
+  promptConcepts?: { teachback: string[]; interview: string[]; review: string[] };
   cards: Card[];
   questions: Question[];
   spot: { options: string[]; correctIndex: number; explanation: string };
@@ -66,6 +72,8 @@ export interface ErrorEntry {
   explanation: string;
   day: string;
   resolved: boolean;
+  /** Last retest day; an error clears only on a correct later-day re-answer. */
+  lastAttemptDay?: string;
 }
 
 export interface TopicProgress {
@@ -108,4 +116,8 @@ export interface Progress {
   frozenDays: string[];
   /** How many 7-quest-day freeze milestones have already been processed. */
   freezeMilestonesAwarded: number;
+  /** ISO days a timed MFT simulation was completed. */
+  simulationDays?: string[];
+  /** Coding-pattern ids completed via write-then-compare. */
+  codingDone?: Record<string, string>;
 }

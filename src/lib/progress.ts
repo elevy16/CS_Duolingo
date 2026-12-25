@@ -9,6 +9,12 @@ export const INITIAL_EASE = 2.5;
 export const MIN_EASE = 1.3;
 export const MAX_EASE = 3.0;
 export const MAX_REVIEW_INTERVAL = 60;
+/** Pre-MFT horizon: intervals cap at a week so recall is proven repeatedly
+ * before the test; after 2027-01-14 the normal long cap returns. */
+export const MFT_DATE = '2027-01-14';
+export function maxReviewInterval(today = todayISO()): number {
+  return today <= MFT_DATE ? 7 : MAX_REVIEW_INTERVAL;
+}
 /** Streak freezes: earn one per 7 quest-complete days, hold at most 2. */
 export const MAX_STREAK_FREEZES = 2;
 export const QUEST_DAYS_PER_FREEZE = 7;
@@ -41,6 +47,8 @@ export function emptyProgress(): Progress {
     streakFreezes: 0,
     frozenDays: [],
     freezeMilestonesAwarded: 0,
+    simulationDays: [],
+    codingDone: {},
   };
 }
 
@@ -219,13 +227,15 @@ export function gradeReview(
     const overdue = tp.reviewDue !== null && tp.reviewDue < today;
     const growth = tp.ease * (overdue ? 1.2 : 1);
     tp.reviewIntervalDays = Math.min(
-      MAX_REVIEW_INTERVAL,
+      maxReviewInterval(today),
       Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * growth)),
     );
     tp.ease = Math.min(MAX_EASE, tp.ease + 0.15);
     tp.reviewStreak += 1;
     tp.shaky = false;
     p.xp += 15;
+    // Gentle hearts: a passed review earns one back. No lockout ever.
+    p.heartsByDay[today] = Math.min(HEARTS_PER_DAY, heartsToday(p, today) + 1);
   } else {
     tp.reviewIntervalDays = 1;
     tp.ease = Math.max(MIN_EASE, tp.ease - 0.3);
@@ -262,6 +272,19 @@ export function mixedReviewTopic(
       ta.ease - tb.ease
     );
   })[0];
+}
+
+export function mixedReviewTopics(p: Progress, topics: Topic[], today = todayISO(), count = 5): Topic[] {
+  if (p.mixedReviewDays.includes(today)) return [];
+  const candidates = topics.filter((t) => {
+    const tp = p.topics[t.id];
+    return tp?.bankedOn && tp.bankedOn < today;
+  });
+  return [...candidates].sort((a, b) => {
+    const ta = p.topics[a.id]; const tb = p.topics[b.id];
+    return Number(tb.shaky) - Number(ta.shaky) ||
+      (ta.reviewDue ?? '9999').localeCompare(tb.reviewDue ?? '9999') || ta.ease - tb.ease;
+  }).slice(0, count);
 }
 
 export function recordMixedReview(prev: Progress, today = todayISO()): Progress {
@@ -347,7 +370,7 @@ export function gradeDeckSession(
     tp.timesReviewed += 1;
     if (allGotIt) {
       tp.reviewIntervalDays = Math.min(
-        MAX_REVIEW_INTERVAL,
+        maxReviewInterval(today),
         Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * 1.5)),
       );
       tp.ease = Math.min(MAX_EASE, tp.ease + 0.1);
@@ -390,10 +413,45 @@ export function recordError(
   return p;
 }
 
+/** Legacy resolver kept for import compatibility; UI no longer uses it. */
 export function resolveError(prev: Progress, errorId: string): Progress {
   const p: Progress = structuredClone(prev);
   const entry = p.errors.find((e) => e.id === errorId);
   if (entry) entry.resolved = true;
+  return p;
+}
+
+/**
+ * Error-log integrity: a mistake clears only after a correct re-answer
+ * on a later day. Same-day correct is practice, not proof.
+ */
+export function recordErrorRetest(
+  prev: Progress, errorId: string, correct: boolean, today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  const entry = p.errors.find((e) => e.id === errorId);
+  if (!entry) return p;
+  entry.lastAttemptDay = today;
+  if (correct && today > entry.day) {
+    entry.resolved = true;
+    const tp = p.topics[entry.topicId];
+    if (tp && !p.errors.some((e) => e.topicId === entry.topicId && !e.resolved)) tp.shaky = false;
+  }
+  return p;
+}
+
+export function recordSimulation(prev: Progress, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  p.simulationDays = p.simulationDays ?? [];
+  if (!p.simulationDays.includes(today)) p.simulationDays.push(today);
+  recordRound(p, today);
+  return p;
+}
+
+export function recordCoding(prev: Progress, patternId: string, today = todayISO()): Progress {
+  const p: Progress = structuredClone(prev);
+  p.codingDone = p.codingDone ?? {};
+  if (!p.codingDone[patternId]) { p.codingDone[patternId] = today; p.xp += 15; recordRound(p, today); }
   return p;
 }
 
@@ -463,6 +521,8 @@ export function migrateProgress(parsed: unknown): Progress {
   );
   migrated.frozenDays = raw.frozenDays ?? [];
   migrated.freezeMilestonesAwarded = raw.freezeMilestonesAwarded ?? 0;
+  migrated.simulationDays = raw.simulationDays ?? [];
+  migrated.codingDone = raw.codingDone ?? {};
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;

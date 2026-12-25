@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Chunk, Topic } from '../lib/types';
-import { chunkConcepts, gradeConcepts, relevantKeyPoints } from '../lib/grading';
+import { chunkConcepts, gradeConcepts, relevantKeyPoints, keyPointsForConcepts } from '../lib/grading';
+import { shuffleChoices, seededShuffle } from '../lib/shuffle';
+import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { ASK_TUTOR_ENDPOINT } from '../config';
 
@@ -48,9 +50,11 @@ export function FreeTextCheck({
 }) {
   const [answer, setAnswer] = useState('');
   const [phase, setPhase] = useState<'answering' | 'revealed'>('answering');
+  const [attempts, setAttempts] = useState(0);
   const [feedback, setFeedback] = useState('');
 
   function check() {
+    setAttempts((a) => a + 1);
     const result = gradeConcepts(answer, concepts);
     if (result.passed) {
       setFeedback(
@@ -61,8 +65,8 @@ export function FreeTextCheck({
     }
     setFeedback(
       result.matched.length > 0
-        ? `You have part of it (${result.matched.join(', ').toLowerCase()}). Compare with the key points below, then judge honestly.`
-        : 'Compare your answer with the key points below, then judge honestly. Saying "not yet" keeps this in your review queue, which is the point.',
+        ? `You have part of it (${result.matched.join(', ').toLowerCase()}). Compare with the key points below, then hide them and retry from memory.`
+        : 'Compare your answer with the key points below, then hide them and retry from memory. That second attempt is where the learning happens.',
     );
     setPhase('revealed');
   }
@@ -96,18 +100,21 @@ export function FreeTextCheck({
             </button>
           ) : (
             <div className="button-row">
-              <button className="primary" onClick={onPass}>
-                I got it — mark complete
-              </button>
               <button
-                className="secondary"
+                className="primary"
                 onClick={() => {
                   setPhase('answering');
                   setFeedback('');
+                  setAnswer('');
                 }}
               >
-                Not yet — let me retry
+                Hide key points and retry
               </button>
+              {attempts >= 2 && (
+                <button className="secondary" onClick={onPass}>
+                  I got it after retrying — mark complete
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -184,9 +191,26 @@ function AskTutor({ topic, chunk }: { topic: Topic; chunk: Chunk }) {
 function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome }) {
   const concepts = useMemo(() => chunkConcepts(topic, chunk), [topic, chunk]);
   const keyPoints = useMemo(() => relevantKeyPoints(topic, chunk), [topic, chunk]);
+  const [predicted, setPredicted] = useState(!chunk.predict);
+  const [guess, setGuess] = useState('');
+  if (!predicted) {
+    return (
+      <div className="predict-first">
+        <h4>Predict first</h4>
+        <p className="lesson-text prompt">{chunk.predict}</p>
+        <p className="hint">Take a genuine guess before reading. Guessing first, even wrong, makes the explanation stick better. This is never graded.</p>
+        <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
+        <button className="primary" disabled={guess.trim().length < 2} onClick={() => setPredicted(true)}>
+          Show me the lesson
+        </button>
+        <AskTutor topic={topic} chunk={chunk} />
+      </div>
+    );
+  }
   return (
     <div>
       {chunk.body && <Paragraphs text={chunk.body} />}
+      {chunk.diagram && <Diagram kind={chunk.diagram as DiagramKind} />}
       <hr />
       <h4>Quick check</h4>
       <FreeTextCheck
@@ -202,26 +226,29 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
 }
 
 function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
-  const [index, setIndex] = useState(0);
+  const [queue, setQueue] = useState<number[]>(() => topic.cards.map((_, i) => i));
+  const [pos, setPos] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [known, setKnown] = useState(0);
-  const card = topic.cards[index];
+  const [missed, setMissed] = useState<number[]>([]);
+  const [secondPass, setSecondPass] = useState(false);
+  const card = topic.cards[queue[pos]];
   if (!card) return <p>No flashcards for this topic yet.</p>;
-
   function rate(gotIt: boolean) {
     if (gotIt) setKnown((k) => k + 1);
-    if (index + 1 >= topic.cards.length) {
-      outcome.onComplete();
+    const nextMissed = gotIt ? missed : [...missed, queue[pos]];
+    if (pos + 1 >= queue.length) {
+      if (!secondPass && nextMissed.length > 0) {
+        setQueue(nextMissed); setMissed([]); setPos(0); setFlipped(false); setSecondPass(true);
+      } else outcome.onComplete();
     } else {
-      setIndex(index + 1);
-      setFlipped(false);
+      setMissed(nextMissed); setPos(pos + 1); setFlipped(false);
     }
   }
-
   return (
     <div>
       <p className="hint">
-        Card {index + 1} of {topic.cards.length} · {known} known so far
+        {secondPass ? 'Second pass · ' : ''}Card {pos + 1} of {queue.length} · {known} known so far
       </p>
       <button className="flashcard" onClick={() => setFlipped(!flipped)}>
         <span className="flashcard-label">{flipped ? 'Meaning' : 'Term — tap to flip'}</span>
@@ -229,12 +256,8 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
       </button>
       {flipped && (
         <div className="button-row">
-          <button className="primary" onClick={() => rate(true)}>
-            I knew that
-          </button>
-          <button className="secondary" onClick={() => rate(false)}>
-            Still learning
-          </button>
+          <button className="primary" onClick={() => rate(true)}>I knew that</button>
+          <button className="secondary" onClick={() => rate(false)}>Still learning</button>
         </div>
       )}
     </div>
@@ -242,10 +265,15 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
 }
 
 function Matching({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
-  const pairs = useMemo(() => topic.cards.slice(0, 6), [topic]);
+  const pairs = useMemo(() => {
+    const start = topic.cards.length > 6 ? (topic.id.length % (topic.cards.length - 5)) : 0;
+    return seededShuffle(topic.cards, `${topic.id}-match-fronts`).slice(0, 6).length
+      ? seededShuffle(topic.cards, `${topic.id}-match-${start}`).slice(0, 6)
+      : topic.cards.slice(0, 6);
+  }, [topic]);
   const backs = useMemo(
-    () => [...pairs].sort((a, b) => a.back.length - b.back.length),
-    [pairs],
+    () => seededShuffle(pairs, `${topic.id}-match-backs`),
+    [pairs, topic.id],
   );
   const [selectedFront, setSelectedFront] = useState<string | null>(null);
   const [matched, setMatched] = useState<Set<string>>(new Set());
@@ -313,23 +341,27 @@ function MultipleChoice({
   onDone: (correct: boolean) => void;
   outcome: ChunkOutcome;
 }) {
+  const shuffled = useMemo(
+    () => shuffleChoices(choices, answer, `${question}-${choices.join('|')}`),
+    [choices, answer, question],
+  );
   const [picked, setPicked] = useState<number | null>(null);
-  const correct = picked === answer;
+  const correct = picked === shuffled.answer;
   return (
     <div>
       <p className="lesson-text prompt">{question}</p>
       <div className="choices">
-        {choices.map((choice, i) => (
+        {shuffled.choices.map((choice, i) => (
           <button
             key={i}
             disabled={picked !== null}
             className={
-              picked === null ? 'choice' : i === answer ? 'choice right' : i === picked ? 'choice wrong' : 'choice'
+              picked === null ? 'choice' : i === shuffled.answer ? 'choice right' : i === picked ? 'choice wrong' : 'choice'
             }
             onClick={() => {
               setPicked(i);
-              if (i === answer) outcome.onRightAnswer();
-              else outcome.onWrongAnswer(question, choice, choices[answer], explanation);
+              if (i === shuffled.answer) outcome.onRightAnswer();
+              else outcome.onWrongAnswer(question, choice, shuffled.choices[shuffled.answer], explanation);
             }}
           >
             {choice}
@@ -352,8 +384,10 @@ function MultipleChoice({
 }
 
 function Practice({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
-  const [index, setIndex] = useState(0);
-  const question = topic.questions[index];
+  const [queue, setQueue] = useState<number[]>(() => topic.questions.map((_, i) => i));
+  const [pos, setPos] = useState(0);
+  const [requeued, setRequeued] = useState<Set<number>>(new Set());
+  const question = topic.questions[queue[pos]];
   if (!question) {
     return (
       <div>
@@ -364,17 +398,28 @@ function Practice({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
   }
   return (
     <div>
-      <p className="hint">Question {index + 1} of {topic.questions.length}</p>
+      <p className="hint">Question {pos + 1} of {queue.length}{requeued.size ? ' · misses return until answered correctly' : ''}</p>
       <MultipleChoice
-        key={index}
+        key={`${queue[pos]}-${pos}`}
         question={question.q}
         choices={question.choices}
         answer={question.answer}
         explanation={question.explanation}
         outcome={outcome}
-        onDone={() => {
-          if (index + 1 >= topic.questions.length) outcome.onComplete();
-          else setIndex(index + 1);
+        onDone={(correct) => {
+          // Missed questions are re-queued at the end; the chunk turns
+          // green only after every question has been answered correctly.
+          let nextQueue = queue;
+          if (!correct && !requeued.has(queue[pos])) {
+            nextQueue = [...queue, queue[pos]];
+            setQueue(nextQueue);
+            setRequeued(new Set(requeued).add(queue[pos]));
+          } else if (!correct) {
+            nextQueue = [...queue, queue[pos]];
+            setQueue(nextQueue);
+          }
+          if (pos + 1 >= nextQueue.length) outcome.onComplete();
+          else setPos(pos + 1);
         }}
       />
     </div>
@@ -424,7 +469,7 @@ export function ChunkPlayer({
           chunk={chunk}
           prompt={topic.teachBackPrompt}
           concepts={concepts}
-          keyPoints={topic.keyPoints.slice(0, 4)}
+          keyPoints={keyPointsForConcepts(topic, concepts)}
           onPass={outcome.onComplete}
           passLabel="Teach-back passed — topic banked"
         />
@@ -435,7 +480,7 @@ export function ChunkPlayer({
           chunk={chunk}
           prompt={topic.interviewQuestion}
           concepts={concepts}
-          keyPoints={topic.keyPoints.slice(0, 4)}
+          keyPoints={keyPointsForConcepts(topic, concepts)}
           onPass={outcome.onComplete}
           passLabel="That would land in an interview — chunk complete"
         />

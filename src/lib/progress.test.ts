@@ -149,16 +149,16 @@ describe('concept grading', () => {
 
 describe('adaptive review', () => {
   it('stretches faster for clean recalls and slows after a miss', () => {
-    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01');
-    p = gradeReview(p, topic, true, '2027-01-02');
+    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-02-01');
+    p = gradeReview(p, topic, true, '2027-02-02');
     const firstInterval = p.topics['hash-map'].reviewIntervalDays;
     expect(firstInterval).toBe(3); // 1 day * ease 2.5, rounded
-    p = gradeReview(p, topic, true, '2027-01-05');
-    // Ease rose after the clean recall, so growth beats the old ladder.
+    p = gradeReview(p, topic, true, '2027-02-05');
+    // Ease rose (post-MFT dates, so the 7-day pre-MFT cap does not apply). after the clean recall, so growth beats the old ladder.
     expect(p.topics['hash-map'].reviewIntervalDays).toBeGreaterThan(7);
     expect(p.topics['hash-map'].reviewStreak).toBe(2);
     const easeBeforeMiss = p.topics['hash-map'].ease;
-    p = gradeReview(p, topic, false, '2027-01-20');
+    p = gradeReview(p, topic, false, '2027-02-20');
     expect(p.topics['hash-map'].reviewIntervalDays).toBe(1);
     expect(p.topics['hash-map'].ease).toBeLessThan(easeBeforeMiss);
     expect(p.topics['hash-map'].reviewStreak).toBe(0);

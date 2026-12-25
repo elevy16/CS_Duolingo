@@ -15,19 +15,25 @@ import {
   loseHeart,
   gradeDeckSession,
   mixedReviewTopic,
+  mixedReviewTopics,
+  recordErrorRetest,
+  recordSimulation,
+  recordCoding,
+  todayISO,
   exportProgress,
   parseProgressImport,
   recordMixedReview,
   reviewDeck,
   rank,
   recordError,
-  resolveError,
   roundsToday,
   saveProgress,
   streak,
   weakSpots,
 } from './lib/progress';
-import { chunkConcepts } from './lib/grading';
+import { promptConcepts, keyPointsForConcepts } from './lib/grading';
+import { shuffleChoices, seededShuffle } from './lib/shuffle';
+import { codingPatterns } from './data/coding';
 import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
 
 type View =
@@ -36,7 +42,11 @@ type View =
   | { name: 'chunk'; topicId: string; chunkId: string }
   | { name: 'review'; topicId: string; mixed?: boolean }
   | { name: 'checkpoint'; unitId: string }
-  | { name: 'deck' };
+  | { name: 'deck' }
+  | { name: 'mixed' }
+  | { name: 'errors' }
+  | { name: 'coding' }
+  | { name: 'simulation' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -217,7 +227,7 @@ export default function App() {
 
   const outcomeFor = (topic: Topic, chunk: Chunk) => ({
     onComplete: () => finishChunk(topic, chunk),
-    onRightAnswer: () => setProgress((p) => ({ ...p, xp: p.xp + 5 })),
+    onRightAnswer: () => { if (!progress.topics[topic.id]?.chunksDone[chunk.id]) setProgress((p) => ({ ...p, xp: p.xp + 5 })); },
     onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => {
       setProgress((p) =>
         recordError(loseHeart(p), {
@@ -242,8 +252,9 @@ export default function App() {
         <button className="link-button" onClick={() => setView({ name: 'topic', topicId: topic.id })}>
           ← {topic.short}
         </button>
+        <p className="hint breadcrumb">Level {units.find((u) => u.id === topic.unit)?.level}: {units.find((u) => u.id === topic.unit)?.title} · {topic.short}</p>
         <h2>{chunk.title}</h2>
-        <p className="hint">♥ {hearts} hearts today · {progress.xp} XP</p>
+        <p className="hint">♥ {hearts} hearts today · {progress.xp} XP{hearts === 0 ? ' · Hearts empty: misses go to review-later, nothing locks. Pass a review to earn one back.' : ''}</p>
         <ChunkPlayer
           topic={topic}
           chunk={chunk}
@@ -270,8 +281,8 @@ export default function App() {
           topic={topic}
           chunk={teachback}
           prompt={topic.reviewQuestion}
-          concepts={chunkConcepts(topic, teachback, 5)}
-          keyPoints={topic.keyPoints.slice(0, 4)}
+          concepts={promptConcepts(topic, 'review')}
+          keyPoints={keyPointsForConcepts(topic, promptConcepts(topic, 'review'))}
           passLabel="Review passed"
           onPass={() => {
             const graded = gradeReview(progress, topic, true);
@@ -326,6 +337,7 @@ export default function App() {
     return (
       <Checkpoint
         unit={unit}
+        attempt={(progress.checkpoints[unit.id]?.attempts ?? 0)}
         onExit={() => setView({ name: 'home' })}
         onFinish={(score, total) => {
           const passed = score / total >= 0.7;
@@ -387,13 +399,11 @@ export default function App() {
         {celebration && <p className="banner celebration">{celebration}</p>}
         <p className="lesson-text">{topic.why}</p>
         <details className="reference">
-          <summary>The story version</summary>
+          <summary>Recap: story, definition, and example</summary>
+          <p className="hint">This material is taught inside the learn chunks below. This is only a recap.</p>
           {topic.story.split(/\n\n+/).map((para, i) => (
             <p key={i} className="lesson-text">{para}</p>
           ))}
-        </details>
-        <details className="reference">
-          <summary>Definition and example</summary>
           <p className="lesson-text">{topic.definition}</p>
           <p className="lesson-text">{topic.example}</p>
         </details>
@@ -403,6 +413,10 @@ export default function App() {
             so it stays off the MFT Path.
           </p>
         )}
+        {(() => { const nxt = topic.chunks.find((c) => !done[c.id]); return nxt ? (
+          <button className="primary" onClick={() => setView({ name: 'chunk', topicId: topic.id, chunkId: nxt.id })}>
+            Next chunk: {nxt.title}
+          </button>) : null; })()}
         <h3>Chunks</h3>
         <p className="hint">Green means you actually did that chunk. Tap any chunk to play or reread it.</p>
         <div className="chunk-list">
@@ -423,6 +437,26 @@ export default function App() {
         </div>
       </main>
     );
+  }
+
+
+  if (view.name === 'mixed') {
+    return <MixedRound progress={progress} onExit={() => setView({ name: 'home' })}
+      onFinish={(score, total) => { setProgress((p) => recordMixedReview(p)); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
+      onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
+  }
+  if (view.name === 'errors') {
+    return <ErrorReview progress={progress} onExit={() => setView({ name: 'home' })}
+      onRetest={(id, correct) => setProgress((p) => recordErrorRetest(p, id, correct))} />;
+  }
+  if (view.name === 'coding') {
+    return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
+      onDone={(id) => setProgress((p) => recordCoding(p, id))} />;
+  }
+  if (view.name === 'simulation') {
+    return <Simulation onExit={() => setView({ name: 'home' })}
+      onFinish={(score,total) => { setProgress((p)=>recordSimulation(p)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
+      onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(p,{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
 
   // Home
@@ -529,11 +563,7 @@ export default function App() {
             <span>⭐ {progress.xp} XP</span>
           </div>
           <div className="dashboard-actions">
-            {reviews.length > 0 ? (
-              <button className="primary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
-                Review {reviews[0].topic.short}
-              </button>
-            ) : current && nextChunk ? (
+            {current && nextChunk ? (
               <button
                 className="primary continue-button"
                 onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
@@ -545,13 +575,16 @@ export default function App() {
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
             <div className="dashboard-secondary-row">
-              {mixed && rounds < DAILY_ROUND_GOAL && (
-                <button
-                  className="secondary"
-                  onClick={() => setView({ name: 'review', topicId: mixed.id, mixed: true })}
-                >
+              {reviews.length > 0 && (
+                <button className="secondary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
+                  Review due
+                  <span className="button-sub">{reviews[0].topic.short}</span>
+                </button>
+              )}
+              {mixed && (
+                <button className="secondary" onClick={() => setView({ name: 'mixed' })}>
                   Mixed review
-                  <span className="button-sub">{mixed.short}</span>
+                  <span className="button-sub">5 questions, 5 topics</span>
                 </button>
               )}
               <button
@@ -564,6 +597,22 @@ export default function App() {
                   {banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}
                 </span>
               </button>
+            </div>
+            <div className="dashboard-secondary-row">
+              <button className="secondary" onClick={() => setView({ name: 'coding' })}>
+                Coding patterns
+                <span className="button-sub">Write, then compare</span>
+              </button>
+              <button className="secondary" onClick={() => setView({ name: 'simulation' })}>
+                MFT simulation
+                <span className="button-sub">66 questions, 2 hours</span>
+              </button>
+              {progress.errors.some((e) => !e.resolved) && (
+                <button className="secondary" onClick={() => setView({ name: 'errors' })}>
+                  Error review
+                  <span className="button-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -603,7 +652,7 @@ export default function App() {
           {pathMode === 'mft'
             ? ETS_ORDER.map(({ category, weight }, categoryIndex) => {
                 const categoryTopics = topics.filter(
-                  (t) => topicTags[t.id]?.ets === category,
+                  (t) => topicTags[t.id]?.ets === category && topicTags[t.id]?.audience !== 'interview',
                 );
                 if (categoryTopics.length === 0) return null;
                 return (
@@ -748,8 +797,8 @@ export default function App() {
                       </p>
                       <p className="hint">You chose: {error.chosen} · Correct: {error.correct}</p>
                       <p className="lesson-text">{error.explanation}</p>
-                      <button className="link-button" onClick={() => setProgress((p) => resolveError(p, error.id))}>
-                        I understand this now
+                      <button className="link-button" onClick={() => setView({ name: 'errors' })}>
+                        Retest this in Error review
                       </button>
                     </div>
                   ))}
@@ -862,11 +911,13 @@ function ReviewDeck({
 
 function Checkpoint({
   unit,
+  attempt = 0,
   onExit,
   onFinish,
   onWrong,
 }: {
   unit: Unit;
+  attempt?: number;
   onExit: () => void;
   onFinish: (score: number, total: number) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
@@ -875,9 +926,12 @@ function Checkpoint({
     () =>
       unit.checkpointTopicIds.flatMap((id) => {
         const topic = topicById.get(id);
-        return topic && topic.questions[0] ? [{ topic, question: topic.questions[0] }] : [];
+        if (!topic || topic.questions.length === 0) return [];
+        const q = topic.questions[attempt % topic.questions.length];
+        const shuffled = shuffleChoices(q.choices, q.answer, `${unit.id}-${attempt}-${q.q}`);
+        return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
       }),
-    [unit],
+    [unit, attempt],
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -934,4 +988,210 @@ function Checkpoint({
       )}
     </main>
   );
+}
+
+
+function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
+  title: string;
+  items: { topic: Topic; question: { q: string; choices: string[]; answer: number; explanation: string } }[];
+  onExit: () => void;
+  onFinish: (score: number, total: number, byCategory?: Record<string, { right: number; total: number }>) => void;
+  onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
+  timedMinutes?: number;
+}) {
+  const [index, setIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(timedMinutes ? timedMinutes * 60 : 0);
+  const [answers, setAnswers] = useState<{ topic: Topic; correct: boolean }[]>([]);
+  useEffect(() => {
+    if (!timedMinutes) return;
+    const t = setInterval(() => setSecondsLeft((v) => Math.max(0, v - 1)), 1000);
+    return () => clearInterval(t);
+  }, [timedMinutes]);
+  const current = items[index];
+  if (!current) return (<main className="page"><button className="link-button" onClick={onExit}>← Home</button><p className="lesson-text">Nothing to ask yet. Bank a topic first.</p></main>);
+  const { topic, question } = current;
+  const finish = (finalScore: number, finalAnswers: { topic: Topic; correct: boolean }[]) => {
+    const byCategory: Record<string, { right: number; total: number }> = {};
+    for (const a of finalAnswers) {
+      const cat = topicTags[a.topic.id]?.ets ?? 'Other';
+      byCategory[cat] = byCategory[cat] ?? { right: 0, total: 0 };
+      byCategory[cat].total += 1;
+      if (a.correct) byCategory[cat].right += 1;
+    }
+    onFinish(finalScore, items.length, byCategory);
+  };
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>{title}</h2>
+      <p className="hint">Question {index + 1} of {items.length} · {topic.short} · score {score}
+        {timedMinutes ? ` · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left` : ''}</p>
+      {timedMinutes && secondsLeft === 0 && <p className="banner">Time is up. Finish this question, then see your breakdown.</p>}
+      <p className="lesson-text prompt">{question.q}</p>
+      <div className="choices">
+        {question.choices.map((choice, i) => (
+          <button key={i} disabled={picked !== null}
+            className={picked === null ? 'choice' : i === question.answer ? 'choice right' : i === picked ? 'choice wrong' : 'choice'}
+            onClick={() => {
+              setPicked(i);
+              const correct = i === question.answer;
+              if (correct) setScore(score + 1);
+              else onWrong(topic, question.q, choice, question.choices[question.answer], question.explanation);
+              setAnswers([...answers, { topic, correct }]);
+            }}>{choice}</button>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className="reveal">
+          {!timedMinutes && <p className="lesson-text">{question.explanation}</p>}
+          {timedMinutes && <p className="hint">Explanations come after the simulation, like the real test.</p>}
+          <button className="primary" onClick={() => {
+            if (index + 1 >= items.length || (timedMinutes && secondsLeft === 0)) finish(score, answers);
+            else { setIndex(index + 1); setPicked(null); }
+          }}>{index + 1 >= items.length ? 'Finish' : 'Next question'}</button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function MixedRound({ progress, onExit, onFinish, onWrong }: {
+  progress: Progress; onExit: () => void;
+  onFinish: (score: number, total: number) => void;
+  onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
+}) {
+  const items = useMemo(() => mixedReviewTopics(progress, topics).flatMap((topic) => {
+    const q = topic.questions[(progress.topics[topic.id]?.timesReviewed ?? 0) % topic.questions.length];
+    if (!q) return [];
+    const shuffled = shuffleChoices(q.choices, q.answer, `mixed-${todayISO()}-${q.q}`);
+    return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
+  }), [progress]);
+  return <QuizRunner title="Mixed review" items={items} onExit={onExit} onFinish={onFinish} onWrong={onWrong} />;
+}
+
+function ErrorReview({ progress, onExit, onRetest }: {
+  progress: Progress; onExit: () => void; onRetest: (id: string, correct: boolean) => void;
+}) {
+  const errors = progress.errors.filter((e) => !e.resolved);
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<string | null>(null);
+  const error = errors[Math.min(index, Math.max(errors.length - 1, 0))];
+  if (!error) return (<main className="page"><button className="link-button" onClick={onExit}>← Home</button><h2>Error review</h2><p className="lesson-text">No unresolved mistakes. Clean log.</p></main>);
+  const topic = topicById.get(error.topicId);
+  const source = topic?.questions.find((q) => q.q === error.question);
+  const pool = source ? source.choices : [error.correct, error.chosen];
+  const choices = seededShuffle([...new Set(pool)], `error-${error.id}-${todayISO()}`);
+  const laterDay = todayISO() > error.day;
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Error review</h2>
+      <p className="hint">{index + 1} of {errors.length} · {error.topicTitle} · missed {error.day}. {laterDay ? 'A correct answer today clears it.' : 'Same-day practice only; it clears on a correct re-answer on a later day.'}</p>
+      <p className="lesson-text prompt">{error.question}</p>
+      <div className="choices">
+        {choices.map((choice) => (
+          <button key={choice} disabled={picked !== null}
+            className={picked === null ? 'choice' : choice === error.correct ? 'choice right' : choice === picked ? 'choice wrong' : 'choice'}
+            onClick={() => { setPicked(choice); onRetest(error.id, choice === error.correct); }}>{choice}</button>
+        ))}
+      </div>
+      {picked !== null && (
+        <div className="reveal">
+          <p className="lesson-text">{error.explanation}</p>
+          <button className="primary" onClick={() => { setPicked(null); if (index + 1 >= errors.length) onExit(); else setIndex(index + 1); }}>
+            {index + 1 >= errors.length ? 'Done' : 'Next mistake'}
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function CodingPatterns({ progress, onExit, onDone }: {
+  progress: Progress; onExit: () => void; onDone: (id: string) => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [revealed, setRevealed] = useState(false);
+  const pattern = codingPatterns.find((p) => p.id === selected);
+  if (!pattern) return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Coding patterns</h2>
+      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough.</p>
+      <div className="chunk-list">
+        {codingPatterns.map((p) => (
+          <button key={p.id} className={progress.codingDone?.[p.id] ? 'chunk-row done' : 'chunk-row'}
+            onClick={() => { setSelected(p.id); setDraft(''); setRevealed(false); }}>
+            <span className="chunk-check">{progress.codingDone?.[p.id] ? '✓' : '○'}</span><span>{p.title}</span>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+  return (
+    <main className="page">
+      <button className="link-button" onClick={() => setSelected(null)}>← Patterns</button>
+      <h2>{pattern.title}</h2>
+      <p className="lesson-text prompt">{pattern.prompt}</p>
+      <p className="hint">Hint: {pattern.hint}</p>
+      <div className="answer-box">
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={10}
+          placeholder="Write your pseudocode here, out loud in your head as you go…" aria-label="Your pseudocode" />
+      </div>
+      {!revealed ? (
+        <button className="primary" disabled={draft.trim().split(/\s+/).length < 8} onClick={() => setRevealed(true)}>
+          Compare with the model
+        </button>
+      ) : (
+        <div className="reveal">
+          <h4>Model solution</h4>
+          <pre className="code-block">{pattern.model}</pre>
+          <p className="lesson-text">{pattern.complexity}</p>
+          <p className="hint">Compare honestly: same idea, same edge cases? Marking done is your judgment after a real attempt.</p>
+          <button className="primary" onClick={() => { onDone(pattern.id); setSelected(null); }}>I wrote it and compared — done</button>
+          <button className="secondary" onClick={() => setRevealed(false)}>Hide model and rewrite</button>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Simulation({ onExit, onFinish, onWrong }: {
+  onExit: () => void;
+  onFinish: (score: number, total: number) => void;
+  onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
+}) {
+  const [started, setStarted] = useState(false);
+  const [result, setResult] = useState<{ score: number; total: number; byCategory?: Record<string, { right: number; total: number }> } | null>(null);
+  const items = useMemo(() => {
+    const pool = topics.filter((t) => topicTags[t.id]?.audience !== 'interview')
+      .flatMap((topic) => topic.questions.map((q) => ({ topic, q })));
+    return seededShuffle(pool, `simulation-${todayISO()}`).slice(0, 66).map(({ topic, q }) => {
+      const shuffled = shuffleChoices(q.choices, q.answer, `sim-${q.q}`);
+      return { topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } };
+    });
+  }, []);
+  if (result) return (
+    <main className="page">
+      <h2>Simulation result</h2>
+      <p className="lesson-text">{result.score} of {result.total} correct. Misses are in your error log for later-day retesting.</p>
+      {result.byCategory && Object.entries(result.byCategory).map(([cat, v]) => (
+        <p key={cat} className="lesson-text">{cat}: {v.right} of {v.total}</p>
+      ))}
+      <button className="primary" onClick={() => onFinish(result.score, result.total)}>Back home</button>
+    </main>
+  );
+  if (!started) return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>MFT simulation</h2>
+      <p className="lesson-text">Sixty-six mixed questions in two hours, drawn from MFT material only, choices shuffled, explanations held until the end. Pacing is part of the test, so practice it like the test.</p>
+      <button className="primary" onClick={() => setStarted(true)}>Start timed simulation</button>
+    </main>
+  );
+  return <QuizRunner title="MFT simulation" items={items} timedMinutes={120} onExit={onExit}
+    onFinish={(score, total, byCategory) => setResult({ score, total, byCategory })} onWrong={onWrong} />;
 }

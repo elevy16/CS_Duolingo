@@ -11,7 +11,7 @@ describe('curriculum data', () => {
   it('ships the full curriculum with no personal progress attached', () => {
     expect(units).toHaveLength(6);
     expect(topics).toHaveLength(43);
-    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(401);
+    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(402);
     expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(168);
     expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(210);
     for (const topic of topics) {
@@ -47,7 +47,7 @@ describe('design batch', () => {
   it('rings render one separated segment per chunk', () => {
     const html = renderToString(<App />);
     const segments = html.match(/stroke-dasharray/g) ?? [];
-    expect(segments.length).toBe(401);
+    expect(segments.length).toBe(402);
     expect(html).toContain('stroke-linecap="butt"');
     expect(html).toContain('#b9c9da');
     // Exactly one current topic gets the larger ring.

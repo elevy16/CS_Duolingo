@@ -17,9 +17,9 @@ actually open every day.
   (programming, algorithms, systems, discrete math, software engineering,
   information management, and the rest), ordered so the interviewable
   material comes first and the MFT-only topics come last.
-- **401 chunks.** Every topic is a circle split into segments: short lesson
+- **402 chunks.** Every topic is a circle split into segments: short lesson
   chunks, flashcards (210 cards), a matching game, spot-the-mistake,
-  practice questions (168, with explanations, many in trace-the-code MFT style), a teach-back, and an interview
+  practice questions (168, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
   challenge.
 - **Honest progress.** A segment turns green only for a chunk you actually
   finished. Rereading a green chunk is free and never takes progress away.
@@ -109,3 +109,17 @@ Screen.
 
 Built by Esther Levy, CS senior, while studying for the Major Field Test
 and interviewing for her first software role.
+
+
+## Tutor-audit round
+
+A full tutor audit hardened the learning loop: shuffled multiple-choice
+choices with balanced distractors, prompt-specific teach-back concepts with
+keyword-soup-resistant grading and retry-before-self-judgment, diagrams in
+the most visual topics, story/definition/example merged into the learn
+chunks, predict-first prompts on guessable chunks, dependency-ordered
+sequence, missed questions re-queued until correct, error-log retesting
+that clears only on a later day, review intervals capped at seven days
+before the MFT, a five-topic mixed round, rotating checkpoint questions,
+15 write-then-compare coding patterns, and a timed 66-question MFT
+simulation with an ETS-category breakdown.
