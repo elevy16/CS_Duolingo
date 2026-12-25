@@ -25,6 +25,49 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
     expect(correctCsTranscript('in big oh terms')).toBe('in Big O terms');
   });
 
+  it('fixes "O of n" heard as ON and "O of log n" heard as all of login', () => {
+    expect(correctCsTranscript('lookup is ON')).toBe('lookup is O(n)');
+    expect(correctCsTranscript('the time complexity is ON')).toBe(
+      'the time complexity is O(n)',
+    );
+    expect(correctCsTranscript('it runs in ON time')).toBe('it runs in O(n) time');
+    expect(correctCsTranscript('binary search is all of login')).toBe(
+      'binary search is O(log n)',
+    );
+    expect(correctCsTranscript('it is O of login')).toBe('it is O(log n)');
+    expect(correctCsTranscript('it is oh of log in')).toBe('it is O(log n)');
+    expect(correctCsTranscript('search is all of n')).toBe('search is O(n)');
+  });
+
+  it('fixes the other Big O variants however they were squashed', () => {
+    expect(correctCsTranscript('hash lookup is O of one')).toBe(
+      'hash lookup is O(1)',
+    );
+    expect(correctCsTranscript('hash lookup is O one')).toBe('hash lookup is O(1)');
+    expect(correctCsTranscript('hash lookup is all one')).toBe(
+      'hash lookup is O(1)',
+    );
+    expect(correctCsTranscript('nested loops are O of n squared')).toBe(
+      'nested loops are O(n^2)',
+    );
+    expect(correctCsTranscript('nested loops are ON squared')).toBe(
+      'nested loops are O(n^2)',
+    );
+    expect(correctCsTranscript('sorting is O of n log n')).toBe(
+      'sorting is O(n log n)',
+    );
+    expect(correctCsTranscript('sorting is ON log n')).toBe('sorting is O(n log n)');
+    expect(correctCsTranscript('sorting is ON login')).toBe('sorting is O(n log n)');
+    expect(correctCsTranscript('sorting is big ON')).toBe('sorting is Big O(n)');
+    expect(
+      correctCsTranscript('lookup is O(1) and search is ON'),
+    ).toBe('lookup is O(1) and search is O(n)');
+    expect(correctCsTranscript('complexity: ON')).toBe('complexity: O(n)');
+    expect(correctCsTranscript('O(1) for lookup and ON for search')).toBe(
+      'O(1) for lookup and O(n) for search',
+    );
+  });
+
   it('fixes squashed and split data-structure names, keeping plurals', () => {
     expect(correctCsTranscript('a hashmap stores a value')).toBe(
       'a hash map stores a value',
@@ -113,6 +156,15 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
       'the NRA announced a new policy',
       'a ray of sunshine came through the window',
       'put the results in array form',
+      'turn it ON before you leave',
+      'the light is ON',
+      'it is on the table',
+      'arrive ON time please',
+      'ON Monday we meet again',
+      'all of login attempts failed',
+      'the login page asks for a password',
+      'log in to your account first',
+      'we are all one team here',
     ];
     for (const sentence of ordinary) {
       expect(correctCsTranscript(sentence)).toBe(sentence);

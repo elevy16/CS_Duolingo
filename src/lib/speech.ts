@@ -26,7 +26,9 @@ export const CS_PHRASES: readonly string[] = [
   'dynamic programming', 'memoization', 'tabulation', 'subproblem',
   'optimal substructure', 'greedy algorithm', 'backtracking',
   'divide and conquer', 'recursion', 'recursive', 'base case', 'call stack',
-  'Big O', 'constant time', 'logarithmic', 'linear time', 'quadratic',
+  'Big O', 'O of n', 'O of log n', 'O of one', 'O of n squared',
+  'O of n log n', 'Big O of n', 'Big O of log n',
+  'constant time', 'logarithmic', 'linear time', 'quadratic',
   'polynomial', 'exponential', 'amortized', 'complexity',
   'polymorphism', 'encapsulation', 'inheritance', 'abstraction', 'interface',
   'class', 'object', 'constructor', 'method', 'override', 'overload',
@@ -44,6 +46,140 @@ export const CS_PHRASES: readonly string[] = [
   'regex', 'contrapositive', 'induction', 'permutation', 'combination',
   'NP-complete', 'JavaScript', 'TypeScript', 'Python', 'GitHub',
 ];
+
+/**
+ * Big O garbles that need context, handled before the plain rules below.
+ *
+ * Speech recognition hears "O of n" as the word "ON" and "O of log n" as
+ * "all of login". Those rewrites are only safe with complexity context:
+ * ordinary "turn it ON", "the light is ON", "arrive ON time", and
+ * "all of login attempts failed" must survive untouched. Uppercase ON is
+ * itself a signal (ordinary "on" is lowercase mid-sentence), but it still
+ * needs a complexity-flavoured neighbour before it becomes O(n).
+ */
+function correctBigOGarbles(text: string): string {
+  // Nouns that make "login" the ordinary sign-in word, not "log n".
+  const notLoginNoun =
+    '(?!\\s+(?:attempts?|pages?|screens?|forms?|credentials|details|process|system|users?|failures?|errors?|notifications?|button|link)\\b)';
+  // Ways "O(n" arrives squashed: ON, O N, oh en, o en.
+  const nToken = '(?:ON|O\\s+N|[Oo]h\\s+[Ee]n|[Oo]\\s+[Ee]n)';
+  const logToken = `(?:login|log\\s+in|log\\s+(?:n|en))${notLoginNoun}`;
+  // Case-insensitive context patterns below would also match ordinary
+  // lowercase "on" ("it is on"); only the exact garble spellings count.
+  const isNToken = (token: string) =>
+    /^(?:ON|O\s+N|[Oo]h\s+[Ee]n|[Oo]\s+[Ee]n)$/.test(token);
+  let out = text;
+
+  // "big all of login" / "big ON login" / "big ON squared" / "big ON".
+  out = out.replace(
+    new RegExp(`\\b[Bb]ig\\s+(?:all|oh|o)\\s+of\\s+(?:n|en)\\s+${logToken}`, 'gi'),
+    'Big O(n log n)',
+  );
+  out = out.replace(
+    new RegExp(`\\b[Bb]ig\\s+(?:all|oh|o)\\s+of\\s+${logToken}`, 'gi'),
+    'Big O(log n)',
+  );
+  out = out.replace(
+    new RegExp(`\\b[Bb]ig\\s+${nToken}\\s+${logToken}`, 'g'),
+    'Big O(n log n)',
+  );
+  out = out.replace(
+    new RegExp(`\\b[Bb]ig\\s+${nToken}\\s+squared\\b`, 'g'),
+    'Big O(n^2)',
+  );
+  out = out.replace(new RegExp(`\\b[Bb]ig\\s+${nToken}\\b`, 'g'), 'Big O(n)');
+
+  // "all of login" / "O of login" / "oh of log in" is O(log n), unless a
+  // sign-in noun follows ("all of login attempts failed" stays as said).
+  out = out.replace(
+    new RegExp(`\\b(?:all|oh|o)\\s+of\\s+(?:n|en)\\s+${logToken}`, 'gi'),
+    'O(n log n)',
+  );
+  out = out.replace(
+    new RegExp(`\\b(?:all|oh|o)\\s+of\\s+${logToken}`, 'gi'),
+    'O(log n)',
+  );
+  // "all of en" is never ordinary English; "all of n squared" neither.
+  out = out.replace(/\ball\s+of\s+(?:n|en)\s+log\s+(?:n|en)\b/gi, 'O(n log n)');
+  out = out.replace(/\ball\s+of\s+(?:n|en)\s+squared\b/gi, 'O(n^2)');
+  out = out.replace(/\ball\s+of\s+en\b/gi, 'O(n)');
+
+  // Squashed compounds: "ON login", "ON log n", "ON squared".
+  out = out.replace(new RegExp(`\\b${nToken}\\s+${logToken}`, 'g'), 'O(n log n)');
+  out = out.replace(new RegExp(`\\b${nToken}\\s+squared\\b`, 'g'), 'O(n^2)');
+
+  // "O one" / "oh one" / "all one" is O(1) only in complexity context;
+  // "all one team" and friends stay ordinary.
+  const complexitySubject =
+    '(?:time\\s+complexity|space\\s+complexity|complexity|runtime|running\\s+time|cost|lookup|search|sorting|insertion|deletion|traversal|access|operation|algorithm|the\\s+loop|each\\s+step|it|this|that)';
+  out = out.replace(
+    new RegExp(
+      `\\b(${complexitySubject}\\s+(?:is|are|was|were|takes?|runs?|costs?|grows?|scales?)\\s+)(?:all|oh|o)\\s+(?:one|1)\\b`,
+      'gi',
+    ),
+    '$1O(1)',
+  );
+  out = out.replace(
+    /\b((?:in|by|than|versus|vs\.?|compared\s+to)\s+)(?:oh|o)\s+(?:one|1)\b/gi,
+    '$1O(1)',
+  );
+
+  // "all of n" with a complexity subject: "search is all of n".
+  out = out.replace(
+    new RegExp(
+      `\\b(${complexitySubject}\\s+(?:is|are|was|were|takes?|runs?|costs?|grows?|scales?)\\s+)all\\s+of\\s+(?:n|en)\\b`,
+      'gi',
+    ),
+    '$1O(n)',
+  );
+
+  // Bare "ON" becomes O(n) only with complexity context around it.
+  // A one-word answer of just "ON" is the notation, not the preposition.
+  out = out.replace(/^\s*ON\s*([.!?]?)\s*$/, 'O(n)$1');
+  // "time complexity is ON", "complexity: ON", "runtime ON".
+  out = out.replace(
+    /\b((?:time\s+|space\s+)?(?:complexity|runtime|running\s+time|cost|order)(?:\s+(?:is|are|was|were|of)\s+|\s*:\s*|\s+))(ON)\b/gi,
+    (match, prefix: string, token: string) =>
+      token === 'ON' ? `${prefix}O(n)` : match,
+  );
+  // "lookup is ON", "it takes ON", "the loop grows ON".
+  out = out.replace(
+    new RegExp(
+      `\\b(${complexitySubject}\\s+(?:is|are|was|were|takes?|runs?|costs?|grows?|scales?)\\s+)(${nToken})\\b`,
+      'gi',
+    ),
+    (match, prefix: string, token: string) =>
+      isNToken(token) ? `${prefix}O(n)` : match,
+  );
+  // "runs in ON", "bounded by ON", "faster than ON", "proportional to ON".
+  out = out.replace(
+    new RegExp(
+      `\\b((?:runs?|running|grows?|scales?|bounded|proportional|faster|slower|better|worse)\\s+(?:in|by|to|than|as)\\s+)(${nToken})\\b`,
+      'gi',
+    ),
+    (match, prefix: string, token: string) =>
+      isNToken(token) ? `${prefix}O(n)` : match,
+  );
+  // "in ON time", "in ON space", a trailing "in ON." — but never the
+  // punctual "arrive ON time", which has no such preposition before it.
+  out = out.replace(
+    /\b((?:[Ii]n|[Bb]y|[Tt]han|[Vv]ersus|vs\.?|[Cc]ompared\s+to)\s+)ON\b(?=\s+(?:time|space|complexity)\b|[.!?,;:]|\s+(?:and|or|but|because|so)\b|$)/g,
+    '$1O(n)',
+  );
+  // "ON complexity" / "ON time complexity" is notation, not English.
+  out = out.replace(/\bON\b(?=\s+(?:time\s+|space\s+)?complexity\b)/g, 'O(n)');
+  // Already talking complexity ("O(1) for lookup and ON for search"):
+  // a remaining ON after a comparison word is the notation, unless an
+  // ordinary object follows ("and ON the table" stays).
+  if (/(?:\bBig\s+O\b|\bO\([^)]*\)|\bcomplexity\b|\blogarithmic\b|\blinear\s+time\b|\bquadratic\b)/i.test(out)) {
+    out = out.replace(
+      /\b((?:and|or|than|versus|vs\.?|to|from|between)\s+)(ON)\b(?!\s+(?:the|a|an|it|this|that|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)/gi,
+      (match, prefix: string, token: string) =>
+        token === 'ON' ? `${prefix}O(n)` : match,
+    );
+  }
+  return out;
+}
 
 /**
  * Ordered rewrite rules. Earlier (more specific / multi-word) rules win.
@@ -242,7 +378,7 @@ const RULES: ReadonlyArray<
 
 /** Apply the CS vocabulary correction layer to one transcript segment. */
 export function correctCsTranscript(text: string): string {
-  let out = text;
+  let out = correctBigOGarbles(text);
   for (const [pattern, replacement] of RULES) {
     out = out.replace(pattern, (match: string, ...groups: unknown[]) => {
       let next =
