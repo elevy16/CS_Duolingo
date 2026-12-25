@@ -113,6 +113,13 @@ cannot be reached, the built-in concept check (key terms used in real
 sentences, keyword soup earns nothing) decides instead, labeled honestly
 as built-in, with the key points revealed for comparison.
 
+Predict-first guesses are the exception: they are never graded, and cost
+no hearts or XP either way. When you tap "Show me the lesson," the lesson
+opens immediately and the AI tutor reacts to your specific guess in a
+sentence or two above it — right, close, or a twist is coming — then gets
+out of the way. If the AI cannot be reached, no reaction card appears at
+all; the app never fakes one.
+
 ## Tech stack
 
 - React 19 + TypeScript + Vite

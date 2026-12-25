@@ -23,6 +23,11 @@ the attempt gate, in code before any provider call):
   asks exactly one follow-up question. It does not rewrite the answer.
 - **Explain differently** uses a new analogy at a simpler level, then maps
   it back onto the real concept.
+- **Predict-react** answers a predict-first guess in one or two sentences:
+  it acknowledges the specific guess, says right / close / twist coming,
+  and teases the lesson contrast without teaching the lesson. Guesses are
+  never graded, and the client shows no reaction at all when this endpoint
+  is unreachable.
 - Full sentences, plain words, every term defined before it is used, and
   an analogy first. The tutor never does graded work for the learner.
 - Feedback or a level-3 hint with no learner attempt gets a request to

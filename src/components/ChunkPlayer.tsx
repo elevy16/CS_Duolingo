@@ -6,7 +6,7 @@ import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
-import { gradeAnswer, verdictPasses, type AiGrade } from '../lib/tutor';
+import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 
@@ -159,6 +159,24 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
   );
   const [predicted, setPredicted] = useState(!chunk.predict);
   const [guess, setGuess] = useState('');
+  // Predict-first reaction: AI acknowledges the guess above the lesson.
+  // Never graded, no hearts/XP/progress effect. The lesson shows
+  // immediately; the reaction loads in, and on failure the card simply
+  // never appears (no fake reaction).
+  const [reaction, setReaction] = useState<'loading' | string | null>(null);
+  function showLesson() {
+    setPredicted(true);
+    const snapshot = guess.trim();
+    if (!snapshot) return;
+    setReaction('loading');
+    void reactToPrediction({
+      topicTitle: topic.title,
+      chunkTitle: chunk.title,
+      prompt: chunk.predict,
+      learnerAnswer: snapshot,
+      context: chunk.body ?? undefined,
+    }).then((text) => setReaction(text));
+  }
   if (!predicted) {
     return (
       <div className="predict-first">
@@ -166,7 +184,7 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
         <p className="lesson-text prompt">{chunk.predict}</p>
         <p className="hint">Take a genuine guess before reading. Guessing first, even wrong, makes the explanation stick better. This is never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
-        <button className="primary" disabled={guess.trim().length < 2} onClick={() => setPredicted(true)}>
+        <button className="primary" disabled={guess.trim().length < 2} onClick={showLesson}>
           Show me the lesson
         </button>
         <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} prompt={chunk.predict} learnerAnswer={guess} context={chunk.body ?? undefined} />
@@ -175,6 +193,17 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
   }
   return (
     <div>
+      {reaction === 'loading' && (
+        <div className="predict-reaction" aria-live="polite">
+          <p className="hint">Thinking about your guess…</p>
+        </div>
+      )}
+      {reaction && reaction !== 'loading' && (
+        <div className="predict-reaction" aria-live="polite">
+          <h4>About your guess</h4>
+          <p className="lesson-text">{reaction}</p>
+        </div>
+      )}
       {chunk.body && (
         <LessonText
           text={chunk.body}
