@@ -628,6 +628,112 @@ export default function App() {
     <main className="page home-page">
       <Confetti burst={confettiBurst} />
       <header className="app-header">
+        <div className="menu-wrap">
+          <button
+            className="menu-button"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          {menuOpen && (
+            <>
+              <button
+                className="menu-backdrop"
+                aria-label="Close menu"
+                onClick={() => setMenuOpen(false)}
+              />
+              <nav className="menu-panel" role="menu" aria-label="App menu">
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
+                  <span className="menu-item-main">Your plan</span>
+                  <span className="menu-item-sub">{countdownLabel(progress) ?? 'Set your MFT date and see the honest math'}</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
+                  <span className="menu-item-main">MFT Curriculum</span>
+                  <span className="menu-item-sub">Coverage map by ETS category</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
+                  <span className="menu-item-main">Mock interview</span>
+                  <span className="menu-item-sub">Talk it through, then code</span>
+                </button>
+                <button
+                  role="menuitem"
+                  className="menu-item"
+                  disabled={bossLockReason(progress, topics) !== null}
+                  onClick={() => goFromMenu({ name: 'boss' })}
+                >
+                  <span className="menu-item-main">Boss level</span>
+                  <span className="menu-item-sub">
+                    {bossLockReason(progress, topics)
+                      ? `Unlocks at 4 banked topics (${learnedTopics(progress, topics).length}/4)`
+                      : '20 questions, learned topics only'}
+                  </span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
+                  <span className="menu-item-main">Teach a fake student</span>
+                  <span className="menu-item-sub">Explain it to make it stick</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
+                  <span className="menu-item-main">Coding patterns</span>
+                  <span className="menu-item-sub">Write pseudocode, then compare</span>
+                </button>
+                <button
+                  role="menuitem"
+                  className="menu-item"
+                  disabled={banked === 0}
+                  onClick={() => goFromMenu({ name: 'deck' })}
+                >
+                  <span className="menu-item-main">Review deck</span>
+                  <span className="menu-item-sub">{banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
+                  <span className="menu-item-main">Glossary</span>
+                  <span className="menu-item-sub">Terms you have met so far</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'traps' })}>
+                  <span className="menu-item-main">Error patterns</span>
+                  <span className="menu-item-sub">Your named traps</span>
+                </button>
+                {progress.errors.some((e) => !e.resolved) && (
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'errors' })}>
+                    <span className="menu-item-main">Error review</span>
+                    <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
+                  </button>
+                )}
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
+                  <span className="menu-item-main">MFT simulation</span>
+                  <span className="menu-item-sub">66 questions · 2 hours</span>
+                </button>
+                <div className="menu-divider" role="separator" />
+                <button
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => { setMenuOpen(false); exportProgressFile(); }}
+                >
+                  <span className="menu-item-main">Export progress</span>
+                  <span className="menu-item-sub">Download a backup file</span>
+                </button>
+                <label role="menuitem" className="menu-item menu-import">
+                  <span className="menu-item-main">Import progress</span>
+                  <span className="menu-item-sub">Restore from a backup file</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="import-input"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      setMenuOpen(false);
+                      await handleImportFile(file);
+                    }}
+                  />
+                </label>
+              </nav>
+            </>
+          )}
+        </div>
         <h1>CS Duolingo</h1>
         <div className="header-controls">
           <div className="path-toggle" role="tablist" aria-label="Learning path">
@@ -647,112 +753,6 @@ export default function App() {
                 {label}
               </button>
             ))}
-          </div>
-          <div className="menu-wrap">
-            <button
-              className="menu-button"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <span aria-hidden="true">☰</span>
-            </button>
-            {menuOpen && (
-              <>
-                <button
-                  className="menu-backdrop"
-                  aria-label="Close menu"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <nav className="menu-panel" role="menu" aria-label="App menu">
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
-                    <span className="menu-item-main">Your plan</span>
-                    <span className="menu-item-sub">{countdownLabel(progress) ?? 'Set your MFT date and see the honest math'}</span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
-                    <span className="menu-item-main">MFT Curriculum</span>
-                    <span className="menu-item-sub">Coverage map by ETS category</span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
-                    <span className="menu-item-main">Mock interview</span>
-                    <span className="menu-item-sub">Talk it through, then code</span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    className="menu-item"
-                    disabled={bossLockReason(progress, topics) !== null}
-                    onClick={() => goFromMenu({ name: 'boss' })}
-                  >
-                    <span className="menu-item-main">Boss level</span>
-                    <span className="menu-item-sub">
-                      {bossLockReason(progress, topics)
-                        ? `Unlocks at 4 banked topics (${learnedTopics(progress, topics).length}/4)`
-                        : '20 questions, learned topics only'}
-                    </span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
-                    <span className="menu-item-main">Teach a fake student</span>
-                    <span className="menu-item-sub">Explain it to make it stick</span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
-                    <span className="menu-item-main">Coding patterns</span>
-                    <span className="menu-item-sub">Write pseudocode, then compare</span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    className="menu-item"
-                    disabled={banked === 0}
-                    onClick={() => goFromMenu({ name: 'deck' })}
-                  >
-                    <span className="menu-item-main">Review deck</span>
-                    <span className="menu-item-sub">{banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}</span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
-                    <span className="menu-item-main">Glossary</span>
-                    <span className="menu-item-sub">Terms you have met so far</span>
-                  </button>
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'traps' })}>
-                    <span className="menu-item-main">Error patterns</span>
-                    <span className="menu-item-sub">Your named traps</span>
-                  </button>
-                  {progress.errors.some((e) => !e.resolved) && (
-                    <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'errors' })}>
-                      <span className="menu-item-main">Error review</span>
-                      <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
-                    </button>
-                  )}
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
-                    <span className="menu-item-main">MFT simulation</span>
-                    <span className="menu-item-sub">66 questions · 2 hours</span>
-                  </button>
-                  <div className="menu-divider" role="separator" />
-                  <button
-                    role="menuitem"
-                    className="menu-item"
-                    onClick={() => { setMenuOpen(false); exportProgressFile(); }}
-                  >
-                    <span className="menu-item-main">Export progress</span>
-                    <span className="menu-item-sub">Download a backup file</span>
-                  </button>
-                  <label role="menuitem" className="menu-item menu-import">
-                    <span className="menu-item-main">Import progress</span>
-                    <span className="menu-item-sub">Restore from a backup file</span>
-                    <input
-                      type="file"
-                      accept="application/json,.json"
-                      className="import-input"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        setMenuOpen(false);
-                        await handleImportFile(file);
-                      }}
-                    />
-                  </label>
-                </nav>
-              </>
-            )}
           </div>
         </div>
       </header>

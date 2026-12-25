@@ -817,3 +817,27 @@ body { background: #dbe4f0; }
     max-width: calc(100vw - 48px);
   }
 }
+
+/* --- Hamburger top-left, panel anchored under it ---
+   Menu button sits top-left where people expect it, title beside it,
+   path toggle to the right on desktop and wrapping below on phones.
+   The panel anchors under the button on the left, fully in viewport. */
+.app-header {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: flex-start; gap: 10px 12px;
+}
+.app-header .menu-wrap { order: 0; flex: none; }
+.app-header h1 { order: 1; margin: 0; flex: 1 1 auto; min-width: 0; }
+.app-header .header-controls { order: 2; flex: none; margin-left: auto; }
+.menu-panel {
+  left: 16px; right: 16px; top: 76px;
+  width: auto; max-width: calc(100vw - 32px);
+}
+@media (max-width: 560px) {
+  .app-header .header-controls { order: 3; flex: 1 1 100%; margin-left: 0; }
+  .app-header .path-toggle { width: 100%; }
+  .app-header .path-toggle .path-tab { flex: 1; }
+}
+@media (min-width: 900px) {
+  .menu-panel { left: 24px; right: auto; top: 84px; width: 340px; }
+}

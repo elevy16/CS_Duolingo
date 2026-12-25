@@ -284,5 +284,12 @@ describe('MFT date setup and countdown', () => {
     expect(styles).toMatch(/\.menu-panel \{[^}]*position: fixed/);
     expect(styles).toContain('max-width: calc(100vw - 32px)');
     expect(styles).toContain('overflow-x: hidden');
+    // Hamburger top-left, title beside it, panel anchored under it.
+    const appSource = Object.values(
+      import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
+    )[0] as string;
+    expect(appSource.indexOf('menu-wrap')).toBeLessThan(appSource.indexOf('<h1>'));
+    expect(styles).toMatch(/\.app-header \.menu-wrap \{ order: 0/);
+    expect(styles).toMatch(/@media \(min-width: 900px\) \{[^}]*\.menu-panel \{ left: 24px; right: auto/);
   });
 });
