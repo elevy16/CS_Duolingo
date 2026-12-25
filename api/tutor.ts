@@ -285,6 +285,7 @@ function systemPrompt(req: ValidatedRequest): string {
       'Labels are short and specific, naming the reason, for example Light until biology final, Heavy before SpaceX interview, or Heavy before the MFT. Keep each label under 60 characters.',
       'explanation: two or three full sentences in plain words saying how the phases follow what the learner asked for and whether the hours honestly cover the remaining work. If they do not cover it, say so plainly and name the trade-off, with no guilt language and no alarm.',
       'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
+      'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"2026-12-25","end":"2026-12-28","hoursPerDay":0.5,"focus":"light"},{"label":"Heavy stretch","start":"2026-12-29","end":"2027-01-13","hoursPerDay":2.5,"focus":"mft"}],"explanation":"Two plain sentences."} Follow that shape exactly with the real dates from the plan facts and the learner note.',
     );
   } else if (req.mode === 'interview-followup') {
     lines.push(
@@ -542,7 +543,17 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     if (phasesRaw.length === 0) return null;
     data = { phases: phasesRaw, explanation: field(text, 'explanation') };
   }
-  if (!Array.isArray(data.phases)) return null;
+  // Accept the phases at the top level, nested under plan, or as a bare
+  // top-level array, since models vary the wrapper despite instructions.
+  const nested = (data.plan ?? data.studyPlan) as Record<string, unknown> | undefined;
+  const rawPhases = Array.isArray(data.phases) ? data.phases
+    : nested && Array.isArray(nested.phases) ? nested.phases
+    : Array.isArray(data) ? data
+    : null;
+  if (!rawPhases) return null;
+  if (typeof data.explanation !== 'string' && nested && typeof nested.explanation === 'string') {
+    data = { ...data, explanation: nested.explanation };
+  }
   const today = req.planContext?.today;
   const horizon = req.planContext?.mftDate ?? undefined;
   // Models sometimes emit full timestamps, or a December/January date with
@@ -562,7 +573,7 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     return date;
   };
   const phases: PlanPhase[] = [];
-  for (const entry of data.phases.slice(0, 8)) {
+  for (const entry of rawPhases.slice(0, 8)) {
     if (!entry || typeof entry !== 'object') continue;
     const e = entry as Record<string, unknown>;
     const startDate = normalizeDate(e.start ?? e.startDate ?? e.from);
@@ -677,8 +688,16 @@ export default async function handler(
     if (validated.mode === 'plan-personalize') {
       let plan = parsePlan(answer, validated);
       if (!plan) {
-        const retry = await callProvider();
-        plan = parsePlan(retry, validated);
+        // Corrective retry: restate the output contract in the user turn,
+        // which models follow more reliably than the system prompt alone.
+        const original = validated.learnerAnswer;
+        validated.learnerAnswer = `${original ?? ''}\n\nReturn ONLY the JSON object with phases and explanation, exactly in the shape described. No prose outside the JSON.`;
+        try {
+          const retry = await callProvider();
+          plan = parsePlan(retry, validated);
+        } finally {
+          validated.learnerAnswer = original;
+        }
       }
       if (!plan) {
         res.status(502).json({ error: 'The tutor provider could not answer right now.' });
