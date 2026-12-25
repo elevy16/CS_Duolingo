@@ -298,7 +298,7 @@ function attemptGate(req: ValidatedRequest): string | null {
 // to the provider for this request and is never logged.
 // ---------------------------------------------------------------------------
 async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<string> {
-  const maxTokens = req.mode === 'predict-react' ? 200 : MAX_OUTPUT_TOKENS;
+  const maxTokens = MAX_OUTPUT_TOKENS;
   // Verify the current model name in the Anthropic dashboard; override with
   // ANTHROPIC_MODEL if this default is ever retired.
   const model = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
@@ -337,7 +337,7 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
 }
 
 async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string> {
-  const maxTokens = req.mode === 'predict-react' ? 200 : MAX_OUTPUT_TOKENS;
+  const maxTokens = MAX_OUTPUT_TOKENS;
   const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -466,18 +466,25 @@ export default async function handler(
     return;
   }
 
+  const callProvider = () => anthropicKey
+    ? callAnthropic(validated, anthropicKey)
+    : callOpenAI(validated, openaiKey as string);
   try {
-    const answer = anthropicKey
-      ? await callAnthropic(validated, anthropicKey)
-      : await callOpenAI(validated, openaiKey as string);
+    let answer: string;
+    try {
+      answer = await callProvider();
+    } catch (err) {
+      // Predict reactions are small and latency-visible; one retry turns a
+      // provider flake into a reaction instead of a silently missing card.
+      if (validated.mode !== 'predict-react') throw err;
+      answer = await callProvider();
+    }
     if (validated.mode === 'grade') {
       let grade = parseGrade(answer);
       if (!grade) {
         // Models occasionally answer in prose despite instructions; one
         // retry turns that flake into a grade instead of an error.
-        const retry = anthropicKey
-          ? await callAnthropic(validated, anthropicKey)
-          : await callOpenAI(validated, openaiKey as string);
+        const retry = await callProvider();
         grade = parseGrade(retry);
       }
       if (!grade) {
