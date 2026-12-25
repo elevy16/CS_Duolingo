@@ -8,6 +8,8 @@ import {
   reactToPrediction,
   DEFAULT_TUTOR_ENDPOINT,
   gradeAnswer,
+  interviewFollowup,
+  parseFollowup,
   personalizePlan,
   isTutorConfigured,
   parseGrade,
@@ -376,5 +378,45 @@ describe('personalized plan proposal', () => {
     expect(tutorApiSource).toContain('plan-personalize');
     expect(tutorApiSource).toContain('Never invent progress');
     expect(tutorApiSource).toContain('Never exceed 6 hours a day');
+  });
+});
+
+describe('mock interview follow-up', () => {
+  const req = {
+    topicTitle: 'BFS Level Order',
+    prompt: 'Visit a binary tree level by level.',
+    learnerAnswer: 'I would use a queue and process one level at a time.',
+    context: 'Interview so far:\nInterviewer: Visit a binary tree level by level.\nLearner: I would use a queue.',
+  };
+  const question = 'A queue for the frontier makes sense. What is the space complexity when the tree is very wide?';
+
+  it('parses a spoken follow-up and rejects non-questions and code', () => {
+    expect(parseFollowup({ answer: question })).toBe(question);
+    expect(parseFollowup({ answer: 'Good approach, keep going.' })).toBeNull();
+    expect(parseFollowup({ answer: 'Try ```code``` what next?' })).toBeNull();
+    expect(parseFollowup({ answer: '' })).toBeNull();
+    expect(parseFollowup(null)).toBeNull();
+  });
+
+  it('posts interview-followup mode with the actual answer', async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () => jsonResponse({ answer: question }));
+    expect(await interviewFollowup(req, { endpoint: ENDPOINT, fetchFn })).toBe(question);
+    const body = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
+    expect(body.mode).toBe('interview-followup');
+    expect(body.learnerAnswer).toBe(req.learnerAnswer);
+  });
+
+  it('returns null offline or unconfigured, never a fake question', async () => {
+    const down = vi.fn<typeof fetch>(async () => { throw new Error('down'); });
+    expect(await interviewFollowup(req, { endpoint: ENDPOINT, fetchFn: down })).toBeNull();
+    expect(await interviewFollowup(req, { endpoint: '' })).toBeNull();
+    const res = await askTutor({ ...req, mode: 'interview-followup' }, { endpoint: '' });
+    expect(res).toEqual({ source: 'fallback', answer: '' });
+  });
+
+  it('server prompt keeps the interviewer from giving the solution', () => {
+    expect(tutorApiSource).toContain('interview-followup');
+    expect(tutorApiSource).toContain('Never give the solution');
+    expect(tutorApiSource).toContain('exactly one follow-up question');
   });
 });

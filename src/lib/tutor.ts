@@ -18,7 +18,7 @@
  * through this module.
  */
 
-export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize';
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup';
 
 import { parsePlanProposal, type PlanProposal } from './planPhases';
 
@@ -217,6 +217,10 @@ function fallbackResponse(
         source: 'fallback',
         answer: `${opening} Your default plan stays exactly as it is.`,
       };
+    }
+    case 'interview-followup': {
+      // No fake interviewer: the caller uses its labeled built-in probe.
+      return { source: 'fallback', answer: '' };
     }
     case 'predict-react': {
       // No fake reaction: the caller treats fallback as "skip silently
@@ -572,6 +576,51 @@ export async function personalizePlan(
     return { proposal, source: 'ai' };
   } catch {
     return { proposal: null, source: 'fallback', error: 'The AI tutor could not be reached just now. Your default plan is unchanged; try again in a bit.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mock interview follow-up. The AI interviewer probes the learner's actual
+// answer (complexity, edge cases, clarification) and never gives the
+// solution during the interview. Unreachable means null, and the caller
+// asks a labeled built-in probe instead of faking an AI question.
+// ---------------------------------------------------------------------------
+
+/** Validate a follow-up: short interviewer speech ending in a question. */
+export function parseFollowup(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const answer = (data as { answer?: unknown }).answer;
+  if (typeof answer !== 'string') return null;
+  const text = answer.trim().replace(/\s+/g, ' ');
+  if (text.length < 10 || !text.includes('?')) return null;
+  if (text.includes('```')) return null;
+  return text.length > 500 ? `${text.slice(0, 497).trimEnd()}…` : text;
+}
+
+export async function interviewFollowup(
+  req: Omit<TutorRequest, 'mode'>,
+  options: AskTutorOptions = {},
+): Promise<string | null> {
+  const full: TutorRequest = { ...req, mode: 'interview-followup' };
+  if (!(req.learnerAnswer ?? '').trim()) return null;
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint) return null;
+  const fetchFn = options.fetchFn ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(full)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return parseFollowup(await res.json().catch(() => null));
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }

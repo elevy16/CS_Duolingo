@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicById, units } from '../data/curriculum';
 import { topicTags } from '../data/tags';
 import { fakeStudentScripts, fakeStudentTopicIds } from '../data/fakeStudent';
@@ -21,7 +21,18 @@ import {
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
-import { gradeAnswer, verdictPasses, type AiGrade } from '../lib/tutor';
+import { gradeAnswer, interviewFollowup, verdictPasses, type AiGrade } from '../lib/tutor';
+import {
+  afterAnswer,
+  builtInFollowup,
+  codeTransition,
+  interviewTimerRunning,
+  openingQuestion,
+  spokenWords,
+  transcriptText,
+  type InterviewStage,
+  type InterviewTurn,
+} from '../lib/interview';
 
 function useElapsed(running: boolean): number {
   const [seconds, setSeconds] = useState(0);
@@ -39,7 +50,99 @@ function clock(seconds: number): string {
 
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
-/* ---------------- Mock interview ---------------- */
+/* ---------------- Mock interview (voice) ---------------- */
+
+/**
+ * The interviewer speaks with the browser's built-in speech synthesis
+ * (free, offline, robotic) while the words reveal on screen. Mute and
+ * replay are always available; where synthesis is unsupported the
+ * interview is honestly text-only. Speaking stops on mute, on leaving,
+ * and the moment dictation starts, so voices never overlap.
+ */
+function useInterviewerVoice() {
+  const supported =
+    typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
+  const [revealed, setRevealed] = useState(0);
+  const currentRef = useRef('');
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopReveal() {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+  }
+
+  function stop() {
+    stopReveal();
+    setSpeaking(false);
+    if (supported) window.speechSynthesis.cancel();
+  }
+
+  function speak(text: string) {
+    currentRef.current = text;
+    const words = spokenWords(text);
+    stopReveal();
+    if (!voiceOn) {
+      setRevealed(words.length);
+      setSpeaking(false);
+      return;
+    }
+    // Reveal words as they are spoken. Boundary events give real timing
+    // where the browser fires them; the interval is the fallback pacing.
+    setRevealed(0);
+    let shown = 0;
+    timerRef.current = setInterval(() => {
+      shown = Math.min(words.length, shown + 1);
+      setRevealed(shown);
+      if (shown >= words.length) stopReveal();
+    }, 260);
+    if (!supported) {
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 1;
+    utterance.onboundary = (event) => {
+      if (typeof event.charIndex !== 'number') return;
+      const upto = text.slice(0, event.charIndex).split(/\s+/).filter(Boolean).length;
+      setRevealed(Math.max(1, upto));
+    };
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => {
+      setSpeaking(false);
+      stopReveal();
+      setRevealed(words.length);
+    };
+    utterance.onerror = () => {
+      setSpeaking(false);
+      stopReveal();
+      setRevealed(words.length);
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function toggleVoice() {
+    if (voiceOn) {
+      setVoiceOn(false);
+      stop();
+      setRevealed(spokenWords(currentRef.current).length);
+    } else {
+      setVoiceOn(true);
+    }
+  }
+
+  useEffect(() => () => {
+    stopReveal();
+    if (supported) window.speechSynthesis.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return { supported, voiceOn, speaking, revealed, speak, stop, toggleVoice,
+    replay: () => { if (currentRef.current) speak(currentRef.current); } };
+}
 
 export function MockInterview({
   progress,
@@ -51,64 +154,168 @@ export function MockInterview({
   onFinish: (patternId: string, rubricDone: number) => void;
 }) {
   const [pattern] = useState(() => nextMockPattern(progress, topics));
-  const [stage, setStage] = useState<'approach' | 'code' | 'compare'>('approach');
-  const [approach, setApproach] = useState('');
+  const [stage, setStage] = useState<InterviewStage>('ready');
+  const [turns, setTurns] = useState<InterviewTurn[]>([]);
+  const [answer, setAnswer] = useState('');
+  const [followupsAsked, setFollowupsAsked] = useState(0);
+  const [thinking, setThinking] = useState(false);
+  const [builtInNote, setBuiltInNote] = useState(false);
   const [code, setCode] = useState('');
+  const [showHint, setShowHint] = useState(false);
   const [rubric, setRubric] = useState<Record<string, boolean>>({});
-  const elapsed = useElapsed(stage !== 'compare');
-  const learnedNames = pattern.topicIds
-    .filter((id) => progress.topics[id]?.bankedOn)
-    .map((id) => topicById.get(id)?.short)
-    .filter(Boolean);
+  const [grade, setGrade] = useState<AiGrade | null>(null);
+  const [grading, setGrading] = useState(false);
+  const elapsed = useElapsed(interviewTimerRunning(stage));
+  const voice = useInterviewerVoice();
+  const lastInterviewer = [...turns].reverse().find((t) => t.speaker === 'interviewer');
+
+  function exit() {
+    voice.stop();
+    onExit();
+  }
+
+  function start() {
+    const question = openingQuestion(pattern.prompt);
+    setTurns([{ speaker: 'interviewer', text: question }]);
+    setStage('conversation');
+    voice.speak(question);
+  }
+
+  async function submitAnswer() {
+    const said = answer.trim();
+    if (wordCount(said) < 3 || thinking) return;
+    voice.stop();
+    const withMine: InterviewTurn[] = [...turns, { speaker: 'you', text: said }];
+    setTurns(withMine);
+    setAnswer('');
+
+    if (afterAnswer(followupsAsked) === 'code') {
+      const line = codeTransition();
+      setTurns([...withMine, { speaker: 'interviewer', text: line }]);
+      setStage('code');
+      voice.speak(line);
+      return;
+    }
+
+    setThinking(true);
+    const followup = await interviewFollowup({
+      topicTitle: pattern.title,
+      prompt: pattern.prompt,
+      learnerAnswer: said,
+      context: `Interview so far:\n${transcriptText(withMine)}`,
+    });
+    setThinking(false);
+    const question = followup ?? builtInFollowup(followupsAsked);
+    setBuiltInNote(followup === null);
+    setFollowupsAsked(followupsAsked + 1);
+    setTurns([...withMine, { speaker: 'interviewer', text: question }]);
+    voice.speak(question);
+  }
+
+  async function submitCode() {
+    if (wordCount(code) < 8 || grading) return;
+    voice.stop();
+    setStage('feedback');
+    setGrading(true);
+    const { grade: aiGrade } = await gradeAnswer({
+      topicTitle: pattern.title,
+      prompt: `${pattern.prompt} Explain your approach, its time and space complexity, and the edge cases you checked.`,
+      learnerAnswer: `${transcriptText(turns)}\n\nPseudocode:\n${code}`,
+      concepts: MOCK_RUBRIC.map((r) => r.label),
+      context: `Model solution:\n${pattern.model}\n${pattern.complexity}`,
+    });
+    setGrade(aiGrade);
+    setGrading(false);
+  }
+
+  if (stage === 'ready') {
+    return (
+      <main className="page interview-page">
+        <button className="link-button" onClick={exit}>← Home</button>
+        <h2>Mock interview</h2>
+        <p className="lesson-text">One problem, out loud, like the real thing. About 25 minutes, no lockout.</p>
+        <button className="primary interview-start" onClick={start}>Start interview</button>
+        <p className="hint">
+          {voice.supported
+            ? 'Your interviewer will speak the question. You answer by voice or typing.'
+            : 'Voice is not available in this browser, so this interview is text-only here.'}
+        </p>
+      </main>
+    );
+  }
 
   return (
-    <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
-      <h2>Mock interview</h2>
-      <p className="hint">
-        One problem, talked through out loud like the real thing. The timer is
-        gentle pressure, not a lockout: most new-grad interviews give about
-        25 minutes a problem. Finishing counts as one quest round.
-      </p>
-      <p className="hint mock-timer" aria-label="Elapsed time">⏱ {clock(elapsed)} elapsed</p>
-      <h3>{pattern.title}</h3>
-      <p className="lesson-text prompt">{pattern.prompt}</p>
-      {learnedNames.length > 0 && (
-        <p className="hint">Draws on topics you have banked: {learnedNames.join(', ')}.</p>
+    <main className="page interview-page">
+      <button className="link-button" onClick={exit}>← Home</button>
+      <div className="interview-head">
+        <h2>Mock interview</h2>
+        <span className="hint mock-timer" aria-label="Elapsed time">⏱ {clock(elapsed)}</span>
+      </div>
+      <div className="interview-controls">
+        <button className="secondary" onClick={voice.toggleVoice} aria-pressed={!voice.voiceOn}>
+          {voice.voiceOn ? '🔊 Voice on' : '🔇 Muted'}
+        </button>
+        <button className="secondary" onClick={voice.replay} disabled={!voice.voiceOn || !lastInterviewer}>
+          ↻ Replay question
+        </button>
+      </div>
+      {!voice.supported && (
+        <p className="hint">Voice is not available in this browser, so this interview is text-only here.</p>
       )}
 
-      {stage === 'approach' && (
+      <div className="interview-transcript" aria-live="polite">
+        {turns.map((turn, i) => {
+          const isLastInterviewer =
+            turn.speaker === 'interviewer' && turn === lastInterviewer && stage !== 'feedback';
+          const words = spokenWords(turn.text);
+          return (
+            <div key={i} className={`interview-bubble ${turn.speaker}`}>
+              <span className="interview-who">{turn.speaker === 'interviewer' ? 'Interviewer' : 'You'}</span>
+              <p>
+                {isLastInterviewer && voice.voiceOn
+                  ? words.map((word, w) => (
+                      <span key={w} className={w < voice.revealed ? 'spoken' : 'unspoken'}>
+                        {word}{' '}
+                      </span>
+                    ))
+                  : turn.text}
+              </p>
+            </div>
+          );
+        })}
+        {thinking && (
+          <div className="interview-bubble interviewer">
+            <span className="interview-who">Interviewer</span>
+            <p className="hint">Thinking…</p>
+          </div>
+        )}
+      </div>
+      {builtInNote && stage === 'conversation' && (
+        <p className="hint">The AI interviewer could not be reached, so that was a built-in follow-up question.</p>
+      )}
+
+      {stage === 'conversation' && (
         <>
-          <p className="lesson-text">
-            First, talk. Before any code, say your approach out loud the way
-            you would to an interviewer: restate the problem, name the brute
-            force, then say how you would do better. The microphone writes it
-            into the box, and you can fix the transcript before moving on.
-          </p>
           <AnswerBox
-            value={approach}
-            onChange={setApproach}
-            placeholder="My approach is… first I would clarify… the brute force is… I can do better by…"
+            key={followupsAsked}
+            value={answer}
+            onChange={setAnswer}
+            placeholder="Answer out loud…"
+            hint="Short is fine. Talk like you would to a person."
+            onListeningChange={(listening) => { if (listening) voice.stop(); }}
           />
           <button
             className="primary"
-            disabled={wordCount(approach) < 15}
-            onClick={() => setStage('code')}
+            disabled={wordCount(answer) < 3 || thinking}
+            onClick={() => void submitAnswer()}
           >
-            Approach said out loud — now write it
+            {thinking ? 'Interviewer is thinking…' : 'Send answer'}
           </button>
-          {wordCount(approach) < 15 && (
-            <p className="hint">Give the approach a real sentence or two first. Talking is the skill being trained.</p>
-          )}
         </>
       )}
 
       {stage === 'code' && (
         <>
-          <p className="lesson-text">
-            Now write the pseudocode, narrating as you go. A hint if you need
-            one: {pattern.hint}
-          </p>
           <div className="answer-box">
             <textarea
               value={code}
@@ -118,53 +325,63 @@ export function MockInterview({
               aria-label="Your pseudocode"
             />
           </div>
+          {showHint ? (
+            <p className="hint">Hint: {pattern.hint}</p>
+          ) : (
+            <button className="link-button" onClick={() => setShowHint(true)}>Need a hint?</button>
+          )}
           <button
             className="primary"
             disabled={wordCount(code) < 8}
-            onClick={() => setStage('compare')}
+            onClick={() => void submitCode()}
           >
-            Compare with the model and rubric
+            Done — get feedback
           </button>
         </>
       )}
 
-      {stage === 'compare' && (
+      {stage === 'feedback' && (
         <div className="reveal">
-          <h4>Model solution</h4>
-          <pre className="code-block">{pattern.model}</pre>
-          <p className="lesson-text">{pattern.complexity}</p>
-          <h4>Honest rubric</h4>
-          <p className="hint">
-            Check only what you actually did. This is self-assessment after a
-            real attempt, so an unchecked box is information, not failure.
-          </p>
-          <div className="rubric-list">
-            {MOCK_RUBRIC.map((item) => (
-              <label key={item.id} className="rubric-row">
-                <input
-                  type="checkbox"
-                  checked={Boolean(rubric[item.id])}
-                  onChange={(e) => setRubric({ ...rubric, [item.id]: e.target.checked })}
-                />
-                <span>
-                  <strong>{item.label}.</strong> {item.detail}
-                </span>
-              </label>
-            ))}
-          </div>
-          <p className="lesson-text">
-            You checked {Object.values(rubric).filter(Boolean).length} of {MOCK_RUBRIC.length}.
-            Tomorrow&apos;s mock rotates to a different problem, preferring topics you have banked.
-          </p>
-          <TutorPanel
-            topicTitle={pattern.title}
-            prompt={pattern.prompt}
-            learnerAnswer={`Approach: ${approach}\n\nPseudocode:\n${code}`}
-            context={`Model solution:\n${pattern.model}\n${pattern.complexity}`}
-            attempted
-          />
+          {grading ? (
+            <p className="lesson-text">Grading your interview…</p>
+          ) : grade ? (
+            <GradeFeedback grade={grade} />
+          ) : (
+            <>
+              <p className="lesson-text">
+                The AI tutor could not be reached, so compare against the model
+                yourself and check the rubric honestly.
+              </p>
+              <h4>Model solution</h4>
+              <pre className="code-block">{pattern.model}</pre>
+              <p className="lesson-text">{pattern.complexity}</p>
+            </>
+          )}
+          {grade && (
+            <details className="model-answer">
+              <summary>Model pseudocode</summary>
+              <pre className="code-block">{pattern.model}</pre>
+              <p className="lesson-text">{pattern.complexity}</p>
+            </details>
+          )}
+          <details className="model-answer">
+            <summary>Honest rubric</summary>
+            <div className="rubric-list">
+              {MOCK_RUBRIC.map((item) => (
+                <label key={item.id} className="rubric-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(rubric[item.id])}
+                    onChange={(e) => setRubric({ ...rubric, [item.id]: e.target.checked })}
+                  />
+                  <span><strong>{item.label}.</strong> {item.detail}</span>
+                </label>
+              ))}
+            </div>
+          </details>
           <button
             className="primary"
+            disabled={grading}
             onClick={() => onFinish(pattern.id, Object.values(rubric).filter(Boolean).length)}
           >
             Finish mock interview

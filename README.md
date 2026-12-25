@@ -196,13 +196,20 @@ simulation with an ETS-category breakdown.
 
 Five modes train performance and retention, not just recognition:
 
-- **Mock interview.** One coding problem, a gentle elapsed timer, and the
-  order a real interview demands: talk the approach out loud first
-  (microphone with an editable transcript, typing fallback), then write
-  pseudocode, then compare against the model solution and honestly check
-  a six-item rubric (clarify, brute force, optimize, complexity, edge
-  cases, communication). Problems rotate and prefer topics already banked.
-  Finishing counts as one quest round.
+- **Voice mock interview.** A calm start screen with one Start button, and
+  the gentle timer starts only when you press it. The interviewer speaks
+  the problem out loud with the browser's built-in text-to-speech while
+  the words reveal on screen (mute and replay always available, honest
+  text-only fallback where synthesis is unsupported). You answer by voice
+  with live italic dictation or by typing, the AI interviewer follows up
+  on what you actually said for two probing exchanges (complexity, edge
+  cases, clarification, never giving the solution), then you write
+  pseudocode and get individualized feedback: verdict, what you got right,
+  one fix, and the short perfect answer with no analogies. The transcript
+  stays visible as conversation bubbles, the model pseudocode and honest
+  six-item rubric sit collapsed below the feedback, and finishing counts
+  as one quest round with XP once a day. Problems rotate and prefer
+  topics already banked.
 - **Error patterns.** Every question in the bank is tagged with a named
   trap (off-by-one, order matters, growth rate and average versus worst
   case, pointers and references, trace-it, missing precondition, choosing

@@ -102,12 +102,15 @@ export function AnswerBox({
   placeholder,
   micLabel = '🎤 Answer out loud',
   hint = 'Say it in your own words. Short is fine.',
+  onListeningChange,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   micLabel?: string;
   hint?: string;
+  /** Lets a speaking interviewer fall silent the moment dictation starts. */
+  onListeningChange?: (listening: boolean) => void;
 }) {
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -168,6 +171,7 @@ export function AnswerBox({
     stoppingRef.current = false;
     if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
     setListening(false);
+    onListeningChange?.(false);
     setInterimText('');
     if (note) setMicNote(note);
     // Put the cursor at the end so she can keep typing or fix a word.
@@ -296,6 +300,7 @@ export function AnswerBox({
     setMicNote('');
     setInterimText('');
     setListening(true);
+    onListeningChange?.(true);
     try {
       startRecognition(recognition);
     } catch {

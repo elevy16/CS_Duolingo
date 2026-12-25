@@ -148,7 +148,9 @@ case no matter what.
 - When the tutor is asked, the app sends only the tutor request fields:
   mode, topic/chunk titles, the prompt, the learner's answer or question,
   the hint level, and any lesson context passed in. For plan-personalize
-  only, it also sends the learner's plan note and aggregate plan facts
+  only, it also sends the learner's plan note and aggregate plan facts.
+  For interview-followup it sends the problem, what the learner just
+  said, and the interview transcript so far
   (dates, remaining chunks/hours, default pace). No identity, nothing else.
 - That request goes to your own Vercel function, which forwards it to the
   one provider whose key you configured (Anthropic or OpenAI) and returns
