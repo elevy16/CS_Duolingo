@@ -80,6 +80,27 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
     );
   });
 
+  it('fixes "an array" heard as NRA and friends', () => {
+    expect(correctCsTranscript('use NRA to store the values')).toBe(
+      'use an array to store the values',
+    );
+    expect(correctCsTranscript('NRA stores values in order')).toBe(
+      'An array stores values in order',
+    );
+    expect(correctCsTranscript('you need a NRA for that')).toBe(
+      'you need an array for that',
+    );
+    expect(correctCsTranscript('store it in a ray and index into it')).toBe(
+      'store it in an array and index into it',
+    );
+    expect(correctCsTranscript('a ray of numbers sorted ascending')).toBe(
+      'an array of numbers sorted ascending',
+    );
+    expect(correctCsTranscript('the values in array are already sorted')).toBe(
+      'the values in an array are already sorted',
+    );
+  });
+
   it('leaves ordinary English alone', () => {
     const ordinary = [
       'in order to finish, try again',
@@ -89,6 +110,9 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
       'a stack of pancakes and a queue of people',
       'hash browns for breakfast',
       'the try was good and the heap of laundry grew',
+      'the NRA announced a new policy',
+      'a ray of sunshine came through the window',
+      'put the results in array form',
     ];
     for (const sentence of ordinary) {
       expect(correctCsTranscript(sentence)).toBe(sentence);

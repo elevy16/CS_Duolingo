@@ -16,7 +16,7 @@
 /** Terms worth hinting to the recognizer (grammars / phrase biasing). */
 export const CS_PHRASES: readonly string[] = [
   'hash map', 'hash set', 'hash table', 'hashing', 'collision', 'bucket',
-  'key value pair', 'array', 'linked list', 'stack', 'queue', 'deque',
+  'key value pair', 'array', 'an array', 'linked list', 'stack', 'queue', 'deque',
   'binary search tree', 'balanced tree', 'heap', 'priority queue', 'trie',
   'graph', 'vertex', 'vertices', 'edge', 'adjacency list', 'adjacency matrix',
   'breadth first search', 'depth first search', 'BFS', 'DFS', 'Dijkstra',
@@ -120,6 +120,31 @@ const RULES: ReadonlyArray<
   [/\bstack\s+overflow\b/gi, 'stack overflow'],
   [/\ban\s+a\s+ray\b/gi, 'an array'],
   [/\bthe\s+a\s+ray\b/gi, 'the array'],
+  // "an array" is very often heard as the acronym "NRA". In a CS answer
+  // that is essentially always the garble — but leave the organization
+  // alone where the context says so ("the NRA announced...", "NRA members").
+  [/\ba\s+NRA\b/g, 'an array'],
+  [
+    /(?<!\b[Tt]he\s)\bNRA\b(?![’']s\b)(?!\s+(?:announced|said|says|lobbies|lobbying|members|convention|spokesperson|spokesman)\b)/g,
+    'an array',
+  ],
+  [/\ben\s+array\b/gi, 'an array'],
+  // "a ray" only where the surroundings are clearly data, never
+  // "a ray of sunshine/light" or other ordinary uses.
+  [
+    /\b(in|into|using|with|from|through)\s+a\s+ray\b(?!\s+of\s+(?:sunshine|light|hope)\b)/gi,
+    '$1 an array',
+  ],
+  [
+    /\ba\s+ray\s+of\s+(values|numbers|elements|items|strings|integers|objects)\b/gi,
+    'an array of $1',
+  ],
+  [/\ba\s+rays\s+of\s+(values|numbers|elements|items|strings|integers|objects)\b/gi, 'arrays of $1'],
+  // Dropped article: "values in array are..." / "stored in array", but
+  // never the correct phrase "in array form/order".
+  [/\b(values|elements|items|numbers|strings|objects|data)\s+in\s+array\b/gi, '$1 in an array'],
+  [/\bstored\s+in\s+array\b/gi, 'stored in an array'],
+  [/\bin\s+array\s+(are|is|you|we|each)\b/gi, 'in an array $1'],
 
   // ---- Algorithms ----
   [/\bbreadth\s+first\s+search\b/gi, 'breadth-first search'],
@@ -227,8 +252,13 @@ export function correctCsTranscript(text: string): string {
               String(groups[Number(n) - 1] ?? ''),
             );
       // Keep a sentence-start capital the recognizer gave us:
-      // "Hash maps are..." must not become "hash maps are...".
-      if (/^[A-Z]/.test(match) && /^[a-z]/.test(next)) {
+      // "Hash maps are..." must not become "hash maps are...". Only at a
+      // sentence start, though: mid-sentence "use NRA to store" becomes
+      // "use an array to store", not "use An array to store".
+      const offset = Number(groups[groups.length - 2] ?? 0);
+      const source = String(groups[groups.length - 1] ?? '');
+      const atSentenceStart = /(?:^|[.!?]\s*)$/.test(source.slice(0, offset));
+      if (atSentenceStart && /^[A-Z]/.test(match) && /^[a-z]/.test(next)) {
         next = next[0].toUpperCase() + next.slice(1);
       }
       return next;
