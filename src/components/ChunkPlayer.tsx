@@ -31,7 +31,7 @@ export function FreeTextCheck({
   concepts,
   keyPoints,
   onPass,
-  passLabel = 'That shows it — chunk complete',
+  passLabel = 'Continue',
 }: {
   topic: Topic;
   chunk: Chunk;
@@ -128,7 +128,7 @@ export function FreeTextCheck({
               </button>
               {attempts >= 2 && (
                 <button className="secondary" onClick={onPass}>
-                  I got it after retrying — mark complete
+                  Mark complete
                 </button>
               )}
             </div>
@@ -253,7 +253,7 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
         {secondPass ? 'Second pass · ' : ''}Card {pos + 1} of {queue.length} · {known} known so far
       </p>
       <button className="flashcard" onClick={() => setFlipped(!flipped)}>
-        <span className="flashcard-label">{flipped ? 'Meaning' : 'Term — tap to flip'}</span>
+        <span className="flashcard-label">{flipped ? 'Meaning' : 'Term · tap to flip'}</span>
         <span className="flashcard-text">{flipped ? card.back : card.front}</span>
       </button>
       {flipped && (
@@ -444,7 +444,7 @@ export function ChunkPlayer({
     <div>
       {alreadyDone && (
         <p className="hint banner">
-          You already turned this segment green. Rereading is free — it never
+          You already turned this segment green. Rereading is free and never
           takes progress away.
         </p>
       )}
@@ -473,7 +473,6 @@ export function ChunkPlayer({
           concepts={concepts}
           keyPoints={keyPointsForConcepts(topic, concepts)}
           onPass={outcome.onComplete}
-          passLabel="Teach-back passed — topic banked"
         />
       )}
       {chunk.kind === 'interview' && (
@@ -484,7 +483,6 @@ export function ChunkPlayer({
           concepts={concepts}
           keyPoints={keyPointsForConcepts(topic, concepts)}
           onPass={outcome.onComplete}
-          passLabel="That would land in an interview — chunk complete"
         />
       )}
     </div>

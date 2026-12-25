@@ -351,7 +351,7 @@ export function MockInterview({
             disabled={wordCount(code) < 8}
             onClick={() => void submitCode()}
           >
-            Done — get feedback
+            Get feedback
           </button>
         </>
       )}

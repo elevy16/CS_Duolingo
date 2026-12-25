@@ -398,7 +398,6 @@ export default function App() {
           prompt={topic.reviewQuestion}
           concepts={promptConcepts(topic, 'review')}
           keyPoints={keyPointsForConcepts(topic, promptConcepts(topic, 'review'))}
-          passLabel="Review passed"
           onPass={() => {
             const graded = gradeReview(progress, topic, true);
             const next = view.mixed ? recordMixedReview(graded) : graded;
@@ -419,7 +418,7 @@ export default function App() {
             setView({ name: 'home' });
           }}
         >
-          I could not recall it — bring it back tomorrow
+          Bring it back tomorrow
         </button>
       </main>
     );
@@ -1568,11 +1567,11 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
           <p className="hint">Compare honestly: same idea, same edge cases? Your judgment after a real attempt sets the next review date.</p>
           {isReview ? (
             <div className="button-row">
-              <button className="primary" onClick={() => { onGrade(pattern.id, true); setSelected(null); }}>I had it — stretch the review</button>
-              <button className="secondary" onClick={() => { onGrade(pattern.id, false); setSelected(null); }}>Still shaky — back tomorrow</button>
+              <button className="primary" onClick={() => { onGrade(pattern.id, true); setSelected(null); }}>I had it</button>
+              <button className="secondary" onClick={() => { onGrade(pattern.id, false); setSelected(null); }}>Still shaky</button>
             </div>
           ) : (
-            <button className="primary" onClick={() => { onDone(pattern.id); setSelected(null); }}>I wrote it and compared — done</button>
+            <button className="primary" onClick={() => { onDone(pattern.id); setSelected(null); }}>Done</button>
           )}
           <button className="secondary" onClick={() => setRevealed(false)}>Hide model and rewrite</button>
         </div>
