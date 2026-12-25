@@ -36,8 +36,15 @@ actually open every day.
   sentences, and checks that every quick-check concept is still taught.
 - **Teach-back, not recitation.** Chunks end with one short, specific
   question about exactly what that chunk taught (never a generic "main
-  idea" prompt), which you can answer out loud (Web Speech API
-  microphone, with an editable transcript) or by typing. Passing a
+  idea" prompt), which you can answer out loud or by typing. Dictation
+  is live, like chat voice input: words appear in the answer box in
+  italics while you speak, settle into normal text as each phrase
+  finalizes, and tapping the mic again stops and finalizes the interim
+  words; the transcript stays editable. A conservative CS-vocabulary
+  correction layer fixes likely mishearings ("big oh of en" becomes
+  Big O(n), "hashmap" becomes hash map, "sequel query" becomes SQL
+  query) without touching ordinary English, and recognizer grammar /
+  phrase hints are used where the browser supports them. Passing a
   topic's teach-back banks it.
 - **Adaptive spaced review with a cap.** Each banked topic has its own
   memory-strength estimate: clean recalls stretch the gap further, shaky

@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applySpeechResults,
+  correctCsTranscript,
+  dictationDisplayText,
+  finalizeDictation,
+  joinTranscript,
+  noteDictationRestart,
+  startDictationSession,
+} from './speech';
+
+describe('correctCsTranscript: CS vocabulary garbles', () => {
+  it('fixes Big O notation however it was heard', () => {
+    expect(correctCsTranscript('it is big oh of en')).toBe('it is Big O(n)');
+    expect(correctCsTranscript('lookup is oh of one')).toBe('lookup is O(1)');
+    expect(correctCsTranscript('sorting is big o of en log en')).toBe(
+      'sorting is Big O(n log n)',
+    );
+    expect(correctCsTranscript('binary search is oh of log en')).toBe(
+      'binary search is O(log n)',
+    );
+    expect(correctCsTranscript('nested loops are oh of en squared')).toBe(
+      'nested loops are O(n^2)',
+    );
+    expect(correctCsTranscript('in big oh terms')).toBe('in Big O terms');
+  });
+
+  it('fixes squashed and split data-structure names, keeping plurals', () => {
+    expect(correctCsTranscript('a hashmap stores a value')).toBe(
+      'a hash map stores a value',
+    );
+    expect(correctCsTranscript('Hash maps are fast')).toBe('Hash maps are fast');
+    expect(correctCsTranscript('a hashset only checks presence')).toBe(
+      'a hash set only checks presence',
+    );
+    expect(correctCsTranscript('walk the link list')).toBe('walk the linked list');
+    expect(correctCsTranscript('each key value pair')).toBe('each key-value pair');
+    expect(correctCsTranscript('hash in the key picks a bucket')).toBe(
+      'hashing the key picks a bucket',
+    );
+  });
+
+  it('fixes spelled-out acronyms and OOP terms', () => {
+    expect(correctCsTranscript('use bee eff ess on the graph')).toBe(
+      'use BFS on the graph',
+    );
+    expect(correctCsTranscript('d f s goes deep first')).toBe('DFS goes deep first');
+    expect(correctCsTranscript('polly morphism means many forms')).toBe(
+      'polymorphism means many forms',
+    );
+    expect(correctCsTranscript('in capsulation hides the fields')).toBe(
+      'encapsulation hides the fields',
+    );
+    expect(correctCsTranscript('in heritance reuses the parent class')).toBe(
+      'inheritance reuses the parent class',
+    );
+  });
+
+  it('fixes sequel only in a database context', () => {
+    expect(correctCsTranscript('write a sequel query with a join')).toBe(
+      'write a SQL query with a join',
+    );
+    expect(correctCsTranscript('the for in key points to the other table')).toBe(
+      'the foreign key points to the other table',
+    );
+  });
+
+  it('fixes algorithm and traversal phrasing', () => {
+    expect(correctCsTranscript('breadth first search uses a queue')).toBe(
+      'breadth-first search uses a queue',
+    );
+    expect(correctCsTranscript('an in order traversal visits sorted order')).toBe(
+      'an inorder traversal visits sorted order',
+    );
+    expect(correctCsTranscript('watch the off by one error')).toBe(
+      'watch the off-by-one error',
+    );
+    expect(correctCsTranscript('dike stra needs a priority cue')).toBe(
+      'Dijkstra needs a priority queue',
+    );
+  });
+
+  it('leaves ordinary English alone', () => {
+    const ordinary = [
+      'in order to finish, try again',
+      'the sequel to the movie was better',
+      'take a cue from her and pay cash',
+      'oh of course that makes sense',
+      'a stack of pancakes and a queue of people',
+      'hash browns for breakfast',
+      'the try was good and the heap of laundry grew',
+    ];
+    for (const sentence of ordinary) {
+      expect(correctCsTranscript(sentence)).toBe(sentence);
+    }
+  });
+});
+
+describe('joinTranscript', () => {
+  it('appends after typed text with one space', () => {
+    expect(joinTranscript('A hash set', 'only checks presence')).toBe(
+      'A hash set only checks presence',
+    );
+    expect(joinTranscript('A hash set ', 'only checks presence')).toBe(
+      'A hash set only checks presence',
+    );
+    expect(joinTranscript('', 'hello')).toBe('hello');
+    expect(joinTranscript('hello', '  ')).toBe('hello');
+    expect(joinTranscript('Done.', 'Next idea')).toBe('Done. Next idea');
+  });
+});
+
+describe('dictation merging: live interim, finals commit once', () => {
+  it('shows interim words live, replacing them as they refine', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [{ index: 0, transcript: 'a hash', isFinal: false }]);
+    expect(s.interimText).toBe('a hash');
+    expect(s.committedText).toBe('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'a hashmap stores', isFinal: false },
+    ]);
+    // Replaced, not appended: no "a hash a hashmap stores".
+    expect(s.interimText).toBe('a hash map stores');
+    expect(dictationDisplayText(s)).toBe('a hash map stores');
+  });
+
+  it('commits a final once and clears its interim', () => {
+    let s = startDictationSession('Typed first.');
+    s = applySpeechResults(s, [{ index: 0, transcript: 'then spoken', isFinal: false }]);
+    s = applySpeechResults(s, [{ index: 0, transcript: 'then spoken words', isFinal: true }]);
+    expect(s.committedText).toBe('Typed first. then spoken words');
+    expect(s.interimText).toBe('');
+    // Same final delivered again in a later event: no duplicate.
+    s = applySpeechResults(s, [{ index: 0, transcript: 'then spoken words', isFinal: true }]);
+    expect(s.committedText).toBe('Typed first. then spoken words');
+  });
+
+  it('keeps speaking after a final: next interim, next final', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [{ index: 0, transcript: 'first part', isFinal: true }]);
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'first part', isFinal: true },
+      { index: 1, transcript: 'second', isFinal: false },
+    ]);
+    expect(dictationDisplayText(s)).toBe('first part second');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'first part', isFinal: true },
+      { index: 1, transcript: 'second part', isFinal: true },
+    ]);
+    expect(s.committedText).toBe('first part second part');
+    expect(s.interimText).toBe('');
+  });
+
+  it('tap-to-stop finalizes the interim words on screen', () => {
+    let s = startDictationSession('A queue is');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'first in first out', isFinal: false },
+    ]);
+    s = finalizeDictation(s);
+    expect(s.committedText).toBe('A queue is first in first out');
+    expect(s.interimText).toBe('');
+  });
+
+  it('after a restart, a re-emitted previous final is not duplicated', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'a hash map stores values', isFinal: true },
+    ]);
+    s = noteDictationRestart(s);
+    // New instance, indexes reset, and it re-emits the same phrase.
+    s = applySpeechResults(s, [
+      { index: 0, transcript: 'a hash map stores values', isFinal: true },
+    ]);
+    expect(s.committedText).toBe('a hash map stores values');
+    // But genuinely new speech after the restart still commits.
+    s = applySpeechResults(s, [
+      { index: 1, transcript: 'by key', isFinal: true },
+    ]);
+    expect(s.committedText).toBe('a hash map stores values by key');
+  });
+
+  it('a repeated phrase without a restart is kept (she may mean it)', () => {
+    let s = startDictationSession('');
+    s = applySpeechResults(s, [{ index: 0, transcript: 'very fast', isFinal: true }]);
+    s = applySpeechResults(s, [{ index: 1, transcript: 'very fast', isFinal: true }]);
+    expect(s.committedText).toBe('very fast very fast');
+  });
+});

@@ -878,3 +878,61 @@ body { background: #dbe4f0; }
   background: var(--soft); border-left: 4px solid var(--green-bright);
   border-radius: 0 12px 12px 0; padding: 12px 14px; margin: 18px 0 6px;
 }
+
+/* --- Live dictation: interim words in italics inside the answer box ---
+   A mirror layer renders committed text normally and the interim tail
+   italic/gray; the textarea above it has transparent text (visible
+   caret) so typing, selection, and scrolling stay native. */
+.answer-field {
+  position: relative;
+  background: var(--surface);
+  border-radius: 14px;
+}
+.answer-field textarea {
+  position: relative;
+  z-index: 1;
+  display: block;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+}
+.answer-field textarea::selection {
+  background: rgba(10, 160, 110, 0.35);
+  color: transparent;
+}
+.answer-mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: 12px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  pointer-events: none;
+}
+.answer-interim {
+  font-style: italic;
+  color: var(--muted);
+}
+.answer-placeholder { color: var(--muted); }
+.mic.listening {
+  background: #c0392b;
+  color: #fff;
+  animation: mic-pulse 1.6s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.45); }
+  50% { box-shadow: 0 0 0 9px rgba(192, 57, 43, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic.listening { animation: none; }
+}
+@media (prefers-color-scheme: dark) {
+  .answer-field { background: var(--soft); }
+  .answer-field textarea { background: transparent; color: transparent; }
+}
