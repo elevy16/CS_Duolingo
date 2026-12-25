@@ -13,6 +13,11 @@ import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 import { InlineCodeText, QuestionText } from './QuestionText';
 import { ComeBackFlag } from './ComeBackFlag';
+import {
+  briefSentence,
+  nextUncoveredPiece,
+  teachBackPieces,
+} from '../lib/teachBack';
 
 /** "Come back to this" flagging, supplied by the app shell. */
 export interface FlagHandlers {
@@ -153,6 +158,278 @@ export function FreeTextCheck({
         prompt={prompt}
         learnerAnswer={answer}
         context={keyPoints.join(' ')}
+        attempted={attempts > 0}
+      />
+    </div>
+  );
+}
+
+
+interface TeachBackResult {
+  pieceIndex: number;
+  question: string;
+  answer: string;
+  status: 'got-it' | 'partly' | 'skipped' | 'moved-on';
+  fix?: string;
+  modelAnswer?: string;
+}
+
+/**
+ * Teach-back as a short conversation, not a paragraph to recite: one
+ * answer box, one short question at a time, brief feedback on each
+ * piece, and pieces already covered in an earlier answer are skipped.
+ * The chunk turns green only from the final summary, once every piece
+ * has been covered. Voice dictation and typing share the same box;
+ * when the AI tutor is unreachable the built-in concept check grades
+ * each piece, labeled as such.
+ */
+function TeachBackCheck({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome }) {
+  const pieces = useMemo(() => teachBackPieces(topic), [topic]);
+  const allConcepts = useMemo(
+    () => pieces.flatMap((piece) => piece.concepts),
+    [pieces],
+  );
+  const [index, setIndex] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [phase, setPhase] = useState<'answering' | 'grading' | 'feedback' | 'done'>('answering');
+  const [attempts, setAttempts] = useState(0);
+  const [covered, setCovered] = useState<ReadonlySet<string>>(new Set());
+  const [results, setResults] = useState<TeachBackResult[]>([]);
+  const [feedback, setFeedback] = useState<{
+    passed: boolean;
+    verdict: 'correct' | 'partly' | 'not-yet';
+    source: 'ai' | 'built-in';
+    brief: string;
+    fix?: string;
+  } | null>(null);
+  const [skippedNotice, setSkippedNotice] = useState('');
+
+  const piece = pieces[index];
+  const pieceKeyPoints = useMemo(
+    () => (piece ? keyPointsForConcepts(topic, piece.concepts, 3) : []),
+    [topic, piece],
+  );
+  const nextIndex = nextUncoveredPiece(pieces, covered, index + 1);
+
+  async function check() {
+    if (!piece) return;
+    const snapshot = answer;
+    setAttempts((a) => a + 1);
+    setPhase('grading');
+    const offlineAll = gradeConcepts(snapshot, allConcepts);
+    const offlinePiece = gradeConcepts(snapshot, piece.concepts);
+    const { grade } = await gradeAnswer({
+      topicTitle: topic.title,
+      chunkTitle: chunk.title,
+      prompt:
+        `Short teach-back piece ${index + 1} of ${pieces.length}. ` +
+        `Question: ${piece.question} Grade only this piece. ` +
+        'A clear core idea in a few sentences is correct, even if other pieces of the topic are not mentioned.',
+      learnerAnswer: snapshot,
+      concepts: piece.concepts,
+      context: pieceKeyPoints.join(' '),
+    });
+    const words = snapshot.trim().split(/\s+/).filter(Boolean).length;
+    // Partly there moves on: the fix is shown, and chasing a perfect
+    // paragraph is not the skill being taught.
+    const passed = grade
+      ? grade.verdict !== 'not-yet'
+      : offlinePiece.passed || (offlinePiece.matched.length >= 1 && words >= 6);
+    const coveredNext = new Set(covered);
+    offlineAll.matched.forEach((concept) => coveredNext.add(concept));
+    if (passed) piece.concepts.forEach((concept) => coveredNext.add(concept));
+    setCovered(coveredNext);
+    if (passed) {
+      setResults((prev) => [
+        ...prev.filter((r) => r.pieceIndex !== index),
+        {
+          pieceIndex: index,
+          question: piece.question,
+          answer: snapshot,
+          status: grade?.verdict === 'partly' ? 'partly' : 'got-it',
+          fix: grade && grade.verdict !== 'correct' ? briefSentence(grade.fix) : undefined,
+          modelAnswer: grade?.modelAnswer,
+        },
+      ]);
+    }
+    setFeedback({
+      passed,
+      verdict: grade?.verdict ?? (passed ? 'correct' : 'not-yet'),
+      source: grade ? 'ai' : 'built-in',
+      brief: grade
+        ? briefSentence(grade.gotRight)
+        : passed
+          ? `You covered ${offlinePiece.matched.join(', ').toLowerCase()} in your own words.`
+          : 'That piece is not quite there yet. Compare with the key point below, then say it again from memory.',
+      fix: grade
+        ? grade.verdict !== 'correct'
+          ? briefSentence(grade.fix)
+          : undefined
+        : passed
+          ? undefined
+          : pieceKeyPoints[0],
+    });
+    setPhase('feedback');
+  }
+
+  function advance(coveredSet: ReadonlySet<string>, baseResults: TeachBackResult[]) {
+    const next = nextUncoveredPiece(pieces, coveredSet, index + 1);
+    const skipped: TeachBackResult[] = [];
+    const lastSkipped = next === -1 ? pieces.length : next;
+    for (let i = index + 1; i < lastSkipped; i += 1) {
+      if (!baseResults.some((r) => r.pieceIndex === i)) {
+        skipped.push({
+          pieceIndex: i,
+          question: pieces[i].question,
+          answer: '',
+          status: 'skipped',
+        });
+      }
+    }
+    const allResults = [...baseResults, ...skipped];
+    setResults(allResults);
+    setFeedback(null);
+    setAnswer('');
+    setAttempts(0);
+    if (next === -1) {
+      setPhase('done');
+    } else {
+      setSkippedNotice(
+        skipped.length > 0
+          ? 'You already covered the next piece in an earlier answer, so it is skipped.'
+          : '',
+      );
+      setIndex(next);
+      setPhase('answering');
+    }
+  }
+
+  function moveOn() {
+    if (!piece) return;
+    const coveredNext = new Set(covered);
+    piece.concepts.forEach((concept) => coveredNext.add(concept));
+    setCovered(coveredNext);
+    advance(coveredNext, [
+      ...results.filter((r) => r.pieceIndex !== index),
+      {
+        pieceIndex: index,
+        question: piece.question,
+        answer,
+        status: 'moved-on',
+      },
+    ]);
+  }
+
+  if (phase === 'done') {
+    const sorted = [...results].sort((a, b) => a.pieceIndex - b.pieceIndex);
+    const modelAnswers = sorted.filter((r) => r.modelAnswer);
+    return (
+      <div>
+        <h4>The pieces together</h4>
+        {sorted.map((result) => (
+          <div key={result.pieceIndex} className="reveal">
+            <p className="lesson-text">
+              {result.status === 'skipped' ? '✓ ' : result.status === 'moved-on' ? '→ ' : '✓ '}
+              <strong>{result.question}</strong>
+            </p>
+            {result.status === 'skipped' ? (
+              <p className="hint">Already covered in your earlier answer.</p>
+            ) : (
+              <>
+                <p className="lesson-text">{result.answer}</p>
+                {result.fix && <p className="hint">Sharpen: {result.fix}</p>}
+                {result.status === 'moved-on' && (
+                  <p className="hint">Moved on after two tries. It will come back in review.</p>
+                )}
+              </>
+            )}
+          </div>
+        ))}
+        {modelAnswers.length > 0 && (
+          <details className="model-answer">
+            <summary>Short answers to compare</summary>
+            {modelAnswers.map((result) => (
+              <p key={result.pieceIndex} className="lesson-text">
+                <strong>{result.question}</strong> {result.modelAnswer}
+              </p>
+            ))}
+          </details>
+        )}
+        <button className="primary" onClick={outcome.onComplete}>
+          Continue
+        </button>
+      </div>
+    );
+  }
+
+  if (!piece) return null;
+  return (
+    <div>
+      <p className="hint">
+        Short questions, one at a time. Piece {index + 1} of {pieces.length}. A few sentences each is plenty.
+      </p>
+      {skippedNotice && phase === 'answering' && <p className="hint">{skippedNotice}</p>}
+      <QuestionText text={piece.question} />
+      <AnswerBox
+        value={answer}
+        onChange={setAnswer}
+        placeholder="Answer out loud or type it here…"
+      />
+      {phase !== 'feedback' ? (
+        <button
+          className="primary"
+          disabled={answer.trim().length < 3 || phase === 'grading'}
+          onClick={() => void check()}
+        >
+          {phase === 'grading' ? 'Grading your answer…' : 'Check my answer'}
+        </button>
+      ) : feedback ? (
+        <div className="reveal">
+          <p>
+            <span className={`verdict-chip verdict-${feedback.verdict}`}>
+              {feedback.verdict === 'correct'
+                ? '✓ Got it'
+                : feedback.verdict === 'partly'
+                  ? '◐ Partly there'
+                  : '↺ Not yet'}
+            </span>{' '}
+            <span className="hint">
+              {feedback.source === 'ai' ? 'graded by your AI tutor, on this piece' : 'built-in check, AI tutor unreachable'}
+            </span>
+          </p>
+          <p className="lesson-text">{feedback.brief}</p>
+          {feedback.fix && <p className="lesson-text">{feedback.fix}</p>}
+          {feedback.passed ? (
+            <button className="primary" onClick={() => advance(covered, results)}>
+              {nextIndex === -1 ? 'See the pieces together' : 'Next question'}
+            </button>
+          ) : (
+            <div className="button-row">
+              <button
+                className="primary"
+                onClick={() => {
+                  setPhase('answering');
+                  setFeedback(null);
+                  setAnswer('');
+                }}
+              >
+                Hide feedback and retry
+              </button>
+              {attempts >= 2 && (
+                <button className="secondary" onClick={moveOn}>
+                  Move on
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      ) : null}
+      <TutorPanel
+        topicTitle={topic.title}
+        chunkTitle={chunk.title}
+        prompt={piece.question}
+        learnerAnswer={answer}
+        context={pieceKeyPoints.join(' ')}
         attempted={attempts > 0}
       />
     </div>
@@ -528,14 +805,7 @@ export function ChunkPlayer({
       )}
       {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'teachback' && (
-        <FreeTextCheck
-          topic={topic}
-          chunk={chunk}
-          prompt={topic.teachBackPrompt}
-          concepts={concepts}
-          keyPoints={keyPointsForConcepts(topic, concepts)}
-          onPass={outcome.onComplete}
-        />
+        <TeachBackCheck topic={topic} chunk={chunk} outcome={outcome} />
       )}
       {chunk.kind === 'interview' && (
         <FreeTextCheck

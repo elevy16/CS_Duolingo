@@ -391,16 +391,19 @@ export default function App() {
 
   function finishChunk(topic: Topic, chunk: Chunk) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
-    const wasBanked = Boolean(progress.topics[topic.id]?.bankedOn);
     const next = completeChunk(progress, topic, chunk.id);
+    const topicComplete =
+      !topic.chunks.every((c) => progress.topics[topic.id]?.chunksDone[c.id]) &&
+      topic.chunks.every((c) => next.topics[topic.id]?.chunksDone[c.id]);
     setProgress(next);
     // Ordinary chunk: no confetti, just a subtle check/XP pop on its row.
-    // Confetti only if this chunk banked the topic, finished the quest,
-    // or crossed into a new rank.
+    // Teach-back banks the topic for review but usually leaves the
+    // interview chunk, so confetti waits until every chunk is green,
+    // or the quest finished, or a new rank was crossed.
     setJustFinishedChunkId(wasDone ? null : chunk.id);
     if (!wasDone) {
       maybeConfetti(progress, next, {
-        topicBanked: !wasBanked && Boolean(next.topics[topic.id]?.bankedOn),
+        topicComplete,
         ordinaryChunk: true,
       });
     }

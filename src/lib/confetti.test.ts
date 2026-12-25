@@ -10,11 +10,16 @@ import {
 describe('confetti milestones', () => {
   it('never fires for an ordinary chunk', () => {
     expect(isConfettiMilestone({ ordinaryChunk: true })).toBe(false);
+    // Teach-back alone banks a topic for review; with the interview
+    // chunk still ahead it is an ordinary chunk, not a milestone.
+    expect(
+      isConfettiMilestone({ ordinaryChunk: true, topicComplete: false }),
+    ).toBe(false);
     expect(isConfettiMilestone({})).toBe(false);
   });
 
   it('fires for each real milestone', () => {
-    expect(isConfettiMilestone({ topicBanked: true })).toBe(true);
+    expect(isConfettiMilestone({ topicComplete: true })).toBe(true);
     expect(isConfettiMilestone({ checkpointPassed: true })).toBe(true);
     expect(isConfettiMilestone({ questFinished: true })).toBe(true);
     expect(isConfettiMilestone({ rankUp: true })).toBe(true);

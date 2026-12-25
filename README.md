@@ -174,7 +174,10 @@ grades it individually against the prompt and its concepts: a verdict
 one thing to fix, and a short model answer written the way you would say
 it in an interview: direct and technical, with no analogies. Correct turns the chunk green;
 partly turns it green only when the built-in concept check also passed;
-not yet means hide the feedback and retry from memory. Re-checking the
+not yet means hide the feedback and retry from memory. Teach-back pieces
+are graded one short question at a time against only that piece's
+concepts, with one-sentence feedback; partly there shows the fix and
+moves to the next piece instead of demanding a perfect paragraph. Re-checking the
 same answer reuses the cached grade instead of billing again. If the AI
 cannot be reached, the built-in concept check (key terms used in real
 sentences, keyword soup earns nothing) decides instead, labeled honestly

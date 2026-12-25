@@ -11,8 +11,12 @@ export const CONFETTI_PIECES = 36;
 export const CONFETTI_FRAMES = 80;
 
 export interface ConfettiSignals {
-  /** A topic was just banked (teach-back passed, review clock started). */
-  topicBanked?: boolean;
+  /**
+   * Every chunk of a topic is now green. Teach-back alone banks the
+   * topic for spaced review, but it is not the finish: the interview
+   * chunk usually still follows, so confetti waits for all chunks.
+   */
+  topicComplete?: boolean;
   /** A level checkpoint was passed for the first time. */
   checkpointPassed?: boolean;
   /** Today's quest goal was just reached. */
@@ -27,7 +31,7 @@ export interface ConfettiSignals {
 
 export function isConfettiMilestone(signals: ConfettiSignals): boolean {
   return Boolean(
-    signals.topicBanked ||
+    signals.topicComplete ||
       signals.checkpointPassed ||
       signals.questFinished ||
       signals.rankUp ||
