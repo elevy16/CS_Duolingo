@@ -39,13 +39,24 @@ actually open every day.
   weak spot until you clear them. A review deck deals up to ten flashcards
   from banked topics only, shakiest first; "Got it" stretches that topic's
   schedule, "Still shaky" brings it back tomorrow.
-- **Two paths, one curriculum.** Every topic is tagged with its ETS
-  category and whether it is interview core, MFT-only, or both. The
-  Interview Path surfaces what interviews ask, including two
+- **Two paths, one curriculum, one progress store.** Every topic is
+  tagged with its ETS category and whether it is interview core,
+  MFT-only, or both. All shows everything in learning (dependency)
+  order; the Interview Path surfaces what interviews ask, including two
   interview-only topics (Two Pointers & Sliding Window and Dynamic
-  Programming) that are labeled as such and stay off the MFT Path; the
-  MFT Path regroups the MFT material by ETS category in test-weight
-  order. Progress is shared.
+  Programming) labeled as such. Chunks finished on either path are
+  green on both, because paths only filter topics over a single
+  progress store keyed by topic and chunk id.
+- **MFT Curriculum map in the menu.** Test-weight order is a coverage
+  checklist, not a way to learn, so the hamburger menu holds an MFT
+  Curriculum progress view: ETS categories heaviest first with their
+  weight ranges, banked topics and chunks per category, a progress bar
+  each, the weakest heavily-tested category called out, and tappable
+  topics for walking the categories like a checklist before the test.
+  The same menu holds mock interview, boss level, teach-a-fake-student,
+  coding patterns, review deck, glossary, error patterns, the timed
+  MFT simulation, and export/import, keeping the dashboard to the
+  quest, Continue, and review chips only when something is due.
 - **A finish line, not a guilt ledger.** Three small rounds is a complete
   day. After that the app tells you stopping is fine; another round is
   optional, never owed. Hearts refill daily and running out never locks

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import App from './App';
 import { topics, units } from './data/curriculum';
-import { ETS_ORDER, topicTags, topicsForPath } from './data/tags';
+import { ETS_ORDER, mftCurriculum, topicTags, topicsForPath } from './data/tags';
+import { chunksDoneCount, completeChunk, emptyProgress } from './lib/progress';
 const styles = Object.values(
   import.meta.glob('./styles.css', { query: '?raw', import: 'default', eager: true }),
 )[0] as string;
@@ -84,25 +85,64 @@ describe('topic tags and two paths', () => {
     expect(topicTags['digital-logic'].ets).toBe('Systems');
   });
 
-  it('interview path hides MFT-only topics, MFT path hides interview-only', () => {
+  it('interview path hides MFT-only topics; MFT curriculum map hides interview-only', () => {
     const interview = topicsForPath(topics, 'interview');
     expect(interview.every((t) => topicTags[t.id].audience !== 'mft')).toBe(true);
     expect(interview.some((t) => t.id === 'hash-map')).toBe(true);
     expect(interview.some((t) => t.id === 'automata')).toBe(false);
     expect(interview.some((t) => t.id === 'two-pointers-sliding-window')).toBe(true);
     expect(interview.some((t) => t.id === 'dynamic-programming')).toBe(true);
-    const mft = topicsForPath(topics, 'mft');
-    expect(mft).toHaveLength(41);
-    expect(mft.every((t) => topicTags[t.id].audience !== 'interview')).toBe(true);
-    // Heaviest ETS category (Programming) leads the MFT path.
-    expect(topicTags[mft[0].id].ets).toBe('Programming');
+    expect(topicsForPath(topics, 'all')).toHaveLength(43);
+    // The MFT view is a coverage map in the menu, not a third path.
+    const groups = mftCurriculum(topics);
+    const mftTopics = groups.flatMap((g) => g.topics);
+    expect(mftTopics).toHaveLength(41);
+    expect(mftTopics.every((t) => topicTags[t.id].audience !== 'interview')).toBe(true);
+    // Heaviest ETS category (Programming) leads, weights attached.
+    expect(groups[0].category).toBe('Programming');
+    expect(groups[0].weight).toContain('21–27%');
+    expect(groups.map((g) => g.category)).toEqual(ETS_ORDER.map((e) => e.category));
   });
 
-  it('home renders the dashboard row and path toggle', () => {
+  it('progress is shared: chunks done on one path are green on the other', () => {
+    // One progress store keyed by topic/chunk id; paths only filter which
+    // topics render, so green can never diverge between All and Interview.
+    const hashMap = topics.find((t) => t.id === 'hash-map')!;
+    let progress = emptyProgress();
+    progress = completeChunk(progress, hashMap, hashMap.chunks[0].id);
+    progress = completeChunk(progress, hashMap, hashMap.chunks[1].id);
+    for (const mode of ['all', 'interview'] as const) {
+      const shown = topicsForPath(topics, mode).find((t) => t.id === 'hash-map')!;
+      expect(shown).toBe(hashMap);
+      expect(chunksDoneCount(progress, shown)).toBe(2);
+      expect(progress.topics['hash-map'].chunksDone[hashMap.chunks[0].id]).toBeTruthy();
+    }
+    // And the MFT curriculum map reads the same store.
+    const inMap = mftCurriculum(topics)
+      .flatMap((g) => g.topics)
+      .find((t) => t.id === 'hash-map')!;
+    expect(chunksDoneCount(progress, inMap)).toBe(2);
+    // Vice versa: an MFT-only topic done via All is the same record the
+    // curriculum map shows, even though Interview Path hides the topic.
+    const automata = topics.find((t) => t.id === 'automata')!;
+    progress = completeChunk(progress, automata, automata.chunks[0].id);
+    expect(topicsForPath(topics, 'interview').some((t) => t.id === 'automata')).toBe(false);
+    const automataInMap = mftCurriculum(topics)
+      .flatMap((g) => g.topics)
+      .find((t) => t.id === 'automata')!;
+    expect(chunksDoneCount(progress, automataInMap)).toBe(1);
+  });
+
+  it('home renders dashboard, All/Interview toggle, and hamburger menu', () => {
     const html = renderToString(<App />);
     expect(html).toContain('dashboard');
     expect(html).toContain('Interview Path');
-    expect(html).toContain('MFT Path');
+    // MFT is a progress map in the menu now, not a third path tab.
+    expect(html).not.toContain('MFT Path');
+    expect(html).toContain('aria-label="Open menu"');
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(styles).toContain('.menu-panel');
+    expect(styles).toContain('.mft-progress-fill');
   });
 });
 
@@ -135,14 +175,15 @@ describe('round 3: banners, deck entry, continue button', () => {
     }
   });
 
-  it('continue button has no em dash and deck starts honestly empty', () => {
+  it('continue button has no em dash and dashboard stays clean', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
     expect(html).toContain('Continue Hash Maps');
     expect(html).toContain('continue-sub');
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
-    expect(html).toContain('Review deck');
-    expect(html).toContain('Learn first');
+    // Review deck moved into the hamburger menu; dashboard stays clean.
+    expect(html).not.toContain('Review deck');
+    expect(html).toContain('aria-label="Open menu"');
   });
 });
 
@@ -196,21 +237,22 @@ describe('desktop layout fixes', () => {
 
   it('dashboard is compact: full-width continue, equal short-label chips, no towers', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toContain('dashboard-secondary-grid');
-    expect(html).toContain('Review deck');
-    expect(html).toContain('>Coding<');
-    expect(html).toContain('>MFT sim<');
-    expect(html).toContain('>Mock<');
-    expect(html).toContain('>Boss<');
-    expect(html).toContain('>Teach<');
-    expect(html).toContain('>Glossary<');
-    // Boss starts locked for a new learner: banked count shown, chip disabled.
-    expect(html).toContain('0/4 banked');
+    // Dashboard stays clean for a fresh learner: quest + Continue only.
+    // Mock/Boss/Teach/Glossary/Coding/MFT sim/Review deck live in the
+    // hamburger menu; Review due/Mixed chips appear only when due.
+    expect(html).not.toContain('dashboard-secondary-grid');
+    expect(html).not.toContain('>Mock<');
+    expect(html).not.toContain('>Boss<');
+    expect(html).not.toContain('>Teach<');
+    expect(html).not.toContain('>Glossary<');
+    expect(html).not.toContain('>Coding<');
+    expect(html).not.toContain('>MFT sim<');
+    expect(html).not.toContain('Review deck');
     // No confidence ranking anywhere on the home screen.
     expect(html.toLowerCase()).not.toContain('confident');
     // Long labels that overflowed narrow phone columns are gone.
-    expect(html).not.toContain('Coding patterns<');
-    expect(html).not.toContain('MFT simulation<');
+    expect(html).not.toContain('Coding patterns');
+    expect(html).not.toContain('MFT simulation');
     expect(styles).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
     expect(styles).toContain('.dashboard-actions .primary.continue-button');
     expect(styles).toMatch(/\.dashboard-chip \{[^}]*min-width: 0;[^}]*overflow: hidden;/);
@@ -218,7 +260,7 @@ describe('desktop layout fixes', () => {
     expect(styles).toMatch(/\.dashboard-chip\.review-deck-button:disabled \{[^}]*opacity: 0\.5;/);
   });
 
-  it('path panel stretches full width so the MFT path cannot squish left', () => {
+  it('path panel stretches full width so the path cannot squish left', () => {
     // Regression: align-items: start survived from the old desktop grid
     // into the flex column, shrink-wrapping the panel to banner width.
     expect(styles).toContain('.home-layout { align-items: stretch; }');

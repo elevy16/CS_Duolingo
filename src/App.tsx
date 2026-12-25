@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicsInUnit, topicById, units } from './data/curriculum';
-import { ETS_ORDER, audienceLabel, topicTags, topicsForPath, type PathMode } from './data/tags';
+import { audienceLabel, mftCurriculum, topicTags, topicsForPath, type PathMode } from './data/tags';
 import type { Chunk, Progress, Topic, Unit } from './lib/types';
 import {
   DAILY_ROUND_GOAL,
@@ -55,7 +55,9 @@ type View =
   | { name: 'mock' }
   | { name: 'boss' }
   | { name: 'fake-student' }
-  | { name: 'glossary' };
+  | { name: 'glossary' }
+  | { name: 'mft-curriculum' }
+  | { name: 'traps' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -164,7 +166,9 @@ export default function App() {
   const [pathMode, setPathMode] = useState<PathMode>(() => {
     try {
       const saved = localStorage.getItem('cs-duolingo-path');
-      return saved === 'interview' || saved === 'mft' ? saved : 'all';
+      // A saved 'mft' preference from the retired MFT Path lands on All;
+      // the MFT view now lives in the menu as a progress map.
+      return saved === 'interview' ? saved : 'all';
     } catch {
       return 'all';
     }
@@ -178,6 +182,7 @@ export default function App() {
     }
   };
   const [confettiBurst, setConfettiBurst] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pendingImport, setPendingImport] = useState<Progress | null>(null);
   const [importError, setImportError] = useState('');
   const fireConfetti = () => setConfettiBurst((b) => b + 1);
@@ -185,6 +190,41 @@ export default function App() {
   const [currentVisible, setCurrentVisible] = useState(true);
 
   useEffect(() => saveProgress(progress), [progress]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  const goFromMenu = (next: View) => {
+    setMenuOpen(false);
+    setCelebration('');
+    setView(next);
+  };
+
+  const exportProgressFile = () => {
+    const blob = new Blob([exportProgress(progress)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cs-duolingo-progress.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      setPendingImport(parseProgressImport(await file.text()));
+      setImportError('');
+    } catch (err) {
+      setPendingImport(null);
+      setImportError(err instanceof Error ? err.message : 'That file could not be read.');
+    }
+  };
   useEffect(() => window.scrollTo({ top: 0 }), [view]);
 
   const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
@@ -419,7 +459,7 @@ export default function App() {
         {topicTags[topic.id]?.audience === 'interview' && (
           <p className="hint interview-only-note">
             Interview only: this pattern is interview prep, not MFT material,
-            so it stays off the MFT Path.
+            so it stays off the MFT curriculum map in the menu.
           </p>
         )}
         {(() => { const nxt = topic.chunks.find((c) => !done[c.id]); return nxt ? (
@@ -477,6 +517,33 @@ export default function App() {
   }
   if (view.name === 'glossary') {
     return <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />;
+  }
+  if (view.name === 'mft-curriculum') {
+    return (
+      <MftCurriculum
+        progress={progress}
+        onExit={() => setView({ name: 'home' })}
+        onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }}
+      />
+    );
+  }
+  if (view.name === 'traps') {
+    return (
+      <main className="page">
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
+        <h2>Error patterns</h2>
+        <p className="lesson-text">
+          Your misses, grouped into named traps. A pattern clears only when
+          you re-answer its questions correctly on a later day.
+        </p>
+        <TrapsView progress={progress} />
+        {progress.errors.some((e) => !e.resolved) && (
+          <button className="primary" onClick={() => setView({ name: 'errors' })}>
+            Retest open errors
+          </button>
+        )}
+      </main>
+    );
   }
   if (view.name === 'simulation') {
     return <Simulation onExit={() => setView({ name: 'home' })}
@@ -547,24 +614,127 @@ export default function App() {
       <Confetti burst={confettiBurst} />
       <header className="app-header">
         <h1>CS Duolingo</h1>
-        <div className="path-toggle" role="tablist" aria-label="Learning path">
-          {(
-            [
-              ['all', 'All'],
-              ['interview', 'Interview Path'],
-              ['mft', 'MFT Path'],
-            ] as [PathMode, string][]
-          ).map(([mode, label]) => (
+        <div className="header-controls">
+          <div className="path-toggle" role="tablist" aria-label="Learning path">
+            {(
+              [
+                ['all', 'All'],
+                ['interview', 'Interview Path'],
+              ] as [PathMode, string][]
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                role="tab"
+                aria-selected={pathMode === mode}
+                className={pathMode === mode ? 'path-tab active' : 'path-tab'}
+                onClick={() => choosePath(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="menu-wrap">
             <button
-              key={mode}
-              role="tab"
-              aria-selected={pathMode === mode}
-              className={pathMode === mode ? 'path-tab active' : 'path-tab'}
-              onClick={() => choosePath(mode)}
+              className="menu-button"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
             >
-              {label}
+              <span aria-hidden="true">☰</span>
             </button>
-          ))}
+            {menuOpen && (
+              <>
+                <button
+                  className="menu-backdrop"
+                  aria-label="Close menu"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <nav className="menu-panel" role="menu" aria-label="App menu">
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
+                    <span className="menu-item-main">MFT Curriculum</span>
+                    <span className="menu-item-sub">Coverage map by ETS category</span>
+                  </button>
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
+                    <span className="menu-item-main">Mock interview</span>
+                    <span className="menu-item-sub">Talk it through, then code</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={bossLockReason(progress, topics) !== null}
+                    onClick={() => goFromMenu({ name: 'boss' })}
+                  >
+                    <span className="menu-item-main">Boss level</span>
+                    <span className="menu-item-sub">
+                      {bossLockReason(progress, topics)
+                        ? `Unlocks at 4 banked topics (${learnedTopics(progress, topics).length}/4)`
+                        : '20 questions, learned topics only'}
+                    </span>
+                  </button>
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
+                    <span className="menu-item-main">Teach a fake student</span>
+                    <span className="menu-item-sub">Explain it to make it stick</span>
+                  </button>
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
+                    <span className="menu-item-main">Coding patterns</span>
+                    <span className="menu-item-sub">Write pseudocode, then compare</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="menu-item"
+                    disabled={banked === 0}
+                    onClick={() => goFromMenu({ name: 'deck' })}
+                  >
+                    <span className="menu-item-main">Review deck</span>
+                    <span className="menu-item-sub">{banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}</span>
+                  </button>
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
+                    <span className="menu-item-main">Glossary</span>
+                    <span className="menu-item-sub">Terms you have met so far</span>
+                  </button>
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'traps' })}>
+                    <span className="menu-item-main">Error patterns</span>
+                    <span className="menu-item-sub">Your named traps</span>
+                  </button>
+                  {progress.errors.some((e) => !e.resolved) && (
+                    <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'errors' })}>
+                      <span className="menu-item-main">Error review</span>
+                      <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
+                    </button>
+                  )}
+                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
+                    <span className="menu-item-main">MFT simulation</span>
+                    <span className="menu-item-sub">66 questions · 2 hours</span>
+                  </button>
+                  <div className="menu-divider" role="separator" />
+                  <button
+                    role="menuitem"
+                    className="menu-item"
+                    onClick={() => { setMenuOpen(false); exportProgressFile(); }}
+                  >
+                    <span className="menu-item-main">Export progress</span>
+                    <span className="menu-item-sub">Download a backup file</span>
+                  </button>
+                  <label role="menuitem" className="menu-item menu-import">
+                    <span className="menu-item-main">Import progress</span>
+                    <span className="menu-item-sub">Restore from a backup file</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="import-input"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        setMenuOpen(false);
+                        await handleImportFile(file);
+                      }}
+                    />
+                  </label>
+                </nav>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -604,6 +774,7 @@ export default function App() {
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
+            {(reviews.length > 0 || mixed) && (
             <div className="dashboard-secondary-grid">
               {reviews.length > 0 && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
@@ -617,55 +788,8 @@ export default function App() {
                   <span className="button-sub">5 topics</span>
                 </button>
               )}
-              <button
-                className="secondary dashboard-chip review-deck-button"
-                disabled={banked === 0}
-                onClick={() => setView({ name: 'deck' })}
-              >
-                <span className="button-main">Review deck</span>
-                <span className="button-sub">
-                  {banked === 0 ? 'Learn first' : 'Flashcards'}
-                </span>
-              </button>
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
-                <span className="button-main">Coding</span>
-                <span className="button-sub">Pseudocode</span>
-              </button>
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'simulation' })}>
-                <span className="button-main">MFT sim</span>
-                <span className="button-sub">66 Q · 2 hr</span>
-              </button>
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mock' })}>
-                <span className="button-main">Mock</span>
-                <span className="button-sub">Interview</span>
-              </button>
-              <button
-                className="secondary dashboard-chip"
-                disabled={bossLockReason(progress, topics) !== null}
-                onClick={() => setView({ name: 'boss' })}
-              >
-                <span className="button-main">Boss</span>
-                <span className="button-sub">
-                  {bossLockReason(progress, topics)
-                    ? `${learnedTopics(progress, topics).length}/4 banked`
-                    : '20 Q · learned'}
-                </span>
-              </button>
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'fake-student' })}>
-                <span className="button-main">Teach</span>
-                <span className="button-sub">Fake student</span>
-              </button>
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'glossary' })}>
-                <span className="button-main">Glossary</span>
-                <span className="button-sub">Terms met</span>
-              </button>
-              {progress.errors.some((e) => !e.resolved) && (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'errors' })}>
-                  <span className="button-main">Errors</span>
-                  <span className="button-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
-                </button>
-              )}
             </div>
+            )}
           </div>
         </section>
 
@@ -701,48 +825,24 @@ export default function App() {
         )}
 
         <div className="path-column">
-          {pathMode === 'mft'
-            ? ETS_ORDER.map(({ category, weight }, categoryIndex) => {
-                const categoryTopics = topics.filter(
-                  (t) => topicTags[t.id]?.ets === category && topicTags[t.id]?.audience !== 'interview',
-                );
-                if (categoryTopics.length === 0) return null;
-                return (
-                  <section key={category} className="unit">
-                    <div className="unit-banner" style={{ background: units[categoryIndex % units.length].color }}>
-                      <h3>{category}</h3>
-                      <p>{weight}</p>
-                    </div>
-                    <div className="path">
-                      {categoryTopics.map((topic, i) =>
-                        topicNode(
-                          topic,
-                          i,
-                          units.find((u) => u.id === topic.unit)?.color ?? '#1b3a5c',
-                        ),
-                      )}
-                    </div>
-                  </section>
-                );
-              })
-            : units.map((unit) => {
-                const unitTopics = topicsInUnit(unit.id).filter((t) =>
-                  pathTopics.some((pt) => pt.id === t.id),
-                );
-                if (unitTopics.length === 0) return null;
-                return (
-                  <section key={unit.id} className="unit">
-                    <div className="unit-banner" style={{ background: unit.color }}>
-                      <h3>Level {unit.level}: {unit.title}</h3>
-                      <p>{unit.tagline}</p>
-                    </div>
-                    <div className="path">
-                      {unitTopics.map((topic, i) => topicNode(topic, i, unit.color))}
-                      {pathMode === 'all' && checkpointNode(unit)}
-                    </div>
-                  </section>
-                );
-              })}
+          {units.map((unit) => {
+            const unitTopics = topicsInUnit(unit.id).filter((t) =>
+              pathTopics.some((pt) => pt.id === t.id),
+            );
+            if (unitTopics.length === 0) return null;
+            return (
+              <section key={unit.id} className="unit">
+                <div className="unit-banner" style={{ background: unit.color }}>
+                  <h3>Level {unit.level}: {unit.title}</h3>
+                  <p>{unit.tagline}</p>
+                </div>
+                <div className="path">
+                  {unitTopics.map((topic, i) => topicNode(topic, i, unit.color))}
+                  {pathMode === 'all' && checkpointNode(unit)}
+                </div>
+              </section>
+            );
+          })}
         </div>
 
         <div className="reference-stack">
@@ -765,20 +865,7 @@ export default function App() {
               break your streak.
             </p>
             <div className="progress-transfer">
-              <button
-                className="secondary"
-                onClick={() => {
-                  const blob = new Blob([exportProgress(progress)], {
-                    type: 'application/json',
-                  });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = 'cs-duolingo-progress.json';
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-              >
+              <button className="secondary" onClick={exportProgressFile}>
                 Export progress
               </button>
               <label className="secondary import-label">
@@ -790,16 +877,7 @@ export default function App() {
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     e.target.value = '';
-                    if (!file) return;
-                    try {
-                      setPendingImport(parseProgressImport(await file.text()));
-                      setImportError('');
-                    } catch (err) {
-                      setPendingImport(null);
-                      setImportError(
-                        err instanceof Error ? err.message : 'That file could not be read.',
-                      );
-                    }
+                    await handleImportFile(file);
                   }}
                 />
               </label>
@@ -896,6 +974,99 @@ export default function App() {
   );
 }
 
+
+/**
+ * MFT Curriculum: a coverage map, not a learning path. ETS categories in
+ * test-weight order with banked/chunk progress per category, so the final
+ * week can be walked like a checklist. Interview-only topics are excluded.
+ * Tapping a topic opens its normal topic page; progress is the same store
+ * the paths use, so green here is green everywhere.
+ */
+function MftCurriculum({
+  progress,
+  onExit,
+  onTopic,
+}: {
+  progress: Progress;
+  onExit: () => void;
+  onTopic: (topicId: string) => void;
+}) {
+  const groups = mftCurriculum(topics).map((group) => {
+    const bankedCount = group.topics.filter((t) => progress.topics[t.id]?.bankedOn).length;
+    const chunksTotal = group.topics.reduce((n, t) => n + t.chunks.length, 0);
+    const chunksDone = group.topics.reduce((n, t) => n + chunksDoneCount(progress, t), 0);
+    return { ...group, bankedCount, chunksTotal, chunksDone, pct: chunksTotal ? chunksDone / chunksTotal : 0 };
+  });
+  const totalTopics = groups.reduce((n, g) => n + g.topics.length, 0);
+  const totalBanked = groups.reduce((n, g) => n + g.bankedCount, 0);
+  // Weakest heavily-tested category: among the big four (roughly 15%+ of
+  // the test each), the lowest chunk completion, heavier category winning
+  // ties. That is where final-week time earns the most points.
+  const heavy = groups.filter((g) => g.weightMid >= 15);
+  const weakest = heavy
+    .filter((g) => g.pct < 1)
+    .sort((a, b) => a.pct - b.pct || b.weightMid - a.weightMid)[0];
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>MFT Curriculum</h2>
+      <p className="lesson-text">
+        The whole Major Field Test map, heaviest category first. This is a
+        coverage checklist, not a learning order: learn on the path, then
+        walk these categories before the test to find gaps. Interview-only
+        topics are not MFT material, so they do not appear here.
+      </p>
+      <p className="lesson-text">
+        {totalBanked} of {totalTopics} MFT topics banked.
+      </p>
+      {weakest && (
+        <p className="banner weakest-category">
+          Biggest gap worth closing: <strong>{weakest.category}</strong> ({weakest.weight}),
+          at {weakest.chunksDone} of {weakest.chunksTotal} chunks. Among the
+          heavily tested categories, this is your least covered.
+        </p>
+      )}
+      <div className="mft-curriculum">
+        {groups.map((group, i) => (
+          <details key={group.category} className="mft-category" open={weakest?.category === group.category || i === 0}>
+            <summary className="mft-category-summary">
+              <span className="mft-category-head">
+                <span className="mft-category-name">{group.category}</span>
+                <span className="mft-category-weight">{group.weight}</span>
+              </span>
+              <span className="mft-category-counts">
+                {group.bankedCount}/{group.topics.length} topics banked · {group.chunksDone}/{group.chunksTotal} chunks
+              </span>
+              <span
+                className="mft-progress"
+                role="progressbar"
+                aria-label={`${group.category} progress`}
+                aria-valuenow={Math.round(group.pct * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <span className="mft-progress-fill" style={{ width: `${Math.round(group.pct * 100)}%` }} />
+              </span>
+            </summary>
+            <div className="chunk-list mft-topic-list">
+              {group.topics.map((topic) => {
+                const done = chunksDoneCount(progress, topic);
+                const bankedTopic = Boolean(progress.topics[topic.id]?.bankedOn);
+                return (
+                  <button key={topic.id} className={bankedTopic ? 'chunk-row done' : 'chunk-row'} onClick={() => onTopic(topic.id)}>
+                    <span className="chunk-check">{bankedTopic ? '✓' : done > 0 ? '◐' : '○'}</span>
+                    <span>{topic.title}</span>
+                    <span className="chunk-kind">{done}/{topic.chunks.length} chunks</span>
+                  </button>
+                );
+              })}
+            </div>
+          </details>
+        ))}
+      </div>
+    </main>
+  );
+}
 
 /**
  * Review deck session: up to ten flashcards, only from banked topics,

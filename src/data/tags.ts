@@ -28,14 +28,14 @@ export interface TopicTags {
 }
 
 /** ETS categories in rough test-weight order, heaviest first. */
-export const ETS_ORDER: { category: EtsCategory; weight: string }[] = [
-  { category: 'Programming', weight: '21–27% of the MFT' },
-  { category: 'Systems', weight: '16–24% of the MFT' },
-  { category: 'Algorithms & Complexity', weight: '16–22% of the MFT' },
-  { category: 'Discrete Structures', weight: '15–21% of the MFT' },
-  { category: 'Software Engineering', weight: '3–9% of the MFT' },
-  { category: 'Information Management', weight: '3–8% of the MFT' },
-  { category: 'Other', weight: '3–8% of the MFT' },
+export const ETS_ORDER: { category: EtsCategory; weight: string; weightMid: number }[] = [
+  { category: 'Programming', weight: '21–27% of the MFT', weightMid: 24 },
+  { category: 'Systems', weight: '16–24% of the MFT', weightMid: 20 },
+  { category: 'Algorithms & Complexity', weight: '16–22% of the MFT', weightMid: 19 },
+  { category: 'Discrete Structures', weight: '15–21% of the MFT', weightMid: 18 },
+  { category: 'Software Engineering', weight: '3–9% of the MFT', weightMid: 6 },
+  { category: 'Information Management', weight: '3–8% of the MFT', weightMid: 5.5 },
+  { category: 'Other', weight: '3–8% of the MFT', weightMid: 5.5 },
 ];
 
 export const topicTags: Record<string, TopicTags> = {
@@ -56,7 +56,7 @@ export const topicTags: Record<string, TopicTags> = {
   'graph-algorithms': { ets: 'Algorithms & Complexity', audience: 'both' },
   // Interview-only deep dives: patterns interviews ask constantly that the
   // MFT outline does not name. Tagged Algorithms for completeness, but
-  // they never appear on the MFT Path.
+  // they never appear in the MFT curriculum map.
   'two-pointers-sliding-window': { ets: 'Algorithms & Complexity', audience: 'interview' },
   'dynamic-programming': { ets: 'Algorithms & Complexity', audience: 'interview' },
   // Level 3 — programming and OOP.
@@ -93,23 +93,44 @@ export const topicTags: Record<string, TopicTags> = {
   'hci-graphics-ethics': { ets: 'Other', audience: 'mft' },
 };
 
-export type PathMode = 'all' | 'interview' | 'mft';
+export type PathMode = 'all' | 'interview';
 
-/** Topics visible on a path, in path order. Progress is shared across paths. */
+/**
+ * Topics visible on a learning path, in dependency (learning) order.
+ * There are two real learning orders: All (everything, including MFT-only
+ * topics) and Interview Path (interview core only). Test-weight order is
+ * not a way to learn, so the MFT view is a progress map, not a path —
+ * see mftCurriculum below. Progress is shared across paths.
+ */
 export function topicsForPath(topics: Topic[], mode: PathMode): Topic[] {
   if (mode === 'interview') {
     return topics.filter((t) => topicTags[t.id]?.audience !== 'mft');
   }
-  if (mode === 'mft') {
-    const order = new Map(ETS_ORDER.map((e, i) => [e.category, i]));
-    // Interview-only topics are not MFT material, so they stay off this path.
-    return topics.filter((t) => topicTags[t.id]?.audience !== 'interview').sort(
-      (a, b) =>
-        (order.get(topicTags[a.id]?.ets) ?? 99) -
-        (order.get(topicTags[b.id]?.ets) ?? 99),
-    );
-  }
   return topics;
+}
+
+export interface MftCategoryGroup {
+  category: EtsCategory;
+  weight: string;
+  weightMid: number;
+  topics: Topic[];
+}
+
+/**
+ * The MFT curriculum as a coverage map: ETS categories in test-weight
+ * order, heaviest first, each with its topics. Interview-only topics are
+ * not MFT material, so they are excluded. Used by the MFT Curriculum
+ * progress view (menu), where categories act as a final-week checklist.
+ */
+export function mftCurriculum(topics: Topic[]): MftCategoryGroup[] {
+  return ETS_ORDER.map(({ category, weight, weightMid }) => ({
+    category,
+    weight,
+    weightMid,
+    topics: topics.filter(
+      (t) => topicTags[t.id]?.ets === category && topicTags[t.id]?.audience !== 'interview',
+    ),
+  })).filter((group) => group.topics.length > 0);
 }
 
 export function audienceLabel(audience: Audience): string {
