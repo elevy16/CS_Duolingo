@@ -230,7 +230,7 @@ describe('AI individualized grading', () => {
   });
 
   it('keeps model answers analogy-free and interview-ready in the grade prompt', () => {
-    // Esther: the perfect answer should not mention a coat check.
+    // The perfect answer should not mention a coat check.
     expect(tutorApiSource).toContain('No analogies, similes, metaphors, or everyday pictures in modelAnswer');
     expect(tutorApiSource).toContain('never a coat check, guest list, locker');
     expect(tutorApiSource).toContain('written the way the learner should say it in an interview');
@@ -343,7 +343,7 @@ describe('personalized plan proposal', () => {
     defaultHoursPerDay: 1.5,
   };
   const note =
-    'Lighter until my biology final on Dec 29, then heavier until my SpaceX interview on Jan 4, then stay heavy before the MFT.';
+    'Lighter until my final, then heavier until my interview, then stay heavy before the MFT.';
 
   it('posts only the note and aggregate plan facts, parses phases', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () =>
@@ -353,7 +353,7 @@ describe('personalized plan proposal', () => {
           explanation: 'Light until biology, heavy after.',
           phases: [
             { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' },
-            { label: 'Heavy before SpaceX interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
+            { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
             { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' },
           ],
         },

@@ -30,7 +30,7 @@ const base = {
 
 describe('stage-aware MFT gap advice', () => {
   it('early on path order: no biggest-gap callout, neutral summary', () => {
-    // Esther at 0/41 banked, 1 chunk done: Systems is untouched only
+    // A learner at 0 banked, 1 chunk done: Systems is untouched only
     // because it is later on the path.
     const advice = mftGapAdvice({
       ...base,

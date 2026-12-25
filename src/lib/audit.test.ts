@@ -47,11 +47,14 @@ describe('audit: grading integrity', () => {
 
 describe('audit: retention and errors', () => {
   it('intervals cap at seven days before the MFT', () => {
-    expect(maxReviewInterval('2026-12-24')).toBe(7);
-    expect(maxReviewInterval('2027-02-01')).toBe(60);
+    // No learner-chosen date means no assumed horizon.
+    expect(maxReviewInterval('2026-12-24')).toBe(60);
+    expect(maxReviewInterval('2026-12-24', '2027-01-14')).toBe(7);
+    expect(maxReviewInterval('2027-02-01', '2027-01-14')).toBe(60);
     const topic = topics[0];
     let p = emptyProgress();
     p.topics[topic.id] = { chunksDone: {}, reviewDue: '2026-12-24', reviewIntervalDays: 7, timesReviewed: 0, shaky: false, bankedOn: '2026-12-20', ease: 3, reviewStreak: 0 };
+    p.mftDate = '2027-01-14';
     p = gradeReview(p, topic, true, '2026-12-24');
     expect(p.topics[topic.id].reviewIntervalDays).toBeLessThanOrEqual(7);
   });
@@ -72,7 +75,7 @@ describe('audit: retention and errors', () => {
 
 describe('audit: coverage and new modes', () => {
   it('MFT material excludes interview-only and coding has 15 patterns', () => {
-    expect(topics.filter((t) => topicTags[t.id].audience !== 'interview')).toHaveLength(41);
+    expect(topics.filter((t) => topicTags[t.id].audience !== 'interview')).toHaveLength(42);
     expect(codingPatterns).toHaveLength(15);
     expect(topics.flatMap((t) => t.chunks).filter((c) => c.predict).length).toBeGreaterThanOrEqual(30);
     expect(topics.flatMap((t) => t.chunks).filter((c) => c.diagram).length).toBeGreaterThanOrEqual(10);

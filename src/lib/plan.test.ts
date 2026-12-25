@@ -49,8 +49,8 @@ describe('MFT date storage', () => {
     expect(countdownLabel(emptyProgress(), '2026-12-24')).toBeNull();
   });
 
-  it('review interval cap follows the chosen date, with fallback', () => {
-    expect(maxReviewInterval('2026-12-24')).toBe(7); // fallback horizon
+  it('review interval cap follows the chosen date, no assumed horizon', () => {
+    expect(maxReviewInterval('2026-12-24')).toBe(60); // no date chosen, no horizon assumed
     expect(maxReviewInterval('2027-02-01')).toBe(60);
     // A later chosen date keeps the weekly cap until that date.
     expect(maxReviewInterval('2027-02-01', '2027-03-01')).toBe(7);
@@ -87,14 +87,14 @@ describe('plan analytics pacing math', () => {
     const p = setMftDate(emptyProgress(), '2027-01-14');
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.daysLeft).toBe(21);
-    expect(plan.remainingChunks).toBe(402);
-    expect(plan.remainingHours).toEqual([20.1, 33.5]);
+    expect(plan.remainingChunks).toBe(483);
+    expect(plan.remainingHours).toEqual([24.2, 40.3]);
     expect(plan.effort).toBe(1.5);
-    // 1.5 hrs/day = 90 min = 18-30 chunks/day; 402 chunks in 14-23 days.
+    // 1.5 hrs/day = 90 min = 18-30 chunks/day; 483 chunks in 17-27 days.
     expect(plan.projection.chunksPerDay).toEqual([18, 30]);
-    expect(plan.projection.daysToFinish).toEqual([14, 23]);
-    expect(plan.projection.finishWindow).toEqual(['2027-01-07', '2027-01-16']);
-    expect(plan.projection.bufferDays).toEqual([-2, 7]);
+    expect(plan.projection.daysToFinish).toEqual([17, 27]);
+    expect(plan.projection.finishWindow).toEqual(['2027-01-10', '2027-01-20']);
+    expect(plan.projection.bufferDays).toEqual([-6, 4]);
     // Effort levels: more hours, earlier finish, bigger buffer.
     const [one, , two] = plan.projections;
     expect(one.hoursPerDay).toBe(1);
@@ -115,7 +115,7 @@ describe('plan analytics pacing math', () => {
   });
 
   it('with a comfortable date, framing names the review buffer', () => {
-    const p = setStudyHours(setMftDate(emptyProgress(), '2027-01-14'), 2);
+    const p = setStudyHours(setMftDate(emptyProgress(), '2027-01-28'), 2);
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.projection.bufferDays![0]).toBeGreaterThanOrEqual(3);
     expect(plan.framing).toContain('buffer');
@@ -126,7 +126,7 @@ describe('plan analytics pacing math', () => {
     const plan = planAnalytics(emptyProgress(), topics, '2026-12-24');
     expect(plan.daysLeft).toBeNull();
     expect(plan.projection.bufferDays).toBeNull();
-    expect(plan.remainingHours).toEqual([20.1, 33.5]);
+    expect(plan.remainingHours).toEqual([24.2, 40.3]);
     expect(plan.framing).toContain('hours');
   });
 });
@@ -134,7 +134,7 @@ describe('plan analytics pacing math', () => {
 describe('personalized phase plan', () => {
   const phases = [
     { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' as const },
-    { label: 'Heavy before SpaceX interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' as const },
+    { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' as const },
     { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' as const },
   ];
 

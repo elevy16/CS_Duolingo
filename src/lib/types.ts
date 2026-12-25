@@ -198,6 +198,10 @@ export interface Progress {
   fakeStudentDone?: Record<string, string>;
   /** Planned MFT date (ISO day), chosen by the learner; null when unset. */
   mftDate?: string | null;
+  /** Planned interview date (ISO day), chosen by the learner; null when unset. */
+  interviewDate?: string | null;
+  /** Question ids (topicId::question) already seen, so simulations prefer unseen. */
+  seenQuestionIds?: string[];
   /** True once the first-run MFT-date setup was answered or skipped. */
   mftSetupSeen?: boolean;
   /** Chosen daily study effort in hours, for plan projections. */

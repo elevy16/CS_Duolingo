@@ -251,6 +251,19 @@ export function countdownLabel(
   return 'MFT day has passed. Hope it went well.';
 }
 
+export function interviewCountdownLabel(
+  progress: Progress,
+  today = todayISO(),
+): string | null {
+  if (!isISODate(progress.interviewDate)) return null;
+  const days = daysUntilMft(progress.interviewDate, today);
+  const when = formatMftDate(progress.interviewDate);
+  if (days > 1) return `${days} days to your interview · ${when}`;
+  if (days === 1) return `Tomorrow is your interview · ${when}. Light review only.`;
+  if (days === 0) return 'Your interview is today. You have got this.';
+  return 'Interview day has passed. Hope it went well.';
+}
+
 export function formatMftDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, {

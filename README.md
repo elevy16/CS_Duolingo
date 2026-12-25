@@ -13,13 +13,13 @@ actually open every day.
 
 ## What is in it
 
-- **43 topics across 6 levels**, covering the ETS Major Field Test outline
+- **52 topics on two paths**, covering the ETS Major Field Test outline
   (programming, algorithms, systems, discrete math, software engineering,
-  information management, and the rest), ordered so the interviewable
-  material comes first and the MFT-only topics come last.
-- **402 chunks.** Every topic is a circle split into segments: short lesson
-  chunks, a matching game, flashcards (210 cards), spot-the-mistake,
-  practice questions (168, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
+  information management, and the rest) plus the pattern topics interviews
+  ask that the MFT does not name.
+- **483 chunks.** Every topic is a circle split into segments: short lesson
+  chunks, a matching game, flashcards (264 cards), spot-the-mistake,
+  practice questions (204, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
   challenge. Code in a question never hides inside the English: trace
   questions show a prompt, a monospace code block with real line breaks
   and indentation, then the question on its own line, and inline code
@@ -73,14 +73,21 @@ actually open every day.
   loops), lessons that introduce code translate it right after the code
   block before any question uses it, and every coding-pattern model
   solution ships with a plain-English walkthrough.
-- **Two paths, one curriculum, one progress store.** Every topic is
-  tagged with its ETS category and whether it is interview core,
-  MFT-only, or both. All shows everything in learning (dependency)
-  order; the Interview Path surfaces what interviews ask, including two
-  interview-only topics (Two Pointers & Sliding Window and Dynamic
-  Programming) labeled as such. Chunks finished on either path are
-  green on both, because paths only filter topics over a single
-  progress store keyed by topic and chunk id.
+- **Two paths, one curriculum, one progress store.** The Interview Path
+  puts core structures and patterns first, including ten interview-only
+  pattern topics (two pointers, dynamic programming, binary search
+  patterns, prefix sums, intervals, heap top-K, BFS/DFS patterns, bit
+  basics, logic and estimation, and system design basics) taught as
+  read, recall, and speak chunks, not LeetCode grind. The MFT Path
+  orders by ETS weight while keeping prerequisites sensible, pulls
+  Systems earlier, and adds ETS test craft: the pseudocode dialect,
+  grouped stems, pacing, and never leaving a blank. Every topic and
+  chunk is notated Interview only, MFT only, or Both with a visible
+  chip on both paths and on topic pages. Chunks finished on either
+  path are green on both, because paths only order topics over a
+  single progress store keyed by topic and chunk id. Dates are always
+  the learner's own: set an MFT date and an interview date in Your
+  plan, and each path shows its own countdown.
 - **MFT Curriculum map in the menu.** Test-weight order is a coverage
   checklist, not a way to learn, so the hamburger menu holds an MFT
   Curriculum progress view: ETS categories heaviest first with their
@@ -102,7 +109,7 @@ actually open every day.
   stretch normally.
 - **Personalize the plan with AI, optionally.** In Your plan you can
   describe your real schedule by typing or talking ("lighter until my
-  biology final on Dec 29, heavier before my interview on Jan 4, stay
+  final next week, heavier before my interview, stay
   heavy before the MFT") and the AI proposes dated phases with hours per
   day and a focus. You review and can edit every phase before applying;
   nothing changes until you confirm, and resetting to the default plan
@@ -127,8 +134,15 @@ actually open every day.
   Finishing all three completes the quest; extra work still counts past
   the target toward your pace, with no cap and nothing owed after.
   Hearts refill daily and running out never locks you out of learning.
-- **Checkpoints** at the end of each level mix that level's questions with
-  older topics, the way a real test does.
+- **Checkpoints** at the end of each path stage mix that stage's
+  questions, unlocking when every topic in the stage is complete.
+  Passes earned under the old level checkpoints still count.
+- **ETS-shaped simulation.** The timed simulation deals 66 questions
+  weighted by ETS category (Programming 16, Systems 13, Algorithms 13,
+  Discrete 12, and the three light categories 4 each), from MFT
+  material only, preferring questions you have not seen in practice,
+  checkpoints, or earlier simulations, so the score does not inflate
+  readiness. The result breaks down by category.
 - **Forgiving streak.** Finishing your quest on 7 days earns a streak
   freeze (hold up to 2), and a freeze automatically covers a missed day,
   so a rest day does not break the chain.
@@ -269,7 +283,7 @@ Five modes train performance and retention, not just recognition:
   you rewrite the pseudocode from memory, compare with the model, and
   judge honestly: clean recall stretches the interval, shaky returns
   tomorrow. Legacy completions migrate into the schedule automatically.
-- **Two-minute versions.** Every one of the 43 topics has an elevator
+- **Two-minute versions.** Every one of the 52 topics has an elevator
   explanation, the version you would give an interviewer. Each topic page
   carries its own, and the menu collects all of them into a morning-of
   review sheet in path order, banked topics marked and unbanked ones

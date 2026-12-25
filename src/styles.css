@@ -1306,3 +1306,21 @@ body { background: #dbe4f0; }
 @media (prefers-reduced-motion: reduce) {
   .quest-part-fill { transition: none; }
 }
+
+/* Audience notation: every topic and chunk is Interview only, MFT only,
+   or Both, on both paths and on topic pages. */
+.tag-chip.audience-interview { color: #fff; background: #c2187a; border-color: #c2187a; }
+.tag-chip.audience-mft { color: #fff; background: #1273b8; border-color: #1273b8; }
+.tag-chip.audience-both { color: #fff; background: #12805c; border-color: #12805c; }
+.topic-audience { font-size: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: 0.04em; }
+.chunk-audience { font-size: 10px; padding: 2px 8px; white-space: nowrap; }
+.mft-only-note { color: #1273b8; font-weight: 600; }
+.path-intro { background: var(--surface); border: 2px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 18px; }
+.path-intro .lesson-text { margin: 0 0 6px; }
+.path-intro .hint { margin: 0; }
+@media (prefers-color-scheme: dark) {
+  .tag-chip.audience-interview { background: #a31364; border-color: #a31364; }
+  .tag-chip.audience-mft { background: #0d5487; border-color: #0d5487; }
+  .tag-chip.audience-both { background: #0b5c42; border-color: #0b5c42; }
+  .mft-only-note { color: #7dd3fc; }
+}

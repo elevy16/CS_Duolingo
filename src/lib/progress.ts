@@ -13,14 +13,15 @@ export const INITIAL_EASE = 2.5;
 export const MIN_EASE = 1.3;
 export const MAX_EASE = 3.0;
 export const MAX_REVIEW_INTERVAL = 60;
-/** Pre-MFT horizon: intervals cap at a week so recall is proven repeatedly
- * before the test; after the MFT date the normal long cap returns. The
- * learner's own planned date (progress.mftDate) drives this when set;
- * this fallback only applies before they have chosen one. */
-export const MFT_DATE = '2027-01-14';
+/**
+ * Pre-test horizon: while a learner-chosen MFT date is still ahead,
+ * intervals cap at a week so recall is proven repeatedly before the
+ * test. With no date chosen there is no horizon to protect, so the
+ * normal long cap applies. No date is ever assumed for the learner.
+ */
 export function maxReviewInterval(today = todayISO(), mftDate?: string | null): number {
-  const horizon = isISODate(mftDate) ? mftDate : MFT_DATE;
-  return today <= horizon ? 7 : MAX_REVIEW_INTERVAL;
+  if (!isISODate(mftDate)) return MAX_REVIEW_INTERVAL;
+  return today <= mftDate ? 7 : MAX_REVIEW_INTERVAL;
 }
 
 /** Strict YYYY-MM-DD check, so a stray import value cannot drive pacing. */
@@ -80,6 +81,21 @@ export function clearPlanPhases(prev: Progress): Progress {
   return p;
 }
 
+export function setInterviewDate(prev: Progress, date: string | null): Progress {
+  const p: Progress = structuredClone(prev);
+  p.interviewDate = isISODate(date) ? date : null;
+  return p;
+}
+
+/** Remember questions a simulation showed, so the next one prefers unseen. */
+export function recordSeenQuestions(prev: Progress, ids: string[]): Progress {
+  const p: Progress = structuredClone(prev);
+  const seen = new Set(p.seenQuestionIds ?? []);
+  for (const id of ids) seen.add(id);
+  p.seenQuestionIds = [...seen];
+  return p;
+}
+
 export function skipMftSetup(prev: Progress): Progress {
   const p: Progress = structuredClone(prev);
   p.mftSetupSeen = true;
@@ -128,6 +144,8 @@ export function emptyProgress(): Progress {
     bossBest: null,
     fakeStudentDone: {},
     mftDate: null,
+    interviewDate: null,
+    seenQuestionIds: [],
     mftSetupSeen: false,
     studyHoursPerDay: 1.5,
     planPhases: [],
@@ -909,6 +927,10 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.bossBest = raw.bossBest ?? null;
   migrated.fakeStudentDone = raw.fakeStudentDone ?? {};
   migrated.mftDate = isISODate(raw.mftDate) ? raw.mftDate : null;
+  migrated.interviewDate = isISODate(raw.interviewDate) ? raw.interviewDate : null;
+  migrated.seenQuestionIds = Array.isArray(raw.seenQuestionIds)
+    ? raw.seenQuestionIds.filter((id) => typeof id === 'string')
+    : [];
   migrated.mftSetupSeen = raw.mftSetupSeen ?? Boolean(migrated.mftDate);
   migrated.studyHoursPerDay = [1, 1.5, 2].includes(raw.studyHoursPerDay ?? 0)
     ? raw.studyHoursPerDay

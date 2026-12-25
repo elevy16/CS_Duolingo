@@ -51,7 +51,7 @@ describe('error patterns', () => {
         expect(patternById.has(patternForQuestion(topic.id, q.q))).toBe(true);
       }
     }
-    expect(count).toBe(168);
+    expect(count).toBe(204);
   });
 
   it('names the classic traps correctly', () => {

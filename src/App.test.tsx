@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import App from './App';
 import { topics, units } from './data/curriculum';
-import { ETS_ORDER, mftCurriculum, topicTags, topicsForPath } from './data/tags';
+import { audienceLabel, ETS_ORDER, mftCurriculum, PATH_STAGES, topicTags, topicsForPath } from './data/tags';
 import { chunksDoneCount, completeChunk, emptyProgress } from './lib/progress';
 const styles = Object.values(
   import.meta.glob('./styles.css', { query: '?raw', import: 'default', eager: true }),
@@ -11,10 +11,10 @@ const styles = Object.values(
 describe('curriculum data', () => {
   it('ships the full curriculum with no personal progress attached', () => {
     expect(units).toHaveLength(6);
-    expect(topics).toHaveLength(43);
-    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(402);
-    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(168);
-    expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(210);
+    expect(topics).toHaveLength(52);
+    expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(483);
+    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(204);
+    expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(264);
     for (const topic of topics) {
       expect(topic.chunks.length).toBeGreaterThanOrEqual(9);
       expect(topic.keyPoints.length).toBeGreaterThan(0);
@@ -28,9 +28,9 @@ describe('home screen', () => {
     expect(html).toContain('CS Duolingo');
     expect(html).toContain('Today&#x27;s quest');
     expect(html).toContain('Hash Maps &amp; Sets');
-    for (const unit of units) expect(html).toContain(unit.title);
+    for (const stage of PATH_STAGES.mft) expect(html).toContain(stage.title);
     // Fresh learner: nothing banked, no green claimed.
-    expect(html.replace(/<!-- -->/g, '')).toContain('0 of 43 topics banked');
+    expect(html.replace(/<!-- -->/g, '')).toContain('0 of 52 topics banked');
   });
 });
 
@@ -48,7 +48,7 @@ describe('design batch', () => {
   it('rings render one separated segment per chunk', () => {
     const html = renderToString(<App />);
     const segments = html.match(/stroke-dasharray/g) ?? [];
-    expect(segments.length).toBe(402);
+    expect(segments.length).toBe(393); // MFT Path chunks
     expect(html).toContain('stroke-linecap="butt"');
     expect(html).toContain('#b9c9da');
     // Exactly one current topic gets the larger ring.
@@ -68,8 +68,8 @@ describe('dark mode contrast', () => {
 });
 
 describe('topic tags and two paths', () => {
-  it('tags every one of the 43 topics with ETS category and audience', () => {
-    expect(Object.keys(topicTags)).toHaveLength(43);
+  it('tags every one of the 52 topics with ETS category and audience', () => {
+    expect(Object.keys(topicTags)).toHaveLength(52);
     const categories = new Set(ETS_ORDER.map((e) => e.category));
     for (const topic of topics) {
       const tags = topicTags[topic.id];
@@ -92,11 +92,23 @@ describe('topic tags and two paths', () => {
     expect(interview.some((t) => t.id === 'automata')).toBe(false);
     expect(interview.some((t) => t.id === 'two-pointers-sliding-window')).toBe(true);
     expect(interview.some((t) => t.id === 'dynamic-programming')).toBe(true);
-    expect(topicsForPath(topics, 'all')).toHaveLength(43);
-    // The MFT view is a coverage map in the menu, not a third path.
+    expect(topicsForPath(topics, 'mft')).toHaveLength(42);
+    expect(interview).toHaveLength(39);
+    // Interview core first; MFT in ETS-weight order with Systems early.
+    expect(interview[0].id).toBe('hash-map');
+    expect(topicsForPath(topics, 'mft')[2].id).toBe('ets-test-craft');
+    const mftOrder = topicsForPath(topics, 'mft').map((t) => t.id);
+    expect(mftOrder.indexOf('operating-systems')).toBeLessThan(mftOrder.indexOf('big-o'));
+    for (const id of ['binary-search-patterns', 'prefix-sums', 'intervals', 'heap-top-k', 'graph-traversal-patterns', 'bit-basics', 'logic-estimation', 'system-design-basics']) {
+      expect(interview.some((t) => t.id === id), id).toBe(true);
+      expect(mftOrder).not.toContain(id);
+    }
+    expect(mftOrder).toContain('ets-test-craft');
+    expect(interview.some((t) => t.id === 'ets-test-craft')).toBe(false);
+    // The MFT curriculum map in the menu mirrors the MFT Path topics.
     const groups = mftCurriculum(topics);
     const mftTopics = groups.flatMap((g) => g.topics);
-    expect(mftTopics).toHaveLength(41);
+    expect(mftTopics).toHaveLength(42);
     expect(mftTopics.every((t) => topicTags[t.id].audience !== 'interview')).toBe(true);
     // Heaviest ETS category (Programming) leads, weights attached.
     expect(groups[0].category).toBe('Programming');
@@ -106,12 +118,12 @@ describe('topic tags and two paths', () => {
 
   it('progress is shared: chunks done on one path are green on the other', () => {
     // One progress store keyed by topic/chunk id; paths only filter which
-    // topics render, so green can never diverge between All and Interview.
+    // topics render, so green can never diverge between the two paths.
     const hashMap = topics.find((t) => t.id === 'hash-map')!;
     let progress = emptyProgress();
     progress = completeChunk(progress, hashMap, hashMap.chunks[0].id);
     progress = completeChunk(progress, hashMap, hashMap.chunks[1].id);
-    for (const mode of ['all', 'interview'] as const) {
+    for (const mode of ['mft', 'interview'] as const) {
       const shown = topicsForPath(topics, mode).find((t) => t.id === 'hash-map')!;
       expect(shown).toBe(hashMap);
       expect(chunksDoneCount(progress, shown)).toBe(2);
@@ -122,7 +134,7 @@ describe('topic tags and two paths', () => {
       .flatMap((g) => g.topics)
       .find((t) => t.id === 'hash-map')!;
     expect(chunksDoneCount(progress, inMap)).toBe(2);
-    // Vice versa: an MFT-only topic done via All is the same record the
+    // Vice versa: an MFT-only topic done on the MFT Path is the same record the
     // curriculum map shows, even though Interview Path hides the topic.
     const automata = topics.find((t) => t.id === 'automata')!;
     progress = completeChunk(progress, automata, automata.chunks[0].id);
@@ -133,12 +145,21 @@ describe('topic tags and two paths', () => {
     expect(chunksDoneCount(progress, automataInMap)).toBe(1);
   });
 
-  it('home renders dashboard, All/Interview toggle, and hamburger menu', () => {
+  it('home renders dashboard, Interview/MFT toggle, chips, and hamburger menu', () => {
     const html = renderToString(<App />);
     expect(html).toContain('dashboard');
     expect(html).toContain('Interview Path');
-    // MFT is a progress map in the menu now, not a third path tab.
-    expect(html).not.toContain('MFT Path');
+    expect(html).toContain('MFT Path');
+    expect(html).not.toContain('>All<');
+    // Audience notation chips are visible on path nodes.
+    expect(html).toContain('MFT only');
+    expect(html).toContain('>Both<');
+    expect(audienceLabel('interview')).toBe('Interview only');
+    expect(audienceLabel('mft')).toBe('MFT only');
+    expect(audienceLabel('both')).toBe('Both');
+    expect(styles).toContain('.tag-chip.audience-interview');
+    expect(styles).toContain('.tag-chip.audience-mft');
+    expect(styles).toContain('.tag-chip.audience-both');
     expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain('aria-haspopup="menu"');
     expect(styles).toContain('.menu-panel');
@@ -177,7 +198,7 @@ describe('round 3: banners, deck entry, continue button', () => {
 
   it('continue button has no em dash and dashboard stays clean', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toContain('Continue Hash Maps');
+    expect(html).toContain('Continue Programming Basics');
     expect(html).toContain('continue-sub');
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
@@ -207,10 +228,10 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
   });
 
   it('interview-only topics have full chunks and are labeled on the path', () => {
-    for (const id of ['two-pointers-sliding-window', 'dynamic-programming']) {
+    for (const id of ['two-pointers-sliding-window', 'dynamic-programming', 'binary-search-patterns', 'prefix-sums', 'intervals', 'heap-top-k', 'graph-traversal-patterns', 'bit-basics', 'logic-estimation', 'system-design-basics', 'ets-test-craft']) {
       const topic = topics.find((t) => t.id === id)!;
-      expect(topic.unit).toBe('algorithms');
-      expect(topicTags[id].audience).toBe('interview');
+      expect(topic.unit).toBeTruthy();
+      expect(topicTags[id].audience).toBe(id === 'ets-test-craft' ? 'mft' : 'interview');
       expect(topic.chunks.map((c) => c.kind)).toEqual([
         'learn', 'learn', 'learn', 'matching', 'flashcards', 'spot',
         'practice', 'teachback', 'interview',
@@ -219,7 +240,8 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
       expect(topic.cards.length).toBeGreaterThanOrEqual(5);
     }
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toContain('interview only');
+    expect(html).toContain('MFT only');
+    expect(html).toContain('Chips mark every topic Interview only, MFT only, or Both.');
     expect(html).toContain('Export progress');
     expect(html).toContain('Import progress');
     expect(html).toContain('Streak freezes');

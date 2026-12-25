@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { topics, topicsInUnit, topicById, units } from './data/curriculum';
-import { audienceLabel, mftCurriculum, topicTags, topicsForPath, type PathMode } from './data/tags';
-import type { Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic, Unit } from './lib/types';
+import { topics, topicById, units } from './data/curriculum';
+import { audienceLabel, mftCurriculum, PATH_STAGES, topicTags, topicsForPath, type PathMode, type PathStage } from './data/tags';
+import type { Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
 import {
   chunksDoneCount,
   completeChunk,
@@ -40,12 +40,15 @@ import {
   streak,
   weakSpots,
   setMftDate,
+  setInterviewDate,
+  recordSeenQuestions,
   skipMftSetup,
   setStudyHours,
   setPlanPhases,
   clearPlanPhases,
 } from './lib/progress';
-import { bufferLabel, countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
+import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
+import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { chunksPerDayForHours, phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
 import { questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
@@ -79,7 +82,7 @@ type View =
   | { name: 'topic'; topicId: string }
   | { name: 'chunk'; topicId: string; chunkId: string }
   | { name: 'review'; topicId: string; mixed?: boolean }
-  | { name: 'checkpoint'; unitId: string }
+  | { name: 'checkpoint'; mode: PathMode; stageId: string }
   | { name: 'deck' }
   | { name: 'mixed' }
   | { name: 'errors' }
@@ -204,11 +207,11 @@ export default function App() {
   const [pathMode, setPathMode] = useState<PathMode>(() => {
     try {
       const saved = localStorage.getItem('cs-duolingo-path');
-      // A saved 'mft' preference from the retired MFT Path lands on All;
-      // the MFT view now lives in the menu as a progress map.
-      return saved === 'interview' ? saved : 'all';
+      // The old All path became the MFT Path, same MFT material in
+      // ETS-weight order. Progress is shared across both paths.
+      return saved === 'interview' || saved === 'mft' ? saved : 'mft';
     } catch {
-      return 'all';
+      return 'mft';
     }
   });
   const choosePath = (mode: PathMode) => {
@@ -476,22 +479,24 @@ export default function App() {
   }
 
   if (view.name === 'checkpoint') {
-    const unit = units.find((u) => u.id === view.unitId)!;
+    const stage = PATH_STAGES[view.mode].find((st) => st.id === view.stageId)!;
+    const stageIndex = PATH_STAGES[view.mode].indexOf(stage);
     return (
       <Checkpoint
         flags={flagHandlers}
-        unit={unit}
-        attempt={(progress.checkpoints[unit.id]?.attempts ?? 0)}
+        stage={stage}
+        stageIndex={stageIndex}
+        attempt={(progress.checkpoints[stage.id]?.attempts ?? 0)}
         onExit={() => setView({ name: 'home' })}
         onFinish={(score, total) => {
           const passed = score / total >= 0.7;
-          const prevCheckpoint = progress.checkpoints[unit.id] ?? { passed: false, best: 0, attempts: 0 };
+          const prevCheckpoint = progress.checkpoints[stage.id] ?? { passed: false, best: 0, attempts: 0 };
           const next: Progress = {
             ...progress,
             xp: progress.xp + (passed && !prevCheckpoint.passed ? 30 : 0),
             checkpoints: {
               ...progress.checkpoints,
-              [unit.id]: {
+              [stage.id]: {
                 passed: prevCheckpoint.passed || passed,
                 best: Math.max(prevCheckpoint.best, score),
                 attempts: prevCheckpoint.attempts + 1,
@@ -505,7 +510,7 @@ export default function App() {
           });
           setCelebration(
             passed
-              ? `Checkpoint passed: ${score} of ${total}. Level ${unit.level} is genuinely yours.`
+              ? `Checkpoint passed: ${score} of ${total}. ${stage.title} is genuinely yours.`
               : `Checkpoint: ${score} of ${total}. The misses are in your error log; review them and retry.`,
           );
           setView({ name: 'home' });
@@ -532,13 +537,7 @@ export default function App() {
         <h2 className="topic-title">{topic.title}</h2>
         <p className="tag-row">
           <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
-          <span
-            className={
-              topicTags[topic.id]?.audience === 'interview'
-                ? 'tag-chip interview-only'
-                : 'tag-chip'
-            }
-          >
+          <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'}`}>
             {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
           </span>
         </p>
@@ -553,7 +552,19 @@ export default function App() {
         {topicTags[topic.id]?.audience === 'interview' && (
           <p className="hint interview-only-note">
             Interview only: this pattern is interview prep, not MFT material,
-            so it stays off the MFT curriculum map in the menu.
+            so it stays off the MFT Path and its curriculum map.
+          </p>
+        )}
+        {topicTags[topic.id]?.audience === 'mft' && (
+          <p className="hint mft-only-note">
+            MFT only: test material interviews rarely ask about, so it
+            lives on the MFT Path.
+          </p>
+        )}
+        {topicTags[topic.id]?.audience === 'both' && (
+          <p className="hint">
+            Both: this topic pays off in interviews and on the MFT, and
+            progress here counts on both paths.
           </p>
         )}
         <div className="topic-chunks-head">
@@ -581,6 +592,9 @@ export default function App() {
               {chunk.id === justFinishedChunkId && (
                 <span className="xp-pop" aria-label="10 XP earned">+10 XP</span>
               )}
+              <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} chunk-audience`}>
+                {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+              </span>
               <span className="chunk-kind">{chunk.kind}</span>
             </button>
           ))}
@@ -687,6 +701,7 @@ export default function App() {
         progress={progress}
         onExit={() => setView({ name: 'home' })}
         onSetDate={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(date ? `MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}` : 'MFT date cleared. No clock running.'); }}
+        onSetInterviewDate={(date) => { setProgress((p) => setInterviewDate(p, date)); setCelebration(date ? `Interview date saved. ${interviewCountdownLabel(setInterviewDate(progress, date)) ?? ''}` : 'Interview date cleared. No clock running.'); }}
         onSetEffort={(hours) => setProgress((p) => setStudyHours(p, hours))}
         onApplyPlan={(phases, explanation) => {
           setProgress((p) => setPlanPhases(p, phases, explanation));
@@ -704,8 +719,8 @@ export default function App() {
       onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />;
   }
   if (view.name === 'simulation') {
-    return <Simulation onExit={() => setView({ name: 'home' })}
-      onFinish={(score,total) => { setProgress((p)=>recordSimulation(p)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
+    return <Simulation progress={progress} onExit={() => setView({ name: 'home' })}
+      onFinish={(score,total,seenIds) => { setProgress((p)=>recordSeenQuestions(recordSimulation(p), seenIds)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(p,{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
 
@@ -727,41 +742,46 @@ export default function App() {
     >
       <SegmentedRing topic={topic} progress={progress} color={color} />
       <span className="topic-label">{topic.short}</span>
-      {topicTags[topic.id]?.audience === 'interview' && (
-        <span className="interview-only-label">interview only</span>
-      )}
+      <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} topic-audience`}>
+        {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+      </span>
       {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
     </button>
   );
 
-  const checkpointNode = (unit: Unit) => {
-    const checkpoint = progress.checkpoints[unit.id];
-    // Interview-only topics never gate a checkpoint, so adding them to a
-    // level cannot re-lock progress; a passed checkpoint stays passed.
+  const checkpointNode = (stage: PathStage) => {
+    const checkpoint = progress.checkpoints[stage.id];
+    const legacy = stage.legacyCheckpointId
+      ? progress.checkpoints[stage.legacyCheckpointId]
+      : undefined;
+    const passed = Boolean(checkpoint?.passed || legacy?.passed);
+    const best = Math.max(checkpoint?.best ?? 0, legacy?.best ?? 0);
+    const stageTopics = stage.topicIds
+      .map((id) => topicById.get(id))
+      .filter((t): t is Topic => Boolean(t));
+    // A passed checkpoint stays passed, including passes earned under
+    // the old level keys before paths existed.
     const unlocked =
-      Boolean(checkpoint?.passed) ||
-      topicsInUnit(unit.id)
-        .filter((t) => topicTags[t.id]?.audience !== 'interview')
-        .every((t) => isTopicComplete(progress, t));
+      passed || stageTopics.every((t) => isTopicComplete(progress, t));
     return (
       <button
         className={
-          checkpoint?.passed
+          passed
             ? 'checkpoint-node passed'
             : unlocked
               ? 'checkpoint-node available'
               : 'checkpoint-node locked'
         }
         disabled={!unlocked}
-        onClick={() => setView({ name: 'checkpoint', unitId: unit.id })}
+        onClick={() => setView({ name: 'checkpoint', mode: pathMode, stageId: stage.id })}
       >
         <span className="checkpoint-badge"><TrophyIcon /></span>
         <span>
-          {checkpoint?.passed
-            ? `Checkpoint passed (${checkpoint.best} best)`
+          {passed
+            ? `Checkpoint passed (${best} best)`
             : unlocked
-              ? 'Checkpoint: mixed quiz, this level plus older topics'
-              : 'Checkpoint unlocks when every topic in this level is complete'}
+              ? 'Checkpoint: mixed quiz across this stage'
+              : 'Checkpoint unlocks when every topic in this stage is complete'}
         </span>
       </button>
     );
@@ -892,8 +912,8 @@ export default function App() {
           <div className="path-toggle" role="tablist" aria-label="Learning path">
             {(
               [
-                ['all', 'All'],
                 ['interview', 'Interview Path'],
+                ['mft', 'MFT Path'],
               ] as [PathMode, string][]
             ).map(([mode, label]) => (
               <button
@@ -966,8 +986,11 @@ export default function App() {
                 {chunksPerDayForHours(todayPhase.hoursPerDay)[1]} chunks today
               </p>
             )}
-            {countdownLabel(progress) && (
+            {pathMode === 'mft' && countdownLabel(progress) && (
               <p className="mft-countdown">🗓 {countdownLabel(progress)}</p>
+            )}
+            {pathMode === 'interview' && interviewCountdownLabel(progress) && (
+              <p className="mft-countdown">🗓 {interviewCountdownLabel(progress)}</p>
             )}
           </div>
           <div className="dashboard-actions">
@@ -1054,20 +1077,39 @@ export default function App() {
         )}
 
         <div className="path-column">
-          {units.map((unit) => {
-            const unitTopics = topicsInUnit(unit.id).filter((t) =>
-              pathTopics.some((pt) => pt.id === t.id),
-            );
-            if (unitTopics.length === 0) return null;
+          <section className="path-intro" aria-label="About this path">
+            {pathMode === 'interview' ? (
+              <p className="lesson-text">
+                <strong>Interview Path:</strong> core structures and patterns
+                first, including interview-only topics the MFT does not name.
+                Progress is shared with the MFT Path, so green here is green
+                there. Set your interview date in Your plan.
+              </p>
+            ) : (
+              <p className="lesson-text">
+                <strong>MFT Path:</strong> every ETS category in test-weight
+                order, with Systems pulled earlier and ETS test craft up
+                front. Progress is shared with the Interview Path, so work
+                done there already counts here. Set your MFT date in Your plan.
+              </p>
+            )}
+            <p className="hint">
+              Chips mark every topic Interview only, MFT only, or Both.
+            </p>
+          </section>
+          {PATH_STAGES[pathMode].map((stage, stageIndex) => {
+            const stageTopics = stage.topicIds
+              .map((id) => topicById.get(id))
+              .filter((t): t is Topic => Boolean(t));
             return (
-              <section key={unit.id} className="unit">
-                <div className="unit-banner" style={{ background: unit.color }}>
-                  <h3>Level {unit.level}: {unit.title}</h3>
-                  <p>{unit.tagline}</p>
+              <section key={stage.id} className="unit">
+                <div className="unit-banner" style={{ background: stage.color }}>
+                  <h3>Stage {stageIndex + 1}: {stage.title}</h3>
+                  <p>{stage.tagline}</p>
                 </div>
                 <div className="path">
-                  {unitTopics.map((topic, i) => topicNode(topic, i, unit.color))}
-                  {pathMode === 'all' && checkpointNode(unit)}
+                  {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}
+                  {checkpointNode(stage)}
                 </div>
               </section>
             );
@@ -1234,11 +1276,11 @@ function MftCurriculum({
   // Path position: she learns in path order, so a least-covered category
   // early on is just later material. Only holes BEHIND her position, a
   // mostly-done path, or final-week triage earn gap advice.
-  const current = currentTopic(progress, topics);
-  const currentIndex = current ? topics.findIndex((t) => t.id === current.id) : topics.length;
-  const behindHoles: BehindHole[] = topics
+  const mftTopics = topicsForPath(topics, 'mft');
+  const current = currentTopic(progress, mftTopics);
+  const currentIndex = current ? mftTopics.findIndex((t) => t.id === current.id) : mftTopics.length;
+  const behindHoles: BehindHole[] = mftTopics
     .slice(0, currentIndex)
-    .filter((t) => topicTags[t.id]?.audience !== 'interview')
     .flatMap((t): BehindHole[] => {
       const tp = progress.topics[t.id];
       if (tp?.shaky) return [{ topicTitle: t.short, category: topicTags[t.id].ets, kind: 'shaky' }];
@@ -1262,8 +1304,9 @@ function MftCurriculum({
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>MFT Curriculum</h2>
       <p className="lesson-text">
-        Coverage map, heaviest category first. Learn on the path; use this
-        as a checklist near the test. {totalBanked} of {totalTopics} topics banked.
+        Coverage map, heaviest category first. Learn on the MFT Path; use
+        this as a checklist near the test. Interview-only topics are not
+        MFT material and never appear here. {totalBanked} of {totalTopics} topics banked.
       </p>
       <p className="banner weakest-category">{advice.message}</p>
       <div className="mft-curriculum">
@@ -1296,6 +1339,9 @@ function MftCurriculum({
                   <button key={topic.id} className={bankedTopic ? 'chunk-row done' : 'chunk-row'} onClick={() => onTopic(topic.id)}>
                     <span className="chunk-check">{bankedTopic ? '✓' : done > 0 ? '◐' : '○'}</span>
                     <span>{topic.title}</span>
+                    <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} chunk-audience`}>
+                      {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+                    </span>
                     <span className="chunk-kind">{done}/{topic.chunks.length} chunks</span>
                   </button>
                 );
@@ -1367,14 +1413,16 @@ function ReviewDeck({
 }
 
 function Checkpoint({
-  unit,
+  stage,
+  stageIndex,
   attempt = 0,
   onExit,
   onFinish,
   onWrong,
   flags,
 }: {
-  unit: Unit;
+  stage: PathStage;
+  stageIndex: number;
   attempt?: number;
   flags?: FlagHandlers;
   onExit: () => void;
@@ -1383,14 +1431,17 @@ function Checkpoint({
 }) {
   const questions = useMemo(
     () =>
-      unit.checkpointTopicIds.flatMap((id) => {
-        const topic = topicById.get(id);
-        if (!topic || topic.questions.length === 0) return [];
-        const q = topic.questions[attempt % topic.questions.length];
-        const shuffled = shuffleChoices(q.choices, q.answer, `${unit.id}-${attempt}-${q.q}`);
-        return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
-      }),
-    [unit, attempt],
+      stage.topicIds
+        .filter((_, i) => stage.topicIds.length <= 10 || i % Math.ceil(stage.topicIds.length / 10) === 0)
+        .slice(0, 10)
+        .flatMap((id) => {
+          const topic = topicById.get(id);
+          if (!topic || topic.questions.length === 0) return [];
+          const q = topic.questions[attempt % topic.questions.length];
+          const shuffled = shuffleChoices(q.choices, q.answer, `${stage.id}-${attempt}-${q.q}`);
+          return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
+        }),
+    [stage, attempt],
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -1401,7 +1452,7 @@ function Checkpoint({
     return (
       <main className="page">
         <button className="link-button" onClick={onExit}>← Home</button>
-        <p className="lesson-text">No checkpoint questions available for this level yet.</p>
+        <p className="lesson-text">No checkpoint questions available for this stage yet.</p>
       </main>
     );
   }
@@ -1409,7 +1460,7 @@ function Checkpoint({
   return (
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
-      <h2>Level {unit.level} checkpoint</h2>
+      <h2>Stage {stageIndex + 1} checkpoint: {stage.title}</h2>
       <p className="hint">Question {index + 1} of {questions.length} · {topic.short} · score {score}</p>
       {flags && (
         <ComeBackFlag
@@ -1856,21 +1907,24 @@ function TwoMinuteSheet({ progress, onExit, onTopic }: {
   );
 }
 
-function Simulation({ onExit, onFinish, onWrong }: {
+function Simulation({ progress, onExit, onFinish, onWrong }: {
+  progress: Progress;
   onExit: () => void;
-  onFinish: (score: number, total: number) => void;
+  onFinish: (score: number, total: number, seenIds: string[]) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
 }) {
   const [started, setStarted] = useState(false);
   const [result, setResult] = useState<{ score: number; total: number; byCategory?: Record<string, { right: number; total: number }> } | null>(null);
   const items = useMemo(() => {
-    const pool = topics.filter((t) => topicTags[t.id]?.audience !== 'interview')
-      .flatMap((topic) => topic.questions.map((q) => ({ topic, q })));
-    return seededShuffle(pool, `simulation-${todayISO()}`).slice(0, 66).map(({ topic, q }) => {
-      const shuffled = shuffleChoices(q.choices, q.answer, `sim-${q.q}`);
-      return { topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } };
+    const seed = `simulation-${todayISO()}-${(progress.seenQuestionIds ?? []).length}`;
+    return buildSimulation(topics, progress, seed).map(({ topic, question }) => {
+      const shuffled = shuffleChoices(question.choices, question.answer, `sim-${question.q}`);
+      return { topic, question: { ...question, choices: shuffled.choices, answer: shuffled.answer } };
     });
+    // Dealt once on entry; progress changes during the run must not redeal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const quotas = simulationQuotas();
   if (result) return (
     <main className="page">
       <h2>Simulation result</h2>
@@ -1878,14 +1932,22 @@ function Simulation({ onExit, onFinish, onWrong }: {
       {result.byCategory && Object.entries(result.byCategory).map(([cat, v]) => (
         <p key={cat} className="lesson-text">{cat}: {v.right} of {v.total}</p>
       ))}
-      <button className="primary" onClick={() => onFinish(result.score, result.total)}>Back home</button>
+      <button className="primary" onClick={() => onFinish(result.score, result.total, items.map((i) => questionId(i.topic.id, i.question.q)))}>Back home</button>
     </main>
   );
   if (!started) return (
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>MFT simulation</h2>
-      <p className="lesson-text">Sixty-six mixed questions in two hours, drawn from MFT material only, choices shuffled, explanations held until the end. Pacing is part of the test, so practice it like the test.</p>
+      <p className="lesson-text">
+        Sixty-six questions in two hours, weighted like the real test
+        (Programming {quotas.Programming}, Systems {quotas.Systems},
+        Algorithms {quotas['Algorithms & Complexity']}, Discrete{' '}
+        {quotas['Discrete Structures']}, and the three light categories),
+        drawn from MFT material only and preferring questions you have
+        not seen. Choices are shuffled and explanations wait until the
+        end. Only correct answers score, so never leave a blank.
+      </p>
       <button className="primary" onClick={() => setStarted(true)}>Start timed simulation</button>
     </main>
   );
@@ -1948,6 +2010,7 @@ function YourPlan({
   progress,
   onExit,
   onSetDate,
+  onSetInterviewDate,
   onSetEffort,
   onApplyPlan,
   onClearPlan,
@@ -1955,12 +2018,14 @@ function YourPlan({
   progress: Progress;
   onExit: () => void;
   onSetDate: (date: string | null) => void;
+  onSetInterviewDate: (date: string | null) => void;
   onSetEffort: (hours: number) => void;
   onApplyPlan: (phases: PlanPhase[], explanation: string) => void;
   onClearPlan: () => void;
 }) {
   const plan = planAnalytics(progress, topics);
   const [date, setDate] = useState(progress.mftDate ?? '');
+  const [interviewDate, setInterviewDateInput] = useState(progress.interviewDate ?? '');
   const [note, setNote] = useState('');
   const [proposal, setProposal] = useState<PlanProposal | null>(null);
   const [asking, setAsking] = useState(false);
@@ -1973,6 +2038,9 @@ function YourPlan({
     0,
   );
   const interviewTotal = interviewTopics.reduce((n, t) => n + t.chunks.length, 0);
+  const mftTopics = topicsForPath(topics, 'mft');
+  const mftDone = mftTopics.reduce((n, t) => n + chunksDoneCount(progress, t), 0);
+  const mftTotal = mftTopics.reduce((n, t) => n + t.chunks.length, 0);
   const groups = mftCurriculum(topics).map((group) => {
     const chunksTotal = group.topics.reduce((n, t) => n + t.chunks.length, 0);
     const chunksDone = group.topics.reduce(
@@ -2132,6 +2200,43 @@ function YourPlan({
         </div>
       </section>
 
+      <section className="plan-card" aria-label="Interview date">
+        <div className="plan-date-row">
+          <div className="plan-date-copy">
+            <h3>Interview date</h3>
+            <p className="hint">
+              {progress.interviewDate
+                ? `🗓 ${formatMftDate(progress.interviewDate)} · shown as a countdown on the Interview Path`
+                : 'No date set. Add one to see a countdown on the Interview Path.'}
+            </p>
+          </div>
+          <div className="plan-date-controls">
+            <input
+              type="date"
+              className="mft-date-input"
+              aria-label="Planned interview date"
+              value={interviewDate}
+              onChange={(e) => setInterviewDateInput(e.target.value)}
+            />
+            <button
+              className="primary mft-setup-save"
+              disabled={!interviewDate || interviewDate === progress.interviewDate}
+              onClick={() => onSetInterviewDate(interviewDate)}
+            >
+              Save
+            </button>
+            {progress.interviewDate && (
+              <button
+                className="link-button plan-clear-date"
+                onClick={() => { setInterviewDateInput(''); onSetInterviewDate(null); }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
       <section className="plan-card" aria-label="Personalize with AI">
         <h3>Personalize with AI <span className="plan-optional">optional</span></h3>
         {plan.personalized && !proposal && !editing ? (
@@ -2262,7 +2367,7 @@ function YourPlan({
             <AnswerBox
               value={note}
               onChange={setNote}
-              placeholder="For example: lighter until Dec 29, heavier Dec 29 to Jan 4, stay heavy before the MFT…"
+              placeholder="For example: lighter until my final, heavier before my interview, stay heavy before the MFT…"
               micLabel="🎤 Describe it out loud"
               hint="Type or talk. Dates and events help."
             />
@@ -2314,6 +2419,10 @@ function YourPlan({
           <div className="plan-standing-row">
             <span>Interview Path</span>
             <strong>{interviewDone}/{interviewTotal} chunks</strong>
+          </div>
+          <div className="plan-standing-row">
+            <span>MFT Path</span>
+            <strong>{mftDone}/{mftTotal} chunks</strong>
           </div>
           <div className="plan-standing-row">
             <span>MFT-only ahead</span>

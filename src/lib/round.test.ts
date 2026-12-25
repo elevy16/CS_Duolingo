@@ -12,7 +12,7 @@ import {
 
 describe('two-minute versions', () => {
   it('covers every topic with a real elevator explanation', () => {
-    expect(topics).toHaveLength(43);
+    expect(topics).toHaveLength(52);
     for (const topic of topics) {
       const text = twoMinuteVersions[topic.id];
       expect(text, topic.id).toBeTruthy();
@@ -20,7 +20,7 @@ describe('two-minute versions', () => {
       expect(words, topic.id).toBeGreaterThanOrEqual(70);
       expect(words, topic.id).toBeLessThanOrEqual(170);
     }
-    expect(Object.keys(twoMinuteVersions)).toHaveLength(43);
+    expect(Object.keys(twoMinuteVersions)).toHaveLength(52);
   });
 });
 

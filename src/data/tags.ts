@@ -59,6 +59,15 @@ export const topicTags: Record<string, TopicTags> = {
   // they never appear in the MFT curriculum map.
   'two-pointers-sliding-window': { ets: 'Algorithms & Complexity', audience: 'interview' },
   'dynamic-programming': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'binary-search-patterns': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'prefix-sums': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  intervals: { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'heap-top-k': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'graph-traversal-patterns': { ets: 'Algorithms & Complexity', audience: 'interview' },
+  'bit-basics': { ets: 'Programming', audience: 'interview' },
+  'logic-estimation': { ets: 'Discrete Structures', audience: 'interview' },
+  'system-design-basics': { ets: 'Software Engineering', audience: 'interview' },
+  'ets-test-craft': { ets: 'Programming', audience: 'mft' },
   // Level 3 — programming and OOP.
   polymorphism: { ets: 'Programming', audience: 'both' },
   'oop-pillars': { ets: 'Programming', audience: 'both' },
@@ -93,20 +102,95 @@ export const topicTags: Record<string, TopicTags> = {
   'hci-graphics-ethics': { ets: 'Other', audience: 'mft' },
 };
 
-export type PathMode = 'all' | 'interview';
+export type PathMode = 'interview' | 'mft';
+
+export interface PathStage {
+  id: string;
+  title: string;
+  tagline: string;
+  color: string;
+  topicIds: string[];
+  /** Pre-paths checkpoint key whose pass still counts for this stage. */
+  legacyCheckpointId?: string;
+}
+
+const PALETTE = ['#7c3aed', '#c2187a', '#d92b4f', '#12805c', '#1273b8', '#4263eb'];
+const stage = (
+  id: string,
+  title: string,
+  tagline: string,
+  colorIndex: number,
+  topicIds: string[],
+  legacyCheckpointId?: string,
+): PathStage => ({ id, title, tagline, color: PALETTE[colorIndex % PALETTE.length], topicIds, legacyCheckpointId });
 
 /**
- * Topics visible on a learning path, in dependency (learning) order.
- * There are two real learning orders: All (everything, including MFT-only
- * topics) and Interview Path (interview core only). Test-weight order is
- * not a way to learn, so the MFT view is a progress map, not a path —
- * see mftCurriculum below. Progress is shared across paths.
+ * Two named paths over one shared progress store. The same topic green
+ * on one path is green on the other, because progress is keyed by
+ * topic and chunk id, never by path. What differs is order and
+ * emphasis: Interview puts the core structures and patterns first and
+ * adds interview-only pattern topics; MFT orders by ETS weight while
+ * keeping prerequisites sensible, pulls Systems earlier than the old
+ * level order did, and includes ETS test craft. Every topic is
+ * notated Interview only, MFT only, or Both wherever it appears.
  */
+export const PATH_STAGES: Record<PathMode, PathStage[]> = {
+  interview: [
+    stage('interview-core', 'Core Structures', 'The structures every interview reaches for first, and how to talk about their costs.', 0, [
+      'hash-map', 'big-o', 'linked-list', 'stacks-queues', 'trees', 'tree-traversals', 'graphs', 'advanced-data-structures',
+    ], 'storage'),
+    stage('interview-algorithms', 'Algorithms That Come Up', 'Search, sort, and the one-pass patterns that replace brute force.', 1, [
+      'recursion', 'binary-search', 'binary-search-patterns', 'sorting', 'two-pointers-sliding-window', 'prefix-sums', 'intervals',
+    ], 'algorithms'),
+    stage('interview-patterns', 'Patterns in Practice', 'Recognizing the costume: grids, top-K, strategies, and bits.', 2, [
+      'graph-traversal-patterns', 'heap-top-k', 'algorithm-strategies', 'graph-algorithms', 'dynamic-programming', 'bit-basics',
+    ]),
+    stage('interview-talking', 'Talking Like an Engineer', 'Language, objects, memory, and thinking out loud with structure.', 3, [
+      'programming-fundamentals', 'strings', 'pseudocode', 'oop-pillars', 'polymorphism', 'memory', 'logic-estimation',
+    ], 'programming'),
+    stage('interview-systems', 'Systems You Will Be Asked About', 'Data, APIs, operating systems, and a first design sketch.', 4, [
+      'sql', 'web-apis', 'processes-threads', 'operating-systems', 'networking', 'databases-deep',
+      'software-engineering', 'data-representation', 'concurrency-and-scheduling', 'security-basics', 'system-design-basics',
+    ], 'systems-web'),
+  ],
+  mft: [
+    stage('mft-programming', 'Programming', 'The heaviest ETS category first: fundamentals, pseudocode, structures, objects, and test craft.', 0, [
+      'programming-fundamentals', 'pseudocode', 'ets-test-craft', 'strings', 'hash-map', 'linked-list',
+      'stacks-queues', 'recursion', 'oop-pillars', 'polymorphism', 'memory', 'programming-languages',
+    ], 'programming'),
+    stage('mft-systems', 'Systems', 'Second-heaviest category, pulled earlier: bits, architecture, operating systems, networks.', 1, [
+      'data-representation', 'digital-logic', 'architecture', 'processes-threads', 'operating-systems',
+      'concurrency-and-scheduling', 'networking', 'distributed-systems',
+    ], 'systems-web'),
+    stage('mft-algorithms', 'Algorithms and Complexity', 'Costs, search, sorting, traversals, strategies, and the theory behind them.', 2, [
+      'big-o', 'binary-search', 'sorting', 'tree-traversals', 'advanced-data-structures',
+      'algorithm-strategies', 'graph-algorithms', 'complexity-classes', 'automata',
+    ], 'algorithms'),
+    stage('mft-discrete', 'Discrete Structures', 'Logic, counting, proofs, trees, and graphs: the mathematical backbone.', 3, [
+      'logic-sets', 'discrete-math', 'relations-and-proofs', 'probability-and-number-theory', 'trees', 'graphs',
+    ], 'storage'),
+    stage('mft-rest', 'Software Engineering, Data, and Other', 'The lighter categories, finished properly: process, databases, security, and society.', 4, [
+      'software-engineering', 'sql', 'databases-deep', 'web-apis', 'security-basics', 'intelligent-systems', 'hci-graphics-ethics',
+    ], 'mft-coverage'),
+  ],
+};
+
+export const PATH_ORDER: Record<PathMode, string[]> = {
+  interview: PATH_STAGES.interview.flatMap((s) => s.topicIds),
+  mft: PATH_STAGES.mft.flatMap((s) => s.topicIds),
+};
+
+/** Topics on a path, in that path's learning order. Progress is shared. */
 export function topicsForPath(topics: Topic[], mode: PathMode): Topic[] {
-  if (mode === 'interview') {
-    return topics.filter((t) => topicTags[t.id]?.audience !== 'mft');
-  }
-  return topics;
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  return PATH_ORDER[mode].flatMap((id) => {
+    const topic = byId.get(id);
+    return topic ? [topic] : [];
+  });
+}
+
+export function stageForTopic(mode: PathMode, topicId: string): PathStage | undefined {
+  return PATH_STAGES[mode].find((s) => s.topicIds.includes(topicId));
 }
 
 export interface MftCategoryGroup {
@@ -137,6 +221,6 @@ export function audienceLabel(audience: Audience): string {
   return audience === 'interview'
     ? 'Interview only'
     : audience === 'mft'
-      ? 'MFT'
-      : 'Interview + MFT';
+      ? 'MFT only'
+      : 'Both';
 }

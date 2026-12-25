@@ -3296,7 +3296,7 @@
    ],
    "questions": [
     {
-     "q": "In ETS pseudocode, what does x \u2190 5 mean?",
+     "q": "In ETS pseudocode, what does x ← 5 mean?",
      "choices": [
       "x is less than 5",
       "Compare x with 5 and report which is bigger",
@@ -3304,7 +3304,7 @@
       "Store 5 in the variable x"
      ],
      "answer": 3,
-     "explanation": "In plain English: `x \u2190 5` reads as store 5 in the variable x. The arrow points from the value into the box, which is why it is called **assignment**. It is the pseudocode way of writing what many languages write as `x = 5`. It does not compare x with 5, and it says nothing about which is bigger."
+     "explanation": "In plain English: `x ← 5` reads as store 5 in the variable x. The arrow points from the value into the box, which is why it is called **assignment**. It is the pseudocode way of writing what many languages write as `x = 5`. It does not compare x with 5, and it says nothing about which is bigger."
     },
     {
      "q": "Total starts at 0, and a loop adds 1, then 2, then 3. What is total at the end?",
@@ -3360,7 +3360,7 @@
      "id": "learn-2",
      "kind": "learn",
      "title": "Arrows and assignments",
-     "body": "Think of a labeled box, because pseudocode uses an arrow to say what goes into it. A **variable** is that named box that holds a value.\n\nThe arrow is **assignment**, which means store this value in that variable. So `total \u2190 0` means store 0 in `total`, the job many languages write with an equals sign.\n\n```\ntotal \u2190 0\nfor i from 1 to 4: add i to total\n```\n\nRead the second line in plain English too: `for i from 1 to 4` means repeat with i taking the values 1, then 2, then 3, then 4, and each pass adds the current i into total.\n\nTrace it, updating `total` each pass: adding 1, 2, 3, then 4 makes it 1, 3, 6, then 10, so the final total is 10.\n\n**So remember:** the arrow stores a value in a variable, and tracing this loop gives total values of 1 then 3 then 6 then 10."
+     "body": "Think of a labeled box, because pseudocode uses an arrow to say what goes into it. A **variable** is that named box that holds a value.\n\nThe arrow is **assignment**, which means store this value in that variable. So `total ← 0` means store 0 in `total`, the job many languages write with an equals sign.\n\n```\ntotal ← 0\nfor i from 1 to 4: add i to total\n```\n\nRead the second line in plain English too: `for i from 1 to 4` means repeat with i taking the values 1, then 2, then 3, then 4, and each pass adds the current i into total.\n\nTrace it, updating `total` each pass: adding 1, 2, 3, then 4 makes it 1, 3, 6, then 10, so the final total is 10.\n\n**So remember:** the arrow stores a value in a variable, and tracing this loop gives total values of 1 then 3 then 6 then 10."
     },
     {
      "id": "learn-3",
@@ -7565,6 +7565,1605 @@
     "review": [
      "closest surface wins",
      "depth buffer"
+    ]
+   }
+  },
+  {
+   "id": "binary-search-patterns",
+   "unit": "algorithms",
+   "title": "Binary Search Patterns",
+   "short": "Binary Search Patterns",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "Binary search patterns reuse one idea: when a yes-or-no check flips from false to true exactly once as a value grows, you can binary search the boundary instead of scanning every option. The sorted array is only the simplest case. Rotated arrays, first or last occurrence, and searching an answer space all work because half the remaining candidates can be discarded safely after one check.",
+   "story": "Interviewers rarely stop at finding a number in a sorted list. They rotate the list, ask for the first position, or hide the sorted space inside a feasibility question like the smallest speed that finishes on time. Recognizing the hidden boundary is the skill being tested.",
+   "example": "To find the smallest ship capacity that delivers packages in order within five days, test a middle capacity. If it works, try smaller; if not, go bigger. The check flips once, so binary search finds the boundary in logarithmic checks.",
+   "why": "This is an interview-only topic. The MFT tests binary search itself, while interviews test whether you can spot the same boundary idea in rotated data and answer spaces. Naming the monotonic check out loud is most of the credit.",
+   "keyPoints": [
+    "A monotonic check flips from false to true exactly once, so its boundary can be binary searched",
+    "First and last occurrence need searching for a boundary, not stopping at any match",
+    "In a rotated sorted array, one half is always sorted, and that tells you which half can hold the target",
+    "Searching an answer space means binary searching a value like speed or capacity, with a feasibility check",
+    "Each check discards half the candidates, so the number of checks is logarithmic"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. What makes a problem binary-searchable even when there is no sorted array, and how do you handle a rotated array?",
+   "interviewQuestion": "Given packages that must ship in order within a fixed number of days, how would you find the smallest ship capacity, and why is binary search valid there?",
+   "reviewQuestion": "Quick review, in full sentences. A check is false for small values and true for all larger values. What are you searching for, and how fast is it?",
+   "cards": [
+    {
+     "front": "Monotonic check",
+     "back": "A yes-or-no check that flips from false to true exactly once as the value grows."
+    },
+    {
+     "front": "Search the boundary",
+     "back": "Find where the check flips, instead of stopping at any matching element."
+    },
+    {
+     "front": "Rotated sorted array",
+     "back": "A sorted array cut at one point and rejoined, so one half is always sorted."
+    },
+    {
+     "front": "Answer-space search",
+     "back": "Binary searching a value like speed or capacity using a feasibility check."
+    },
+    {
+     "front": "Feasibility check",
+     "back": "A test of whether a candidate value works, used to decide which half to keep."
+    },
+    {
+     "front": "Why it is fast",
+     "back": "Each check discards half the candidates, so checks grow logarithmically."
+    }
+   ],
+   "questions": [
+    {
+     "q": "A check is false for capacities under 40 and true for 40 and above. What does binary search find here?",
+     "choices": [
+      "The largest false capacity",
+      "The boundary, 40, the smallest capacity that works",
+      "Every capacity that works",
+      "Nothing, because there is no literal array to search"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, the check flips exactly once, from false to true at 40. Binary search hunts that flip point, which is the smallest value that works. No literal array is needed, only a monotonic check."
+    },
+    {
+     "q": "In a rotated sorted array, why can you always discard half?",
+     "choices": [
+      "Both halves are sorted",
+      "One half is always sorted, so you can tell whether the target can be inside it",
+      "The pivot is always in the middle",
+      "Rotation preserves the original indexes of every element"
+     ],
+     "answer": 1,
+     "explanation": "Rotation cuts a sorted array once, so at least one side of the midpoint is a clean sorted run. If the target fits that run's range you search there, otherwise it must be in the other half."
+    },
+    {
+     "q": "Finding the first occurrence of a value in a sorted array with duplicates requires what change?",
+     "choices": [
+      "Stop at the first match you land on and report that position",
+      "When you match, keep searching left for an earlier occurrence",
+      "Use a hash map instead",
+      "Search from both ends"
+     ],
+     "answer": 1,
+     "explanation": "Landing on a match only proves the value exists. The first occurrence is a boundary, so on a match you record it and continue searching the left half."
+    },
+    {
+     "q": "A feasibility check for a candidate speed costs O(n). Binary searching speeds up to a million costs about what?",
+     "choices": [
+      "O(n)",
+      "O(n log n)",
+      "O(log n)",
+      "O(1)"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, there are about twenty checks because each halves the speed range, and each check scans n items. Twenty scans of n is O(n log n) in the range size."
+    }
+   ],
+   "spot": {
+    "options": [
+     "A monotonic check flips from false to true exactly once, so its boundary can be binary searched.",
+     "In a rotated sorted array, one half is always sorted.",
+     "Binary search only works on a literal sorted array, never on a range of possible answers."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Answer-space search binary searches speeds, capacities, and times whenever a feasibility check is monotonic. The sorted thing is the pattern of true and false answers, not stored data."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "The hidden boundary",
+     "body": "A row of lockers is either all locked then all open, with one flip somewhere. **Binary search patterns** means finding where a **monotonic check** flips from false to true exactly once. The check is monotonic when bigger values never flip back.\n\nA sorted array is just one case. The real requirement is that one check lets you **discard half** the candidates safely. That is why the search stays logarithmic.\n\n**So remember:** binary search needs a monotonic check that flips once, so each check can discard half.",
+     "predict": "Before reading: a row of doors is locked, then open, with one changeover. How few doors must you test to find it?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Rotated arrays and boundaries",
+     "body": "A sorted list was cut once and the pieces swapped, like a book opened in the middle. A **rotated sorted array** still has one half that is **always sorted**, and comparing the ends tells you which half that is.\n\nIf the target fits inside the sorted half, search there. Otherwise it must live in the other half. For duplicates, the first occurrence is a **boundary**, so a match means keep searching left.\n\n**So remember:** in a rotated array one half is always sorted, and first occurrence means searching for a boundary.",
+     "predict": "Before reading: a sorted list is cut once and rejoined. What part of it is still guaranteed tidy?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Searching the answer space",
+     "body": "Sometimes the thing you want is a number, not an item. **Answer-space search** means binary searching a value like speed or capacity, while a **feasibility check** tests whether a candidate works.\n\nIf a middle capacity ships everything in time, smaller might too, so search left. If it fails, only bigger capacities can work, so search right. The check is monotonic, so about twenty checks cover a range of a million.\n\n**So remember:** answer-space search binary searches a value, and a feasibility check decides which half to keep.",
+     "predict": "Before reading: you need the slowest speed that still arrives on time. Why not test every speed?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "monotonic check flips once",
+     "discard half",
+     "rotated half is sorted",
+     "answer space with feasibility check"
+    ],
+    "interview": [
+     "feasibility check is monotonic",
+     "smallest capacity that works",
+     "logarithmic checks"
+    ],
+    "review": [
+     "boundary where check flips",
+     "logarithmic"
+    ]
+   }
+  },
+  {
+   "id": "prefix-sums",
+   "unit": "algorithms",
+   "title": "Prefix Sums and Range Queries",
+   "short": "Prefix Sums",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "A prefix sum array stores running totals, so the sum of any range becomes one subtraction instead of a fresh scan. Building it costs one pass, and after that every range-sum question is answered in constant time. The same idea with a hash map counts subarrays with a target sum, by remembering which running totals have been seen.",
+   "story": "Range questions look innocent until there are ten thousand of them. Interviewers use prefix sums to see whether you precompute once and answer many times, instead of rescanning the same data for every question.",
+   "example": "Daily sales are stored once as running totals. Sales from day 10 to day 20 equal the total through day 20 minus the total through day 9, with no loop over the days in between.",
+   "why": "This is an interview-only topic. Precompute once, answer in O(1) is a pattern interviews ask directly, and the hash map version is a classic subarray question.",
+   "keyPoints": [
+    "A prefix sum stores running totals, so a range sum is one subtraction",
+    "Building the prefix array costs O(n) once and each query then costs O(1)",
+    "Range sum from l to r is prefix[r+1] minus prefix[l] with a leading zero",
+    "Counting subarrays with target sum uses a hash map of seen running totals",
+    "Prefix sums need the data to stay fixed, because one update changes every later total"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. How does a running total turn a range sum into one subtraction, and how does a hash map extend that to counting subarrays?",
+   "interviewQuestion": "Given an array and many range-sum queries, how would you answer each query in constant time, and what breaks if the array keeps changing?",
+   "reviewQuestion": "Quick review, in full sentences. Running totals are 0, 3, 7, 12. What is the sum of the second and third elements, and why?",
+   "cards": [
+    {
+     "front": "Prefix sum",
+     "back": "A running total of everything up to a position."
+    },
+    {
+     "front": "Range sum by subtraction",
+     "back": "Total through the end minus total before the start."
+    },
+    {
+     "front": "Leading zero",
+     "back": "An extra zero at the front so ranges starting at index 0 need no special case."
+    },
+    {
+     "front": "Build once, query fast",
+     "back": "O(n) preprocessing, then O(1) per range question."
+    },
+    {
+     "front": "Subarray counting",
+     "back": "A hash map of seen running totals finds pairs that differ by the target."
+    },
+    {
+     "front": "When it breaks",
+     "back": "Updates change every later running total, so prefix sums suit fixed data."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Running totals with a leading zero are 0, 4, 9, 15, 22. What is the sum of elements at indexes 1 through 3?",
+     "choices": [
+      "13",
+      "18",
+      "11",
+      "22"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, the total through index 3 is 22 and the total before index 1 is 4. Subtracting gives 18, which is the sum of just that range. One subtraction replaces scanning the range."
+    },
+    {
+     "q": "Why does a leading zero help prefix sums?",
+     "choices": [
+      "It makes the array sorted",
+      "Ranges starting at index 0 use the same subtraction formula",
+      "It stores the array length",
+      "It prevents negative numbers from appearing in totals"
+     ],
+     "answer": 1,
+     "explanation": "With prefix[0] equal to 0, the sum from l to r is always prefix[r+1] minus prefix[l]. Without it, ranges starting at the first element need a special case."
+    },
+    {
+     "q": "Counting subarrays that sum to k uses a hash map of running totals because what?",
+     "choices": [
+      "Subarrays must be sorted before their sums can be counted",
+      "A subarray sums to k exactly when two running totals differ by k",
+      "Hash maps store ranges",
+      "It avoids negative numbers"
+     ],
+     "answer": 1,
+     "explanation": "If the running total now is S and an earlier running total was S minus k, everything between them sums to k. The hash map counts how many earlier totals match."
+    },
+    {
+     "q": "An array receives frequent point updates and range-sum queries. Why are plain prefix sums a poor fit?",
+     "choices": [
+      "Queries become O(n)",
+      "One update changes every running total after it",
+      "Prefix sums need sorted data before subtraction can work at all",
+      "Subtraction stops working"
+     ],
+     "answer": 1,
+     "explanation": "Each running total includes the changed element, so all later totals must be rebuilt. Fixed data is the assumption that makes prefix sums fast."
+    }
+   ],
+   "spot": {
+    "options": [
+     "A range sum is one subtraction of two running totals.",
+     "Building prefix sums costs one pass, then each query is O(1).",
+     "Updating one element only changes that element's own prefix sum."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Every running total after the changed element includes it, so one update invalidates the whole suffix. Prefix sums trade update speed for query speed."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Running totals answer ranges",
+     "body": "A shopkeeper writes the **running total** of sales at the end of each day. A **prefix sum** is exactly that: the total of everything up to a position, stored once.\n\nSales for any stretch are then **one subtraction**: total through the last day minus total before the first day. Building the totals costs one pass, and each question after that is constant time.\n\n**So remember:** a prefix sum stores running totals, so a range sum is one subtraction.",
+     "predict": "Before reading: a notebook lists total sales so far each day. How do you get one week's sales from two numbers?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "The leading zero trick",
+     "body": "Ranges starting at the very first element are awkward without a guard. A **leading zero** puts an extra 0 before the totals, so **prefix[r+1] minus prefix[l]** works for every range.\n\nHere prefix[i] means the sum of the first i elements. The sum from index l to r is the total of the first r+1 minus the total of the first l. One formula, no special cases.\n\n**So remember:** a leading zero makes prefix[r+1] minus prefix[l] work for every range.",
+     "predict": "Before reading: what goes wrong with a range that starts at the first element?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Counting subarrays with a hash map",
+     "body": "A subarray sums to k exactly when two **running totals differ by k**. So while scanning, keep a **hash map of seen running totals** and count how many earlier totals equal the current total minus k.\n\nEach match is one subarray ending here with sum k. Seed the map with total 0 seen once, for subarrays starting at the beginning. One pass replaces checking every subarray.\n\n**So remember:** counting subarrays uses a hash map of seen running totals that differ by k.",
+     "predict": "Before reading: if totals so far are 5 now and were 2 earlier, what did the stretch between them add up to?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "running totals",
+     "one subtraction",
+     "hash map of seen totals",
+     "differ by target"
+    ],
+    "interview": [
+     "precompute once",
+     "constant time queries",
+     "updates break it"
+    ],
+    "review": [
+     "subtract running totals",
+     "constant time"
+    ]
+   }
+  },
+  {
+   "id": "intervals",
+   "unit": "algorithms",
+   "title": "Intervals, Merging and Overlaps",
+   "short": "Intervals",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "An interval is a start and an end, like a meeting from 9 to 11. Interval problems become easy after sorting by start time, because then each new interval only needs comparing with the last one you kept. Merging overlaps, counting rooms, and removing the fewest intervals all follow from that one sort.",
+   "story": "Calendars are the classic interview setting because everyone understands meetings. The tested insight is sorting first, then making one calm pass, instead of comparing every pair of meetings with every other.",
+   "example": "Meetings 9 to 11 and 10 to 12 overlap, so they merge into 9 to 12. A later meeting 13 to 14 starts after 12, so it begins a new merged block.",
+   "why": "This is an interview-only topic. Sorting by start and sweeping once is a pattern interviews ask through calendars, bookings, and ranges.",
+   "keyPoints": [
+    "Sorting intervals by start time makes one pass enough",
+    "Two intervals overlap when the next start is before the current end",
+    "Merging keeps the earlier start and the later end",
+    "Meeting rooms needed equals the maximum number overlapping at once",
+    "Touching endpoints, like 9 to 11 and 11 to 12, may or may not count as overlap, so ask"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. Why does sorting by start time make merging intervals a single pass?",
+   "interviewQuestion": "Given a list of meetings, how would you merge overlapping ones, and how would you find how many rooms are needed?",
+   "reviewQuestion": "Quick review, in full sentences. Intervals are 1 to 4 and 3 to 6. Do they merge, and into what?",
+   "cards": [
+    {
+     "front": "Interval",
+     "back": "A start and an end, like a meeting from 9 to 11."
+    },
+    {
+     "front": "Sort by start",
+     "back": "Ordering intervals by start time so one pass is enough."
+    },
+    {
+     "front": "Overlap test",
+     "back": "The next start is before the current end."
+    },
+    {
+     "front": "Merged interval",
+     "back": "Earlier start, later end."
+    },
+    {
+     "front": "Rooms needed",
+     "back": "The maximum number of intervals overlapping at one moment."
+    },
+    {
+     "front": "Touching endpoints",
+     "back": "One ends exactly when another starts; ask whether that counts as overlap."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Intervals 1 to 4, 3 to 6, and 8 to 9 merge into what?",
+     "choices": [
+      "Sorting removes overlaps before the sweep even begins",
+      "1 to 9",
+      "1 to 4, 3 to 6, 8 to 9",
+      "3 to 9"
+     ],
+     "answer": 0,
+     "explanation": "In plain English, 3 starts before 4 ends, so the first two merge to 1 to 6. The third starts at 8, after 6, so it stays separate."
+    },
+    {
+     "q": "Why sort intervals by start time before merging?",
+     "choices": [
+      "Sorting removes overlaps",
+      "Each interval then only needs comparing with the last kept one",
+      "Ends become sorted too",
+      "It makes intervals shorter"
+     ],
+     "answer": 1,
+     "explanation": "After sorting by start, any overlap with earlier intervals must involve the last merged block. That turns pairwise checking into one pass."
+    },
+    {
+     "q": "Meetings run 9 to 10, 9 to 11, and 10 to 12. How many rooms are needed at minimum?",
+     "choices": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "answer": 1,
+     "explanation": "At 9:30 two meetings overlap, and the 10 to 12 meeting can reuse the room freed at 10 if touching endpoints are allowed. Maximum simultaneous overlap is the room count."
+    },
+    {
+     "q": "Merging intervals costs what, dominated by which step?",
+     "choices": [
+      "O(n), the sweep",
+      "O(n log n), the sort",
+      "O(n squared), pairwise checks",
+      "O(1), the comparisons"
+     ],
+     "answer": 1,
+     "explanation": "The sweep is linear, but sorting by start costs O(n log n). The sort dominates the total."
+    }
+   ],
+   "spot": {
+    "options": [
+     "Sorting by start time makes merging a single pass.",
+     "Overlapping intervals merge to the earlier start and later end.",
+     "Rooms needed equals the total number of meetings."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Rooms needed equals the maximum number of meetings overlapping at one moment, because a room frees up when a meeting ends."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Sort first, then sweep",
+     "body": "Meetings pinned to a board in random order are hard to reason about. An **interval** is a start and an end, and **sorting by start time** lines them up so overlaps become neighbors.\n\nThen one sweep is enough. Each new interval only needs comparing with the **last kept block**, because anything earlier already ended before that block started.\n\n**So remember:** sorting by start time makes interval problems a single sweep.",
+     "predict": "Before reading: why is a shuffled pile of meeting cards harder than a sorted one?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Merging overlaps",
+     "body": "Two intervals **overlap** when the next start is **before the current end**. Merging them keeps the **earlier start and the later end**, one bigger block.\n\nIf the next start is at or after the current end, the block is finished and a new one begins. Touching endpoints are a judgment call, so in an interview, ask whether 11 to 12 overlaps 9 to 11.\n\n**So remember:** overlap means next start before current end, and merging keeps earlier start and later end.",
+     "predict": "Before reading: meetings 9 to 11 and 10 to 12, what single block covers both?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Rooms and maximum overlap",
+     "body": "How many rooms do meetings need? Exactly the **maximum number overlapping at once**, because that moment needs that many rooms and every other moment needs fewer.\n\nA sweep line counts starts as plus one and ends as minus one in time order. The highest count reached is the answer. Sorting dominates the cost at O(n log n).\n\n**So remember:** rooms needed equals the maximum number overlapping at once.",
+     "predict": "Before reading: three meetings, never more than two at the same time. How many rooms?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "sort by start",
+     "compare with last kept",
+     "overlap test",
+     "maximum overlap is rooms"
+    ],
+    "interview": [
+     "sort then sweep",
+     "merge earlier start later end",
+     "ask about touching endpoints"
+    ],
+    "review": [
+     "overlap merges",
+     "earlier start later end"
+    ]
+   }
+  },
+  {
+   "id": "heap-top-k",
+   "unit": "algorithms",
+   "title": "Heaps and Top-K Patterns",
+   "short": "Heaps and Top-K",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "A heap keeps the smallest or largest item ready at the top without fully sorting everything. For top-K problems, keep a heap of size K holding the best K seen so far, with the weakest of them on top ready to be evicted. That turns finding the K largest of a huge stream into one pass with tiny memory.",
+   "story": "Sorting a million items to keep ten is the waste interviewers want you to notice. Top-K with a bounded heap is the standard answer, and explaining which heap direction to use is the part people fumble.",
+   "example": "To keep the 3 largest scores from a stream, hold them in a min-heap. When a bigger score arrives, evict the smallest of the three, which sits on top.",
+   "why": "This is an interview-only topic. Heaps appear on the MFT as a data structure, but the bounded top-K pattern is interview craft.",
+   "keyPoints": [
+    "A heap keeps the extreme item on top without full sorting",
+    "Top-K largest uses a min-heap of size K, evicting the weakest kept item",
+    "Top-K smallest uses a max-heap of size K",
+    "Each item costs O(log K), so the pass is O(n log K) with O(K) memory",
+    "A heap beats sorting when K is much smaller than n or data streams"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. For the K largest items, which heap do you keep, what size, and what gets evicted?",
+   "interviewQuestion": "How would you find the 10 largest values in a stream too big to store, and what does it cost?",
+   "reviewQuestion": "Quick review, in full sentences. You keep the 3 largest scores in a min-heap and a new score beats the top. What happens?",
+   "cards": [
+    {
+     "front": "Heap",
+     "back": "A structure keeping the smallest or largest item ready on top."
+    },
+    {
+     "front": "Top-K largest",
+     "back": "Keep a min-heap of size K; evict its top when something bigger arrives."
+    },
+    {
+     "front": "Top-K smallest",
+     "back": "Keep a max-heap of size K; evict its top when something smaller arrives."
+    },
+    {
+     "front": "Bounded memory",
+     "back": "Only K items are stored, however long the stream runs."
+    },
+    {
+     "front": "Cost",
+     "back": "O(n log K) time and O(K) memory."
+    },
+    {
+     "front": "Heap versus sort",
+     "back": "Sorting costs O(n log n) and stores everything; a heap wins when K is small."
+    }
+   ],
+   "questions": [
+    {
+     "q": "To find the 5 largest values in a stream, which structure do you keep?",
+     "choices": [
+      "A max-heap of all values",
+      "A min-heap of size 5 holding the best so far",
+      "A sorted array of everything, rebuilt as values arrive",
+      "A hash set of size 5"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, the min-heap top is the weakest of your current best five. Anything bigger evicts it, and anything smaller is ignored, so memory stays at five."
+    },
+    {
+     "q": "Top-K with a bounded heap costs what time for n items?",
+     "choices": [
+      "Min-heaps are faster than max-heaps at every operation",
+      "O(n log K)",
+      "O(K log n)",
+      "O(n squared)"
+     ],
+     "answer": 1,
+     "explanation": "Each item causes at most one heap operation on K elements, costing O(log K). Over n items that is O(n log K)."
+    },
+    {
+     "q": "Why is a min-heap right for largest-K, which feels backwards?",
+     "choices": [
+      "Use a heap of size n anyway, since heaps are always faster",
+      "The top is the easiest kept item to beat and evict",
+      "Max-heaps cannot evict",
+      "It sorts the answer"
+     ],
+     "answer": 1,
+     "explanation": "You need quick access to the weakest survivor, because that is the one a new candidate must beat. A min-heap puts exactly that item on top."
+    },
+    {
+     "q": "K equals n, so you need everything sorted. What should you do?",
+     "choices": [
+      "Use a heap of size n anyway",
+      "Just sort, since the heap advantage disappears",
+      "Use two heaps",
+      "Use a hash map"
+     ],
+     "answer": 1,
+     "explanation": "When K is close to n, O(n log K) is basically O(n log n) with extra fuss. Sorting directly is simpler and as fast."
+    }
+   ],
+   "spot": {
+    "options": [
+     "A heap keeps the extreme item on top without sorting everything.",
+     "Top-K largest keeps a min-heap of size K.",
+     "Top-K largest keeps a max-heap so the largest is always on top."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. For largest-K you must evict the weakest kept item, so a min-heap puts that item on top. A max-heap would hide the item you need to replace."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "The extreme on top",
+     "body": "A **heap** is a structure that keeps the **smallest or largest item on top**, ready to take, without sorting everything else. Inserting and removing the top each cost logarithmic time.\n\nThat partial order is the point. You pay only for knowing the extreme, not for a full ranking you will throw away.\n\n**So remember:** a heap keeps the extreme item on top without full sorting.",
+     "predict": "Before reading: why sort a whole deck if you only need the highest card?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Top-K with a bounded heap",
+     "body": "Keep the **K largest** seen so far in a **min-heap of size K**. Its top is the weakest survivor, the easiest one for a new item to beat.\n\nA bigger arrival **evicts the top** and takes its place. A smaller arrival is ignored. Memory never grows past K, however long the stream runs.\n\n**So remember:** top-K largest uses a min-heap of size K, evicting the weakest kept item.",
+     "predict": "Before reading: you may keep only three scores. Which kept score should a new score have to beat?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Cost and when sorting wins",
+     "body": "Each item costs one heap operation on K elements, so the pass is **O(n log K)** with **O(K) memory**. When K is tiny next to n, that crushes sorting everything.\n\nWhen K approaches n, the advantage vanishes and plain sorting is simpler. Streaming data, where items arrive once and cannot all be stored, is where the bounded heap is the only option.\n\n**So remember:** top-K costs O(n log K) with O(K) memory, and sorting wins when K nears n.",
+     "predict": "Before reading: keeping 10 of a million versus keeping 999,999 of a million, which needs a heap?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "extreme on top",
+     "min-heap of size K",
+     "evict weakest",
+     "log K per item"
+    ],
+    "interview": [
+     "bounded heap",
+     "stream friendly",
+     "sorting wasteful when K small"
+    ],
+    "review": [
+     "evict the top",
+     "keep K largest"
+    ]
+   }
+  },
+  {
+   "id": "graph-traversal-patterns",
+   "unit": "algorithms",
+   "title": "BFS and DFS Patterns",
+   "short": "BFS and DFS Patterns",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "Breadth-first search explores in rings using a queue, so the first time it reaches a node is by a shortest path in edges. Depth-first search dives down one path using a stack or recursion, which suits exploring whole regions and detecting cycles. Both need a visited set, and grids are graphs where each cell connects to its neighbors.",
+   "story": "Islands, shortest paths in grids, word ladders, and course prerequisites are all the same two traversals in costume. Interviewers check whether you recognize the costume and pick queue or stack on purpose.",
+   "example": "Counting islands in a grid means scanning cells, and each time land is found, flooding its whole connected region with DFS or BFS and marking it visited. Each flood is one island.",
+   "why": "This is an interview-only topic. Traversals are MFT material, but recognizing grids and states as graphs is interview pattern work.",
+   "keyPoints": [
+    "BFS uses a queue and explores in rings, giving shortest path in edges",
+    "DFS uses a stack or recursion and dives down one path first",
+    "A visited set prevents reprocessing and infinite loops",
+    "Grids are graphs: cells are nodes, neighbors are edges",
+    "Connected components are found by flooding each unvisited region once"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. When do you pick BFS over DFS, and why does every traversal need a visited set?",
+   "interviewQuestion": "How would you count islands in a grid, and how would you find the shortest path through a maze?",
+   "reviewQuestion": "Quick review, in full sentences. You need the fewest steps through a maze. Queue or stack, and why?",
+   "cards": [
+    {
+     "front": "BFS",
+     "back": "Queue-based exploration in rings; first arrival is a shortest path in edges."
+    },
+    {
+     "front": "DFS",
+     "back": "Stack or recursion diving down one path before backtracking."
+    },
+    {
+     "front": "Visited set",
+     "back": "Remembers processed nodes so nothing repeats or loops forever."
+    },
+    {
+     "front": "Grid as graph",
+     "back": "Cells are nodes and up, down, left, right are edges."
+    },
+    {
+     "front": "Connected component",
+     "back": "A region where everything reaches everything else; flood it once."
+    },
+    {
+     "front": "Shortest in edges",
+     "back": "BFS guarantees fewest edges; weighted graphs need Dijkstra instead."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Fewest steps through an unweighted maze calls for which traversal?",
+     "choices": [
+      "DFS, because it goes deep and finds exits sooner",
+      "BFS, because it explores in rings of distance",
+      "Either, they tie",
+      "Sorting the cells"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, BFS visits everything one step away, then two steps, so the first time it reaches the exit is by a shortest path. DFS may wander a long route first."
+    },
+    {
+     "q": "Counting islands in a grid works by what repeated move?",
+     "choices": [
+      "Sorting land cells by row and counting the groups that form",
+      "Finding unvisited land and flooding its whole connected region",
+      "Counting land cells and dividing",
+      "Checking corners only"
+     ],
+     "answer": 1,
+     "explanation": "Each flood covers exactly one connected region of land. The number of floods started equals the number of islands, and visited marks prevent recounting."
+    },
+    {
+     "q": "Why does graph traversal need a visited set when tree traversal does not?",
+     "choices": [
+      "Graphs are bigger, so traversal needs more memory",
+      "Graphs have cycles, so nodes can be reached again",
+      "Trees have no edges",
+      "Visited sets speed up sorting"
+     ],
+     "answer": 1,
+     "explanation": "Cycles mean a node can be reached by many paths, and without remembering visits the search loops forever. Trees have exactly one path to each node."
+    },
+    {
+     "q": "BFS on a graph with weighted edges does not guarantee shortest path because what?",
+     "choices": [
+      "Queues are slow, so BFS cannot handle weighted edges well",
+      "Fewest edges is not the same as smallest total weight",
+      "Weights break visited sets",
+      "DFS is required"
+     ],
+     "answer": 1,
+     "explanation": "BFS minimizes the number of edges. A path with more edges can still have smaller total weight, which is what Dijkstra handles."
+    }
+   ],
+   "spot": {
+    "options": [
+     "BFS explores in rings and finds shortest paths in edges.",
+     "DFS dives down one path using a stack or recursion.",
+     "DFS guarantees the shortest path because it explores thoroughly."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. DFS commits to one path and may reach the target by a long route first. BFS explores by increasing distance, so first arrival is shortest in edges."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Rings versus dives",
+     "body": "**Breadth-first search** explores in **rings of distance** using a **queue**: everything one step away, then two steps, then three. First arrival is therefore a shortest path in edges.\n\n**Depth-first search** dives down **one path** using a stack or recursion, backtracking only at dead ends. It suits exploring whole regions rather than nearest things.\n\n**So remember:** BFS uses a queue in rings for shortest paths, and DFS dives down one path.",
+     "predict": "Before reading: ripples in a pond versus following one stream to its end, which finds the nearest shore?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Visited, or loop forever",
+     "body": "Graphs contain **cycles**, so a node can be reached again by another route. A **visited set** remembers processed nodes, and each node is handled once.\n\nMark visited when a node is **added to the queue**, not when it is removed. Marking late lets the same node be queued many times by different neighbors.\n\n**So remember:** a visited set prevents loops, and nodes are marked when added to the queue.",
+     "predict": "Before reading: a maze corridor loops back on itself. What must you remember to avoid walking forever?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Grids are graphs in costume",
+     "body": "A grid is a graph where **cells are nodes** and **neighbors are edges** up, down, left, and right. Islands are **connected components** of land cells.\n\nScan the grid, and each time unvisited land appears, flood its region with BFS or DFS and mark it visited. Floods started equals islands found, in time proportional to cells.\n\n**So remember:** grids are graphs, and islands are connected components flooded once each.",
+     "predict": "Before reading: a map of land and water, what makes two land squares part of the same island?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "BFS rings with queue",
+     "DFS dives with stack",
+     "visited set",
+     "grid is a graph"
+    ],
+    "interview": [
+     "shortest path means BFS",
+     "components by flooding",
+     "mark visited on enqueue"
+    ],
+    "review": [
+     "queue for fewest steps",
+     "rings of distance"
+    ]
+   }
+  },
+  {
+   "id": "bit-basics",
+   "unit": "programming",
+   "title": "Bit Manipulation Basics",
+   "short": "Bit Basics",
+   "mftCategory": "Programming",
+   "definition": "Bit manipulation works directly on the binary digits of integers using AND, OR, XOR, NOT, and shifts. XOR cancels pairs, since a value XOR itself is zero, which finds the one unpaired number in a list. Checking, setting, and clearing single bits are the other everyday moves, and they are all constant time.",
+   "story": "Bit questions look like tricks, but a small set of moves covers most of them. Interviewers use them to test precision with representation, and the XOR pair-cancel is a genuine classic.",
+   "example": "In a list where every number appears twice except one, XOR everything together. Pairs cancel to zero, and the survivor is the unpaired number, using no extra memory.",
+   "why": "This is an interview-only topic. Binary representation is MFT material, but XOR tricks and bit masks are interview pattern work.",
+   "keyPoints": [
+    "AND keeps bits set in both, OR keeps bits set in either, XOR keeps bits that differ",
+    "XOR with itself is zero, so pairs cancel and the unpaired value survives",
+    "Checking bit i uses a mask: n AND (1 shifted left i)",
+    "Setting a bit uses OR with a mask, clearing uses AND with the inverted mask",
+    "Shifting left by one doubles, shifting right by one halves, for nonnegative values"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. Why does XORing a whole list find the unpaired number, and how do you check one bit?",
+   "interviewQuestion": "Every number in an array appears twice except one. How do you find it in one pass with no extra memory?",
+   "reviewQuestion": "Quick review, in full sentences. What is 5 XOR 5, and what is 5 XOR 0?",
+   "cards": [
+    {
+     "front": "AND",
+     "back": "Keeps bits that are set in both numbers."
+    },
+    {
+     "front": "OR",
+     "back": "Keeps bits that are set in either number."
+    },
+    {
+     "front": "XOR",
+     "back": "Keeps bits that differ; a value XOR itself is zero."
+    },
+    {
+     "front": "Mask",
+     "back": "A value with one bit set, used to check, set, or clear that bit."
+    },
+    {
+     "front": "Shift left",
+     "back": "Moves bits left, doubling a nonnegative value per step."
+    },
+    {
+     "front": "Pair cancel",
+     "back": "XORing pairs gives zero, leaving the unpaired value."
+    }
+   ],
+   "questions": [
+    {
+     "q": "Every value appears twice except one. XORing all values gives what?",
+     "choices": [
+      "Zero",
+      "The unpaired value",
+      "The largest value",
+      "n shifted right by 8 places, then compared with zero"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, each pair XORs to zero and zero changes nothing. Only the unpaired value survives, in one pass with constant memory."
+    },
+    {
+     "q": "To check whether bit 3 of n is set, you compute what?",
+     "choices": [
+      "n OR 8",
+      "n AND 8, and see if it is nonzero",
+      "n XOR 8",
+      "n shifted right by 8"
+     ],
+     "answer": 1,
+     "explanation": "The mask 8 has only bit 3 set. AND keeps that bit only if n has it, so a nonzero result means the bit is set."
+    },
+    {
+     "q": "Clearing bit 2 of n uses which operation?",
+     "choices": [
+      "n OR 4",
+      "n AND the inverse of 4",
+      "n XOR 4 always",
+      "n plus 4"
+     ],
+     "answer": 1,
+     "explanation": "AND with a mask that has every bit set except bit 2 keeps all bits and forces bit 2 to zero. XOR would toggle instead of clear."
+    },
+    {
+     "q": "Shifting a nonnegative integer left by one does what?",
+     "choices": [
+      "Adds one",
+      "Doubles it",
+      "Halves it",
+      "Reverses its bits"
+     ],
+     "answer": 1,
+     "explanation": "Each bit moves to a place worth twice as much, so the value doubles. Shifting right by one halves it, dropping the remainder."
+    }
+   ],
+   "spot": {
+    "options": [
+     "XOR of a value with itself is zero.",
+     "A mask checks, sets, or clears a single bit.",
+     "OR with a mask clears a bit."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. OR with a mask sets a bit, because OR keeps bits set in either number. Clearing uses AND with the inverted mask."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Four small operations",
+     "body": "**AND** keeps bits set in **both** numbers, **OR** keeps bits set in **either**, and **XOR** keeps bits that **differ**. **NOT** flips every bit.\n\nThese act on each binary digit independently, in constant time. Most bit questions are just these four moves combined with a mask.\n\n**So remember:** AND needs both, OR needs either, and XOR keeps bits that differ.",
+     "predict": "Before reading: two switches, when is the light on for both, either, and exactly one?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "XOR cancels pairs",
+     "body": "A value **XOR itself is zero**, and XOR with zero changes nothing. So XORing a list where everything appears twice **cancels every pair**.\n\nThe **unpaired value survives** alone. One pass, constant memory, no hash set needed. Order does not matter, because XOR is commutative.\n\n**So remember:** XOR cancels pairs to zero, so the unpaired value survives.",
+     "predict": "Before reading: pairs of identical socks vanish when matched. What is left in the drawer?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Masks and shifts",
+     "body": "A **mask** has one bit set, like 8 for bit 3. **Checking** a bit uses AND with the mask, **setting** uses OR, and **clearing** uses AND with the inverted mask.\n\n**Shifting left** by one doubles a nonnegative value, and shifting right halves it. Masks plus shifts express most flag and permission logic.\n\n**So remember:** a mask checks with AND, sets with OR, and clears with AND inverted.",
+     "predict": "Before reading: one labeled switch on a panel, how do you test it without touching the others?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "AND OR XOR meanings",
+     "pairs cancel",
+     "mask check set clear"
+    ],
+    "interview": [
+     "one pass constant memory",
+     "XOR survivor"
+    ],
+    "review": [
+     "XOR itself zero",
+     "XOR with zero unchanged"
+    ]
+   }
+  },
+  {
+   "id": "logic-estimation",
+   "unit": "algorithms",
+   "title": "Logic and Estimation Questions",
+   "short": "Logic and Estimation",
+   "mftCategory": "Algorithms & Complexity",
+   "definition": "Logic and estimation questions test structured thinking out loud rather than a known algorithm. Estimation breaks an unknown quantity into factors you can guess, multiplies them, and sanity-checks the result. Logic puzzles yield to invariants, meaning things that never change, and to trying small cases before generalizing.",
+   "story": "Some interviewers, especially outside pure software roles, ask how many coffee shops a city needs or how to measure with two jugs. They are scoring your decomposition and your calm, not the final number.",
+   "example": "Estimating daily searches starts with population, then the share who search, then searches per person. Each factor is guessable, and the product lands in a defensible range.",
+   "why": "This is an interview-only topic. The MFT has no estimation questions, but thinking aloud in a structured way is interview craft worth practicing.",
+   "keyPoints": [
+    "Estimation decomposes an unknown into guessable factors, then multiplies",
+    "State assumptions out loud so the interviewer can follow and correct them",
+    "Sanity-check the result against something known before finishing",
+    "An invariant is a quantity or property that never changes during a process",
+    "Small cases reveal the pattern before you generalize a logic puzzle"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. How do you estimate something you do not know, and what is an invariant good for?",
+   "interviewQuestion": "Estimate how many text messages are sent in your city each day. Walk me through your reasoning.",
+   "reviewQuestion": "Quick review, in full sentences. Your estimate says a city drinks a billion liters of coffee a day. What do you do next?",
+   "cards": [
+    {
+     "front": "Decomposition",
+     "back": "Breaking an unknown quantity into factors you can estimate."
+    },
+    {
+     "front": "Assumptions out loud",
+     "back": "Saying each guess so reasoning can be followed and corrected."
+    },
+    {
+     "front": "Sanity check",
+     "back": "Comparing the result with something known to catch wild errors."
+    },
+    {
+     "front": "Invariant",
+     "back": "A property that never changes while a process runs."
+    },
+    {
+     "front": "Small cases",
+     "back": "Trying tiny versions of a puzzle to see the pattern."
+    },
+    {
+     "front": "Order of magnitude",
+     "back": "Being right within a factor of ten, which is usually the goal."
+    }
+   ],
+   "questions": [
+    {
+     "q": "The first move in an estimation question is what?",
+     "choices": [
+      "Guess the final number",
+      "Break the quantity into factors you can estimate",
+      "Ask for the exact data before attempting any reasoning",
+      "Use a formula from memory"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, nobody knows the answer directly. Decomposing it into population, share, and rate turns one impossible guess into three reasonable ones."
+    },
+    {
+     "q": "Your estimate gives an absurd result. The right response is what?",
+     "choices": [
+      "Present it confidently and move on to the next question quickly",
+      "Sanity-check against something known and find the bad factor",
+      "Start over silently",
+      "Round it down"
+     ],
+     "answer": 1,
+     "explanation": "Estimation is scored on reasoning. Catching your own absurd factor and fixing it shows exactly the judgment being tested."
+    },
+    {
+     "q": "An invariant helps in a logic puzzle because what?",
+     "choices": [
+      "It changes every step, tracking the process as it runs",
+      "It stays fixed, so states that break it are impossible",
+      "It sorts the data",
+      "It counts the steps"
+     ],
+     "answer": 1,
+     "explanation": "If a quantity never changes, any target state with a different value can never be reached. That one observation often settles the puzzle."
+    },
+    {
+     "q": "Trying small cases first is useful because what?",
+     "choices": [
+      "Small cases are the answer",
+      "The pattern in tiny versions usually generalizes",
+      "Interviewers prefer small numbers in every answer they hear",
+      "It avoids thinking"
+     ],
+     "answer": 1,
+     "explanation": "Tiny versions are checkable by hand, and the rule that fits them usually scales. It also gives you something concrete to say while thinking."
+    }
+   ],
+   "spot": {
+    "options": [
+     "Estimation decomposes an unknown into guessable factors.",
+     "An invariant never changes during a process.",
+     "Estimation is scored on getting the exact final number."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Estimation is scored on decomposition, stated assumptions, and sanity checks. Landing within an order of magnitude with clear reasoning is success."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Break it into factors",
+     "body": "Nobody knows how many messages a city sends daily. **Decomposition** breaks the unknown into **guessable factors**: population, share who message, messages per person.\n\nMultiply the factors for an estimate. Being right within an **order of magnitude**, a factor of ten, is usually the goal.\n\n**So remember:** estimation decomposes an unknown into guessable factors and multiplies them.",
+     "predict": "Before reading: how would you guess the weight of a school bus without a scale?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Say assumptions, then sanity-check",
+     "body": "State each **assumption out loud** as you choose it. The interviewer can then follow, agree, or correct a factor, and your reasoning stays visible.\n\nFinish with a **sanity check** against something known. If a city supposedly drinks a billion liters of coffee daily, a factor is wrong, and catching it yourself is the skill.\n\n**So remember:** state assumptions out loud and sanity-check the result before finishing.",
+     "predict": "Before reading: your estimate says every person sends ten thousand messages a day. What now?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Invariants and small cases",
+     "body": "An **invariant** is a property that **never changes** while a process runs. If the target state has a different value, it can never be reached, and the puzzle is settled.\n\nWhen no invariant jumps out, try **small cases** by hand. The pattern in tiny versions usually generalizes, and it gives you concrete progress to narrate.\n\n**So remember:** an invariant never changes, and small cases reveal the pattern.",
+     "predict": "Before reading: a chessboard coloring never changes under a move. What can that prove?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "decompose into factors",
+     "assumptions out loud",
+     "sanity check",
+     "invariant never changes"
+    ],
+    "interview": [
+     "structured thinking aloud",
+     "order of magnitude"
+    ],
+    "review": [
+     "sanity-check absurd results",
+     "find the bad factor"
+    ]
+   }
+  },
+  {
+   "id": "system-design-basics",
+   "unit": "systems-web",
+   "title": "System Design Basics",
+   "short": "System Design Basics",
+   "mftCategory": "Software Engineering",
+   "definition": "System design basics means sketching how a product works at scale: clarify requirements, define the API, choose data storage, and add caching or queues where pressure appears. Every choice is a tradeoff, usually between consistency, speed, cost, and simplicity. For new-grad interviews, a clear structured sketch beats deep distributed-systems knowledge.",
+   "story": "Design questions frighten people because there is no single right answer. Interviewers are watching whether you clarify, structure, and name tradeoffs, which is exactly how real engineering discussions go.",
+   "example": "Designing a link shortener starts with scale, then an API to create and resolve links, a database mapping codes to URLs, and a cache for hot links. Each piece answers a stated requirement.",
+   "why": "This is an interview-only topic. The MFT covers systems concepts, but structuring an open-ended design conversation is interview craft.",
+   "keyPoints": [
+    "Clarify requirements and scale before designing anything",
+    "Define the API first: what clients send and what they get back",
+    "Choose storage by access pattern: relational for structure, key-value for simple lookups",
+    "A cache serves hot data fast but can go stale",
+    "A queue smooths bursts by letting workers process jobs at their own pace",
+    "Name tradeoffs out loud: consistency, speed, cost, simplicity"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. What order do you design in, and where do caches and queues earn their place?",
+   "interviewQuestion": "Design a URL shortener for a million links a day. Walk me through requirements, API, storage, and scaling.",
+   "reviewQuestion": "Quick review, in full sentences. Reads are a hundred times writes and data can be slightly stale. What do you add, and what is the tradeoff?",
+   "cards": [
+    {
+     "front": "Requirements first",
+     "back": "Clarify scale and behavior before choosing components."
+    },
+    {
+     "front": "API design",
+     "back": "What clients send and what they get back, defined early."
+    },
+    {
+     "front": "Cache",
+     "back": "Fast storage for hot data, at the risk of staleness."
+    },
+    {
+     "front": "Queue",
+     "back": "Buffers bursts so workers process jobs at their own pace."
+    },
+    {
+     "front": "Load balancer",
+     "back": "Spreads requests across servers so none is overwhelmed."
+    },
+    {
+     "front": "Tradeoff",
+     "back": "Every choice balances consistency, speed, cost, and simplicity."
+    }
+   ],
+   "questions": [
+    {
+     "q": "The first step in a design question is what?",
+     "choices": [
+      "Pick a database first, since storage drives everything else",
+      "Clarify requirements and scale",
+      "Draw boxes",
+      "Estimate costs"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, designing before knowing the scale and behavior builds the wrong system. Requirements decide which components are even needed."
+    },
+    {
+     "q": "Read-heavy traffic with tolerance for slight staleness suggests adding what?",
+     "choices": [
+      "A queue, so reads wait their turn behind one another in order",
+      "A cache",
+      "More writes",
+      "A second database schema"
+     ],
+     "answer": 1,
+     "explanation": "A cache serves hot reads from fast memory. The tradeoff is staleness, which the requirements explicitly allow here."
+    },
+    {
+     "q": "A queue helps when what is true?",
+     "choices": [
+      "Reads dominate",
+      "Work arrives in bursts and can be processed asynchronously",
+      "Data must be consistent instantly for every reader everywhere",
+      "There is one server"
+     ],
+     "answer": 1,
+     "explanation": "The queue absorbs the burst and workers drain it at their own pace. The tradeoff is delay before work completes."
+    },
+    {
+     "q": "Choosing key-value storage over relational fits which access pattern?",
+     "choices": [
+      "Complex joins across tables",
+      "Simple lookups by one key at huge scale",
+      "Strict transactions",
+      "Ad hoc reporting queries"
+     ],
+     "answer": 1,
+     "explanation": "Key-value stores excel at get-by-key at scale and give up joins and rich queries. The access pattern should drive the choice."
+    }
+   ],
+   "spot": {
+    "options": [
+     "Clarify requirements and scale before designing.",
+     "A cache trades freshness for speed.",
+     "Good design means using every component you know."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Good design uses the simplest components that meet the requirements, and adds complexity only where pressure is shown. Naming tradeoffs matters more than box count."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "Requirements before boxes",
+     "body": "Designing before knowing the scale builds the wrong system. **Clarify requirements** first: how many users, read or write heavy, and what must never break.\n\nThen define the **API**, what clients send and get back. Only after that do storage and servers enter the sketch, each answering a stated need.\n\n**So remember:** clarify requirements and scale, then define the API, before choosing components.",
+     "predict": "Before reading: someone asks you to design a chat app. What do you ask before drawing?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "Storage, cache, queue",
+     "body": "Choose **storage by access pattern**: relational tables for structured data and joins, key-value for simple lookups at scale. A **cache** serves hot data fast but can go **stale**.\n\nA **queue** buffers bursts so workers process jobs at their own pace, trading immediacy for smoothness. A **load balancer** spreads requests across servers.\n\n**So remember:** storage follows access pattern, caches trade freshness for speed, and queues smooth bursts.",
+     "predict": "Before reading: a million people read the same post. Where should it live?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Tradeoffs are the answer",
+     "body": "There is no single right design, only **tradeoffs** between **consistency, speed, cost, and simplicity**. Naming yours out loud is the performance being scored.\n\nStart simple, then scale the piece under pressure: cache the hot reads, queue the bursty writes, split data when one machine fills. Complexity must be earned by a requirement.\n\n**So remember:** design is naming tradeoffs, and complexity must be earned by a requirement.",
+     "predict": "Before reading: two designs both work, one simpler and one faster. How do you choose aloud?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "requirements first",
+     "API then storage",
+     "cache and queue tradeoffs"
+    ],
+    "interview": [
+     "structured sketch",
+     "name tradeoffs",
+     "scale the pressured piece"
+    ],
+    "review": [
+     "cache for hot reads",
+     "staleness tradeoff"
+    ]
+   }
+  },
+  {
+   "id": "ets-test-craft",
+   "unit": "programming",
+   "title": "ETS Test Craft, Notation and Strategy",
+   "short": "ETS Test Craft",
+   "mftCategory": "Programming",
+   "definition": "ETS test craft is reading the Major Field Test on its own terms: its pseudocode dialect, its grouped questions, and its scoring. The test has 66 multiple-choice questions in two hours, and only correct answers count, so a blank is never better than a guess. Fluency with the notation removes decoding friction so your knowledge is what gets measured.",
+   "story": "Students lose points to unfamiliar notation and pacing, not only to missing knowledge. A short deliberate pass over the dialect and the clock converts knowledge you already have into points.",
+   "example": "Seeing x ← 5 should read instantly as store 5 in x. Seeing end while should close a loop without a second thought. That automatic reading is the whole goal.",
+   "why": "This is an MFT-only topic. Interviews do not use ETS notation or multiple-choice pacing, but on test day this craft protects every other topic you studied.",
+   "keyPoints": [
+    "The MFT has 66 questions in two hours, about 110 seconds each",
+    "Only correct answers score, so never leave a blank",
+    "The arrow ← means assignment: store the right side in the left variable",
+    "End if and end while close blocks, like braces in code",
+    "Pass by value copies, pass by reference shares the original",
+    "Grouped questions share a stem, so read the stem once and answer the set"
+   ],
+   "teachBackPrompt": "Teach it back in your own words. What does the ETS dialect look like, and how do scoring and pacing change your strategy?",
+   "interviewQuestion": "How would you pace 66 questions in two hours, and what do you do with a question you cannot solve?",
+   "reviewQuestion": "Quick review, in full sentences. Thirty seconds left and three blanks. What do you do and why?",
+   "cards": [
+    {
+     "front": "66 in two hours",
+     "back": "About 110 seconds per question on average."
+    },
+    {
+     "front": "Never blank",
+     "back": "Only correct answers score, so guessing cannot hurt."
+    },
+    {
+     "front": "Arrow assignment",
+     "back": "x ← 5 stores 5 in x."
+    },
+    {
+     "front": "End if, end while",
+     "back": "Words that close blocks, like braces."
+    },
+    {
+     "front": "Pass by value",
+     "back": "The function gets a copy; changes stay inside."
+    },
+    {
+     "front": "Pass by reference",
+     "back": "The function shares the original; changes persist."
+    }
+   ],
+   "questions": [
+    {
+     "q": "You cannot solve a question and time is nearly gone. Best move?",
+     "choices": [
+      "Leave it blank to avoid any penalty for a wrong answer",
+      "Guess, because only correct answers score",
+      "Skip the whole section",
+      "Erase earlier answers"
+     ],
+     "answer": 1,
+     "explanation": "In plain English, there is no penalty for wrong answers, so a blank is a guaranteed zero and a guess is a chance. Never leave a blank."
+    },
+    {
+     "q": "In ETS pseudocode, x ← x + 1 means what?",
+     "choices": [
+      "x is less than x + 1, which is always true for numbers",
+      "Store the old x plus one back into x",
+      "Compare x with x + 1",
+      "x points left"
+     ],
+     "answer": 1,
+     "explanation": "The arrow is assignment. The right side is computed first, then stored in the variable on the left."
+    },
+    {
+     "q": "A parameter is passed by reference and the function modifies it. After the call, the caller's variable is what?",
+     "choices": [
+      "Unchanged, because the function only received a copy",
+      "Changed, because the original was shared",
+      "Deleted",
+      "Reset to zero"
+     ],
+     "answer": 1,
+     "explanation": "Pass by reference shares the original storage, so modifications persist after the call. Pass by value would have protected the caller."
+    },
+    {
+     "q": "66 questions in 120 minutes averages about how long per question?",
+     "choices": [
+      "About 30 seconds",
+      "About 110 seconds",
+      "About 3 minutes",
+      "About 5 minutes"
+     ],
+     "answer": 1,
+     "explanation": "120 minutes divided by 66 questions is a little under two minutes each. Easy questions bank time for hard ones, so pace by progress, not by the clock alone."
+    }
+   ],
+   "spot": {
+    "options": [
+     "Only correct answers score, so never leave a blank.",
+     "The arrow means assignment in ETS pseudocode.",
+     "Wrong answers subtract points, so blanks are safer."
+    ],
+    "correctIndex": 2,
+    "explanation": "That statement is the mistake. Only correct answers are scored, so a wrong answer and a blank are worth the same zero. Guessing strictly dominates leaving blanks."
+   },
+   "chunks": [
+    {
+     "id": "learn-1",
+     "kind": "learn",
+     "title": "The dialect, part one",
+     "body": "ETS pseudocode writes assignment with an **arrow**: x ← 5 means **store 5 in x**. Blocks close with words, so **end if** and **end while** do the job braces do in code.\n\nComparisons use ≠ for not equal and ≤ for at most. Reading these automatically means your attention stays on the logic, not the symbols.\n\n**So remember:** the arrow stores a value, and end if or end while closes a block.",
+     "predict": "Before reading: x ← x + 1, is that a comparison or a store?"
+    },
+    {
+     "id": "learn-2",
+     "kind": "learn",
+     "title": "The dialect, part two",
+     "body": "**Pass by value** gives a function a **copy**, so changes inside stay inside. **Pass by reference** shares the **original**, so changes persist after the call.\n\nQuestions also come in **groups sharing a stem**, a diagram or code fragment with several questions attached. Read the stem once, carefully, and the whole set gets cheaper.\n\n**So remember:** pass by value copies, pass by reference shares the original, and grouped questions share a stem.",
+     "predict": "Before reading: a function changes its parameter. When does the caller see the change?"
+    },
+    {
+     "id": "learn-3",
+     "kind": "learn",
+     "title": "Scoring and pacing",
+     "body": "The test is **66 questions in two hours**, about **110 seconds each**. Only **correct answers score**, so a blank is never better than a guess.\n\nBank time on easy questions, mark hard ones, and return with what remains. Eliminate choices you can rule out before guessing, because each elimination raises the odds.\n\n**So remember:** 66 questions in two hours, only correct answers score, so never leave a blank.",
+     "predict": "Before reading: wrong answers cost nothing. What should the last minute look like?"
+    },
+    {
+     "id": "flashcards",
+     "kind": "flashcards",
+     "title": "Flashcards: key words",
+     "body": null
+    },
+    {
+     "id": "matching",
+     "kind": "matching",
+     "title": "Matching game",
+     "body": null
+    },
+    {
+     "id": "spot",
+     "kind": "spot",
+     "title": "Spot the mistake",
+     "body": null
+    },
+    {
+     "id": "practice",
+     "kind": "practice",
+     "title": "Practice questions",
+     "body": null
+    },
+    {
+     "id": "teachback",
+     "kind": "teachback",
+     "title": "Teach it back",
+     "body": null
+    },
+    {
+     "id": "interview",
+     "kind": "interview",
+     "title": "Interview challenge",
+     "body": null
+    }
+   ],
+   "promptConcepts": {
+    "teachback": [
+     "arrow assignment",
+     "end if end while",
+     "pass by value versus reference",
+     "never blank"
+    ],
+    "interview": [
+     "pace by progress",
+     "eliminate then guess"
+    ],
+    "review": [
+     "guess, never blank",
+     "only correct answers score"
     ]
    }
   }

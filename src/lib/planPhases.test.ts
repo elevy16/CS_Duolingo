@@ -10,9 +10,9 @@ import {
 } from './planPhases';
 import type { PlanPhase } from './types';
 
-const estherPhases: PlanPhase[] = [
+const examplePhases: PlanPhase[] = [
   { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' },
-  { label: 'Heavy before SpaceX interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
+  { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
   { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' },
 ];
 
@@ -39,7 +39,7 @@ describe('phase validation', () => {
 
   it('parses proposals and rejects unusable ones', () => {
     const proposal = parsePlanProposal(
-      { plan: { phases: estherPhases, explanation: 'Light, then heavy.' } },
+      { plan: { phases: examplePhases, explanation: 'Light, then heavy.' } },
       { today: '2026-12-25', mftDate: '2027-01-14' },
     );
     expect(proposal?.phases).toHaveLength(3);
@@ -51,9 +51,9 @@ describe('phase validation', () => {
 
 describe('phase math and quest target', () => {
   it('finds today phase and scales quest Learn target and chunks', () => {
-    expect(phaseForDate(estherPhases, '2026-12-26')?.label).toContain('biology');
-    expect(phaseForDate(estherPhases, '2027-01-01')?.focus).toBe('interview');
-    expect(phaseForDate(estherPhases, '2027-01-14')).toBeNull();
+    expect(phaseForDate(examplePhases, '2026-12-26')?.label).toContain('biology');
+    expect(phaseForDate(examplePhases, '2027-01-01')?.focus).toBe('interview');
+    expect(phaseForDate(examplePhases, '2027-01-14')).toBeNull();
     expect(chunksPerDayForHours(0.5)).toEqual([6, 10]);
     expect(chunksPerDayForHours(2.5)).toEqual([30, 50]);
     // Plan-based quest Learn target scales with phase hours.
@@ -64,7 +64,7 @@ describe('phase math and quest target', () => {
   });
 
   it('projects finish across phases honestly', () => {
-    const projection = projectPhases(401, estherPhases, '2026-12-25', '2027-01-14', 1.5);
+    const projection = projectPhases(401, examplePhases, '2026-12-25', '2027-01-14', 1.5);
     // Planned: 4 light days at 0.5h + 16 heavy days at 2.5h = 42 hours,
     // comfortably covering 20.1-33.4 hours of remaining chunks.
     expect(projection.plannedHours).toBe(42);

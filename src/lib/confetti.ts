@@ -2,7 +2,7 @@
  * Confetti is for real milestones only. Finishing an ordinary chunk gets
  * a subtle check/XP pop on its row instead — a full-screen burst for
  * every chunk (or for the chunk that happens to close the daily quest
- * at full intensity) is, in Esther's words, a bit much.
+ * at full intensity) is, a bit much.
  *
  * The burst itself is also toned down: fewer, smaller pieces for a
  * shorter time than the original 90 pieces over 150 frames.
