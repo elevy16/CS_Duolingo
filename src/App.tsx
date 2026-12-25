@@ -547,8 +547,16 @@ export default function App() {
 
       <div className="home-layout">
         <section className="quest-card dashboard">
-          <div className="dashboard-quest">
-            <h2>Today&apos;s quest</h2>
+          <div className="dashboard-top">
+            <div className="dashboard-quest">
+              <h2>Today&apos;s quest</h2>
+              <div className="stats-row">
+                <span title="Day streak">🔥 {streak(progress)}</span>
+                <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
+                <span title="Hearts">♥ {hearts}</span>
+                <span title="Experience points">⭐ {progress.xp} XP</span>
+              </div>
+            </div>
             <div className="quest-bars" aria-label={`${rounds} of ${DAILY_ROUND_GOAL} rounds done`}>
               {Array.from({ length: DAILY_ROUND_GOAL }, (_, i) => (
                 <span key={i} className={i < rounds ? 'quest-bar filled' : 'quest-bar'} />
@@ -556,60 +564,55 @@ export default function App() {
             </div>
             {rounds >= DAILY_ROUND_GOAL && <p className="quest-complete">Quest complete</p>}
           </div>
-          <div className="stats-row">
-            <span title="Day streak">🔥 {streak(progress)}</span>
-            <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
-            <span>♥ {hearts}</span>
-            <span>⭐ {progress.xp} XP</span>
-          </div>
           <div className="dashboard-actions">
             {current && nextChunk ? (
               <button
                 className="primary continue-button"
                 onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
               >
-                <span className="continue-main">Continue {current.short}</span>
-                <span className="continue-sub">{nextChunk.title}</span>
+                <span className="continue-copy">
+                  <span className="continue-main">Continue {current.short}</span>
+                  <span className="continue-sub">{nextChunk.title}</span>
+                </span>
+                <span className="continue-arrow" aria-hidden="true">→</span>
               </button>
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            <div className="dashboard-secondary-row">
+            <div className="dashboard-secondary-grid">
               {reviews.length > 0 && (
-                <button className="secondary" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
-                  Review due
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
+                  <span className="button-main">Review due</span>
                   <span className="button-sub">{reviews[0].topic.short}</span>
                 </button>
               )}
               {mixed && (
-                <button className="secondary" onClick={() => setView({ name: 'mixed' })}>
-                  Mixed review
-                  <span className="button-sub">5 questions, 5 topics</span>
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mixed' })}>
+                  <span className="button-main">Mixed</span>
+                  <span className="button-sub">5 topics</span>
                 </button>
               )}
               <button
-                className="secondary review-deck-button"
+                className="secondary dashboard-chip review-deck-button"
                 disabled={banked === 0}
                 onClick={() => setView({ name: 'deck' })}
               >
-                Review deck
+                <span className="button-main">Review deck</span>
                 <span className="button-sub">
-                  {banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}
+                  {banked === 0 ? 'Learn first' : 'Flashcards'}
                 </span>
               </button>
-            </div>
-            <div className="dashboard-secondary-row">
-              <button className="secondary" onClick={() => setView({ name: 'coding' })}>
-                Coding patterns
-                <span className="button-sub">Write, then compare</span>
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
+                <span className="button-main">Coding</span>
+                <span className="button-sub">Pseudocode</span>
               </button>
-              <button className="secondary" onClick={() => setView({ name: 'simulation' })}>
-                MFT simulation
-                <span className="button-sub">66 questions, 2 hours</span>
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'simulation' })}>
+                <span className="button-main">MFT sim</span>
+                <span className="button-sub">66 Q · 2 hr</span>
               </button>
               {progress.errors.some((e) => !e.resolved) && (
-                <button className="secondary" onClick={() => setView({ name: 'errors' })}>
-                  Error review
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'errors' })}>
+                  <span className="button-main">Errors</span>
                   <span className="button-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
                 </button>
               )}

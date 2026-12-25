@@ -142,7 +142,7 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
     expect(html).toContain('Review deck');
-    expect(html).toContain('Learn a topic first');
+    expect(html).toContain('Learn first');
   });
 });
 
@@ -194,11 +194,20 @@ describe('desktop layout fixes', () => {
     expect(styles).not.toMatch(/\.dashboard \{[^}]*background: transparent/);
   });
 
-  it('continue and review deck sit side by side in a thinner dashboard', () => {
-    expect(styles).toContain('.dashboard-actions { flex-direction: row; align-items: stretch; }');
-    const html = renderToString(<App />);
-    expect(html).toContain('dashboard-actions');
+  it('dashboard is compact: full-width continue, equal short-label chips, no towers', () => {
+    const html = renderToString(<App />).replace(/<!-- -->/g, '');
+    expect(html).toContain('dashboard-secondary-grid');
     expect(html).toContain('Review deck');
+    expect(html).toContain('>Coding<');
+    expect(html).toContain('>MFT sim<');
+    // Long labels that overflowed narrow phone columns are gone.
+    expect(html).not.toContain('Coding patterns<');
+    expect(html).not.toContain('MFT simulation<');
+    expect(styles).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(styles).toContain('.dashboard-actions .primary.continue-button');
+    expect(styles).toMatch(/\.dashboard-chip \{[^}]*min-width: 0;[^}]*overflow: hidden;/);
+    expect(styles).toMatch(/\.dashboard-chip \.button-main \{[^}]*text-overflow: ellipsis;/);
+    expect(styles).toMatch(/\.dashboard-chip\.review-deck-button:disabled \{[^}]*opacity: 0\.5;/);
   });
 
   it('path panel stretches full width so the MFT path cannot squish left', () => {

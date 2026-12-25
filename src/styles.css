@@ -551,3 +551,100 @@ body { background: #dbe4f0; }
 .predict-first { border: 2px dashed var(--border); border-radius: 16px; padding: 16px; background: var(--surface); }
 .code-block { white-space: pre-wrap; background: var(--soft); border-radius: 12px; padding: 14px; font-size: 14px; line-height: 1.5; overflow-x: auto; color: var(--ink); }
 .breadcrumb { margin-bottom: 0; }
+
+/* --- Round 8: compact designed dashboard (phone first) ---
+   The audit round added Coding/MFT-sim buttons into the old row
+   layout, which stretched every action into a tall tower on phones
+   and let "simulation" overflow its narrow column. The dashboard is
+   now a clear hierarchy: quest header + stats, three bars, one
+   full-width Continue, then equal secondary chips in a 3-column
+   grid with short labels that cannot overflow. */
+.dashboard {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 16px;
+  margin: 14px 0 18px;
+  display: flex; flex-direction: column; gap: 12px;
+  min-width: 0;
+}
+.dashboard-top { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dashboard-quest {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; min-width: 0;
+}
+.dashboard-quest h2 { margin: 0; font-size: 19px; letter-spacing: -0.01em; white-space: nowrap; }
+.dashboard .stats-row {
+  order: 0; justify-content: flex-end; gap: 11px;
+  font-size: 14.5px; font-weight: 800; min-width: 0;
+}
+.dashboard .quest-bars { margin: 0; gap: 7px; }
+.dashboard .quest-bar { height: 10px; border-radius: 999px; }
+.dashboard .quest-complete { margin: 0; font-size: 15px; }
+.dashboard-actions {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.dashboard-actions .primary.continue-button {
+  flex: none; width: 100%; min-width: 0; margin: 0;
+  display: flex; flex-direction: row; align-items: center;
+  justify-content: space-between; gap: 12px;
+  text-align: left; padding: 14px 16px; border-radius: 16px;
+}
+.continue-copy {
+  display: flex; flex-direction: column; gap: 2px;
+  min-width: 0; overflow: hidden;
+}
+.dashboard .continue-main {
+  font-size: 17px; line-height: 1.2; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dashboard .continue-sub {
+  font-size: 13px; line-height: 1.3; font-weight: 600; opacity: 0.78;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.continue-arrow { flex: none; font-size: 22px; font-weight: 800; line-height: 1; }
+.dashboard-secondary-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; min-width: 0;
+}
+.dashboard-chip {
+  min-width: 0; width: auto; min-height: 58px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 9px 6px; border-radius: 14px;
+  background: var(--soft); border: 1.5px solid var(--border);
+  overflow: hidden;
+}
+.dashboard-chip .button-main {
+  display: block; max-width: 100%;
+  font-size: 14px; line-height: 1.2; font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dashboard-chip .button-sub {
+  display: block; max-width: 100%; margin: 0;
+  font-size: 11.5px; line-height: 1.25; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dashboard-chip.review-deck-button:disabled {
+  opacity: 0.5; background: transparent; border-style: dashed; cursor: default;
+}
+@media (max-width: 380px) {
+  .dashboard { padding: 14px; }
+  .dashboard .stats-row { gap: 8px; font-size: 13.5px; }
+  .dashboard-quest h2 { font-size: 17.5px; }
+  .dashboard-chip .button-main { font-size: 13px; }
+}
+@media (min-width: 900px) {
+  .dashboard {
+    position: sticky; top: 12px; z-index: 30;
+    background: var(--surface);
+    box-shadow: 0 2px 4px rgba(22, 40, 63, 0.08), 0 14px 34px rgba(22, 40, 63, 0.16);
+    flex-direction: row; align-items: center; gap: 24px;
+    padding: 16px 20px; margin: 0;
+  }
+  .dashboard-top { flex: 0 1 250px; min-width: 0; }
+  .dashboard-quest { flex-direction: column; align-items: flex-start; gap: 7px; }
+  .dashboard .stats-row { justify-content: flex-start; }
+  .dashboard-actions { flex: 1 1 auto; flex-direction: row; align-items: stretch; gap: 10px; }
+  .dashboard-actions .primary.continue-button { flex: 1.25 1 0; width: auto; }
+  .dashboard-secondary-grid { flex: 1.6 1 0; grid-auto-rows: 1fr; }
+  .dashboard-chip { min-height: 0; height: 100%; }
+}
