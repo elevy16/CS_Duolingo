@@ -29,8 +29,8 @@ function makeTopic(id: string): Topic {
 }
 const topics = [makeTopic('a'), makeTopic('b'), makeTopic('c'), makeTopic('d')];
 const phases = [
-  { label: 'Light', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' as const },
-  { label: 'Heavy', start: '2026-12-29', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' as const },
+  { label: 'Light', start: '2026-12-25', end: '2026-12-28', chunksPerDay: 5, focus: 'light' as const },
+  { label: 'Heavy', start: '2026-12-29', end: '2027-01-13', chunksPerDay: 23, focus: 'mft' as const },
 ];
 
 describe('plan-based quest', () => {
@@ -42,29 +42,30 @@ describe('plan-based quest', () => {
     // Default pace (no phases) asks 5.
     expect(questStatus(emptyProgress(), topics, '2026-12-26').parts[0].target).toBe(5);
     // An intense plan with real remaining work: heavy day asks its
-    // capacity-bound share, far over the old cap of 8.
+    // redistributed share, far over the old cap of 8.
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let intense = setMftDate(emptyProgress(), '2027-01-14');
     intense = setPlanPhases(intense, phases, '', '2026-12-25');
-    expect(questStatus(intense, many, '2027-01-01').parts[0].target).toBe(23);
-    expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(5);
+    expect(questStatus(intense, many, '2027-01-01').parts[0].target).toBe(55);
+    expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(9);
   });
 
-  it('target follows the plan share; pace reports capacity honestly', () => {
+  it('target follows the redistributed share; pace reports planned chunks honestly', () => {
     // Many chunks, near test date: pace needs far more than the floor.
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, phases, '', '2026-12-25');
     const light = questStatus(p, many, '2026-12-25');
-    // Light share is 9, but 0.5 planned hours hold about 5 chunks:
-    // the quest asks 5 and the pace line says the hours are short.
-    expect(light.parts[0].target).toBe(5);
+    // Behind the finish-everything pace, even the light phase share
+    // redistributes upward from its written 5 chunks.
+    expect(light.parts[0].target).toBe(9);
     expect(light.pace?.todayShare).toBe(9);
-    expect(light.pace?.capacityBound).toBe(true);
+    expect(light.pace?.plannedToday).toBe(5);
+    expect(light.pace?.plannedChunks).toBe(342);
     expect(light.paceState).toBe('behind');
     expect(light.paceLine).toContain('Behind the finish-everything pace');
     expect(light.paceLine).toContain('keeping 3 days spare');
-    expect(light.paceLine).toContain('more planned hours close the gap');
+    expect(light.paceLine).toContain('Adding chunks to a phase');
     // Comfortable date and few chunks: on pace.
     const comfy = questStatus(setMftDate(emptyProgress(), '2027-06-01'), topics, '2026-12-25');
     expect(comfy.paceState).toBe('on');
@@ -139,7 +140,7 @@ describe('plan-based quest', () => {
 
   it('rest phase owes no quest', () => {
     const p = setPlanPhases(emptyProgress(), [
-      { label: 'Rest', start: '2026-12-25', end: '2026-12-26', hoursPerDay: 0, focus: 'light' },
+      { label: 'Rest', start: '2026-12-25', end: '2026-12-26', chunksPerDay: 0, focus: 'light' },
     ], '', '2026-12-25');
     const status = questStatus(p, topics, '2026-12-26');
     expect(status.restDay).toBe(true);

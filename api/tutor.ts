@@ -45,8 +45,8 @@ declare const process: { env: Record<string, string | undefined> };
 
 type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
 type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
-interface PlanPhase { label: string; start: string; end: string; hoursPerDay: number; focus: PlanFocus; }
-interface PlanContext { today: string; mftDate: string | null; remainingChunks: number; remainingHours: [number, number]; defaultHoursPerDay: number; }
+interface PlanPhase { label: string; start: string; end: string; chunksPerDay: number; focus: PlanFocus; }
+interface PlanContext { today: string; mftDate: string | null; remainingChunks: number; defaultChunksPerDay: number; }
 type GradeVerdict = 'correct' | 'partly' | 'not-yet';
 interface GradeResult { verdict: GradeVerdict; gotRight: string; fix: string; modelAnswer: string; }
 
@@ -169,22 +169,25 @@ function validateBody(body: unknown): ValidatedRequest | null {
     const pc = raw.planContext as Record<string, unknown>;
     const iso = (v: unknown): v is string =>
       typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-    const hours = pc.remainingHours;
+    // Accept the legacy hours-based context during deployment overlap,
+    // converting only its default pace to an approximate chunk count.
+    const legacyDefault = typeof pc.defaultHoursPerDay === 'number'
+      ? Math.round(pc.defaultHoursPerDay * 9.2)
+      : NaN;
+    const defaultChunks = typeof pc.defaultChunksPerDay === 'number'
+      ? pc.defaultChunksPerDay
+      : legacyDefault;
     if (!pc || typeof pc !== 'object' || !iso(pc.today) ||
         !(pc.mftDate === null || iso(pc.mftDate)) ||
         typeof pc.remainingChunks !== 'number' || !Number.isInteger(pc.remainingChunks) ||
         pc.remainingChunks < 0 || pc.remainingChunks > 10000 ||
-        !Array.isArray(hours) || hours.length !== 2 ||
-        hours.some((h) => typeof h !== 'number' || !Number.isFinite(h) || h < 0 || h > 1000) ||
-        typeof pc.defaultHoursPerDay !== 'number' ||
-        !Number.isFinite(pc.defaultHoursPerDay) ||
-        pc.defaultHoursPerDay < 0 || pc.defaultHoursPerDay > 6) return null;
+        !Number.isInteger(defaultChunks) ||
+        defaultChunks < 0 || defaultChunks > 60) return null;
     planContext = {
       today: pc.today,
       mftDate: pc.mftDate as string | null,
       remainingChunks: pc.remainingChunks,
-      remainingHours: [hours[0] as number, hours[1] as number],
-      defaultHoursPerDay: pc.defaultHoursPerDay,
+      defaultChunksPerDay: defaultChunks,
     };
   }
 
@@ -278,15 +281,15 @@ function systemPrompt(req: ValidatedRequest): string {
     );
   } else if (req.mode === 'plan-personalize') {
     lines.push(
-      'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "hoursPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
-      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and hours, and the default hours per day. Copy the exact years from the plan facts: when the learner names a month and day without a year, infer the year from today and the test date, so a month earlier than the current month means next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
+      'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "chunksPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
+      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and the default chunks per day. Copy the exact years from the plan facts: when the learner names a month and day without a year, infer the year from today and the test date, so a month earlier than the current month means next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
       'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the day before the MFT when an MFT date is set. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date. A final phase before the MFT may end the day before the test.',
-      'Translate intensity words into hours relative to the default: light is about 0.5 to 0.75 hours a day, normal is the default, heavy is about 2 to 3 hours a day, really heavy is about 3 hours a day. Use hours the learner states explicitly when they state them. Never exceed 6 hours a day, and never schedule a punishing day to make the math work.',
+      'Translate intensity words into chunks per day relative to the default: light is about 3 to 5 chunks a day, normal is the default, heavy is about 15 to 25 chunks a day, really heavy is about 25 to 30 chunks a day. Use a chunk count the learner states explicitly. If the learner describes intensity in hours, treat that only as an intensity signal and choose a comparable chunk count, without claiming how long chunks take. Never exceed 60 chunks a day, and never schedule a punishing day to make the math work.',
       'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
       'Labels are short and specific, naming the reason, for example Light until [event], Heavy before [event], or Steady until the test, using events the learner named. Keep each label under 60 characters.',
-      'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not compute or claim total hours or whether the plan covers the remaining work: the app computes that math itself and shows it next to your phases, and your arithmetic would only contradict it. Name any trade-off in words only, with no guilt language and no alarm.',
+      'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not compute or claim total chunks or whether the plan covers the remaining work: the app computes that math itself and shows it next to your phases, and your arithmetic would only contradict it. Name any trade-off in words only, with no guilt language and no alarm.',
       'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
-      'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","hoursPerDay":0.5,"focus":"light"},{"label":"Heavy stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","hoursPerDay":2.5,"focus":"balanced"}],"explanation":"Two plain sentences."} Follow that shape exactly, replacing every placeholder with the real dates from the plan facts and the learner note.',
+      'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","chunksPerDay":5,"focus":"light"},{"label":"Heavy stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","chunksPerDay":23,"focus":"balanced"}],"explanation":"Two plain sentences."} Follow that shape exactly, replacing every placeholder with the real dates from the plan facts and the learner note.',
     );
   } else if (req.mode === 'interview-followup') {
     lines.push(
@@ -356,8 +359,8 @@ function userPrompt(req: ValidatedRequest): string {
     const pc = req.planContext;
     parts.push(
       `Plan facts: today is ${pc.today}. MFT date: ${pc.mftDate ?? 'not set'}. ` +
-      `Remaining chunks: ${pc.remainingChunks}. Remaining study time: about ${pc.remainingHours[0]} to ${pc.remainingHours[1]} hours. ` +
-      `Default pace: ${pc.defaultHoursPerDay} hours a day.`,
+      `Remaining chunks: ${pc.remainingChunks}. ` +
+      `Default pace: ${pc.defaultChunksPerDay} chunks a day.`,
     );
   }
   if (req.mode === 'hint') parts.push(`Hint level requested: ${req.hintLevel ?? 1} of 3.`);
@@ -459,10 +462,10 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
                           label: { type: 'string' },
                           start: { type: 'string', description: 'YYYY-MM-DD' },
                           end: { type: 'string', description: 'YYYY-MM-DD' },
-                          hoursPerDay: { type: 'number' },
+                          chunksPerDay: { type: 'number' },
                           focus: { type: 'string', enum: ['interview', 'mft', 'balanced', 'light'] },
                         },
-                        required: ['label', 'start', 'end', 'hoursPerDay', 'focus'],
+                        required: ['label', 'start', 'end', 'chunksPerDay', 'focus'],
                       },
                     },
                     explanation: { type: 'string' },
@@ -595,12 +598,13 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     };
     const phasesRaw = [...text.matchAll(/\{[^{}]*"start"\s*:[^{}]*\}/g)].map((m) => {
       const chunk = m[0];
-      const hours = chunk.match(/"hoursPerDay"\s*:\s*"?([0-9.]+)"?/);
+      const chunks = chunk.match(/"chunksPerDay"\s*:\s*"?([0-9.]+)"?/);
+      const legacyHours = chunk.match(/"hoursPerDay"\s*:\s*"?([0-9.]+)"?/);
       return {
         label: field(chunk, 'label'),
         start: field(chunk, 'start'),
         end: field(chunk, 'end'),
-        hoursPerDay: hours ? Number(hours[1]) : NaN,
+        chunksPerDay: chunks ? Number(chunks[1]) : legacyHours ? Math.round(Number(legacyHours[1]) * 9.2) : NaN,
         focus: field(chunk, 'focus'),
       };
     });
@@ -643,11 +647,20 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     const startDate = normalizeDate(e.start ?? e.startDate ?? e.from);
     const endDate = normalizeDate(e.end ?? e.endDate ?? e.to);
     if (!startDate || !endDate) continue;
-    const hoursRaw = e.hoursPerDay ?? e.hours ?? e.dailyHours;
-    const hours = typeof hoursRaw === 'number'
-      ? hoursRaw
-      : Number(String(hoursRaw ?? '').match(/[0-9]*\.?[0-9]+/)?.[0]);
-    if (!Number.isFinite(hours)) continue;
+    const chunksRaw = e.chunksPerDay ?? e.chunks ?? e.dailyChunks;
+    const legacyHoursRaw = e.hoursPerDay ?? e.hours ?? e.dailyHours;
+    const chunksValue = typeof chunksRaw === 'number'
+      ? chunksRaw
+      : Number(String(chunksRaw ?? '').match(/[0-9]*\.?[0-9]+/)?.[0]);
+    const legacyHours = typeof legacyHoursRaw === 'number'
+      ? legacyHoursRaw
+      : Number(String(legacyHoursRaw ?? '').match(/[0-9]*\.?[0-9]+/)?.[0]);
+    const chunksPerDay = Number.isFinite(chunksValue) && chunksRaw !== undefined
+      ? chunksValue
+      : Number.isFinite(legacyHours)
+        ? Math.round(Math.min(6, Math.max(0, legacyHours)) * 9.2)
+        : NaN;
+    if (!Number.isFinite(chunksPerDay)) continue;
     let phaseStart = startDate;
     let phaseEnd = endDate;
     if (today && phaseStart < today) phaseStart = today;
@@ -662,7 +675,7 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
       label: (typeof (e.label ?? e.name ?? e.title) === 'string' && String(e.label ?? e.name ?? e.title).trim() ? String(e.label ?? e.name ?? e.title).trim() : 'Study phase').slice(0, 60),
       start: phaseStart,
       end: phaseEnd,
-      hoursPerDay: Math.min(6, Math.max(0, Math.round(hours * 4) / 4)),
+      chunksPerDay: Math.min(60, Math.max(0, Math.round(chunksPerDay))),
       focus,
     });
   }

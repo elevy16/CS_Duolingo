@@ -59,8 +59,7 @@ export interface PlanContext {
   today: string;
   mftDate: string | null;
   remainingChunks: number;
-  remainingHours: [number, number];
-  defaultHoursPerDay: number;
+  defaultChunksPerDay: number;
 }
 
 export interface TutorResponse {
@@ -535,7 +534,7 @@ export async function reactToPrediction(
 // ---------------------------------------------------------------------------
 // Personalized study plan. Optional and explicit: only when the learner
 // describes their constraints and taps ask does anything leave the device,
-// and only aggregate facts (dates, remaining chunks/hours) plus their own
+// and only aggregate facts (dates, remaining chunks, default chunk pace) plus their own
 // note. The AI proposes phases; parsePlanProposal validates and clamps
 // them, and nothing applies until the learner confirms in the UI.
 // ---------------------------------------------------------------------------

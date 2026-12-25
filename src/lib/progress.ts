@@ -1,6 +1,6 @@
 import type { Card, FlaggedQuestion, Progress, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
-import { sanitizePlanPhases } from './planPhases';
+import { DEFAULT_CHUNKS_PER_DAY, sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
 import { deckOutcome, type CardOutcome } from './flashcardVoice';
 
@@ -51,9 +51,10 @@ export function setMftDate(prev: Progress, date: string | null): Progress {
 }
 
 /** "Not sure yet" on first run: remember the skip, ask never again. */
-export function setStudyHours(prev: Progress, hours: number): Progress {
+export function setStudyChunks(prev: Progress, chunks: number): Progress {
   const p: Progress = structuredClone(prev);
-  p.studyHoursPerDay = [1, 1.5, 2].includes(hours) ? hours : 1.5;
+  p.studyChunksPerDay = [5, 10, 15].includes(chunks) ? chunks : DEFAULT_CHUNKS_PER_DAY;
+  delete p.studyHoursPerDay;
   return p;
 }
 
@@ -72,7 +73,7 @@ export function setPlanPhases(
   return p;
 }
 
-/** Back to the default plan: one daily effort driving the quest. */
+/** Back to the default plan: one daily chunk pace driving the quest. */
 export function clearPlanPhases(prev: Progress): Progress {
   const p: Progress = structuredClone(prev);
   p.planPhases = [];
@@ -147,7 +148,7 @@ export function emptyProgress(): Progress {
     interviewDate: null,
     seenQuestionIds: [],
     mftSetupSeen: false,
-    studyHoursPerDay: 1.5,
+    studyChunksPerDay: DEFAULT_CHUNKS_PER_DAY,
     planPhases: [],
     planExplanation: '',
     questByDay: {},
@@ -932,9 +933,13 @@ export function migrateProgress(parsed: unknown): Progress {
     ? raw.seenQuestionIds.filter((id) => typeof id === 'string')
     : [];
   migrated.mftSetupSeen = raw.mftSetupSeen ?? Boolean(migrated.mftDate);
-  migrated.studyHoursPerDay = [1, 1.5, 2].includes(raw.studyHoursPerDay ?? 0)
-    ? raw.studyHoursPerDay
-    : 1.5;
+  // The old hours field was default-filled for everyone, so it does
+  // not reliably represent a chosen pace. Explicit phases migrate
+  // below; the default pace simply becomes five chunks a day.
+  migrated.studyChunksPerDay = [5, 10, 15].includes(raw.studyChunksPerDay ?? 0)
+    ? raw.studyChunksPerDay
+    : DEFAULT_CHUNKS_PER_DAY;
+  delete migrated.studyHoursPerDay;
   migrated.planPhases = sanitizePlanPhases(raw.planPhases, {
     mftDate: migrated.mftDate,
   });

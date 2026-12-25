@@ -11,10 +11,9 @@ import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
 /**
  * The daily quest: one main bar, not three obligations.
  *
- * Learn is today's weighted share of the remaining chunks under the
- * learner's applied plan: a light phase asks little, an intense
- * heavy phase asks a lot, bounded only by what today's planned
- * hours hold at a realistic chunk pace. No plan asks the default 5.
+ * Learn is today's redistributed share of the remaining chunks under
+ * the learner's applied plan: a light phase asks little, an intense
+ * heavy phase asks a lot. No plan asks the chosen default pace.
  * Review appears only when something is actually due (spaced reviews
  * plus flagged questions, capped at 3 so the queue never becomes
  * debt). Speak is a bonus chip, earned by a teach-back, interview
@@ -23,10 +22,9 @@ import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
  * is simply not on.
  *
  * The finish-everything goal (every chunk done 3 days before the
- * test, buffer spare) drives that share. When the share exceeds
- * today's capacity, the planned hours are short of the goal and
- * paceLine says so honestly; extra chunks always count past the
- * target toward closing the gap.
+ * test, buffer spare) drives that share. Falling behind raises it,
+ * getting ahead lowers it, and paceLine compares planned chunks
+ * with remaining chunks honestly.
  */
 
 export interface QuestPart {
@@ -54,17 +52,17 @@ export interface QuestStatus {
   paceLine: string | null;
   paceState: 'on' | 'behind' | 'done' | null;
   pace: FinishPace | null;
-  /** Hours driving today's target, from the phase or the default pace. */
-  hoursPerDay: number;
+  /** Chunk count driving today's target, from the phase or default. */
+  chunksPerDay: number;
   phase: PlanPhase | null;
-  /** True on a planned rest phase (0 hours): no quest is owed. */
+  /** True on a planned rest phase (0 chunks): no quest is owed. */
   restDay: boolean;
 }
 
-export function questHours(progress: Progress, today: string): { hours: number; phase: PlanPhase | null } {
+export function questChunks(progress: Progress, today: string): { chunks: number; phase: PlanPhase | null } {
   const applied = !progress.planCreatedOn || today >= progress.planCreatedOn;
   const phase = applied ? phaseForDate(progress.planPhases, today) : null;
-  return { hours: phase ? phase.hoursPerDay : (progress.studyHoursPerDay ?? 1.5), phase };
+  return { chunks: phase ? phase.chunksPerDay : (progress.studyChunksPerDay ?? 5), phase };
 }
 
 function shortDate(iso: string): string {
@@ -80,8 +78,8 @@ export function questStatus(
   topics: Topic[],
   today = todayISO(),
 ): QuestStatus {
-  const { hours, phase } = questHours(progress, today);
-  const restDay = hours <= 0;
+  const { chunks, phase } = questChunks(progress, today);
+  const restDay = chunks <= 0;
 
   let learnDone = 0;
   let speakChunks = 0;
@@ -104,9 +102,9 @@ export function questStatus(
     }
   }
 
-  // Today's target is its weighted share of the remaining work
+  // Today's target is its redistributed share of the remaining work
   // under the applied plan (start-of-day remaining, so completing
-  // chunks does not shrink it), bounded by today's capacity.
+  // chunks does not shrink it).
   const appliedPhases =
     !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [];
   const learnTarget = restDay
@@ -114,7 +112,7 @@ export function questStatus(
     : questLearnTarget({
         remainingChunks: remainingChunks + learnDone,
         phases: appliedPhases,
-        defaultHours: progress.studyHoursPerDay ?? 1.5,
+        defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
         today,
         mftDate: progress.mftDate,
       }).target;
@@ -123,7 +121,7 @@ export function questStatus(
     remainingChunks,
     remainingAtDayStart: remainingChunks + learnDone,
     phases: appliedPhases,
-    defaultHours: progress.studyHoursPerDay ?? 1.5,
+    defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
     today,
     mftDate: progress.mftDate,
   });
@@ -141,11 +139,9 @@ export function questStatus(
       paceLine =
         `Behind the finish-everything pace: about ${pace.requiredPerDay} chunks a day ` +
         `on average finishes by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. ` +
-        (pace.capacityBound
-          ? `Today's share is ${pace.todayShare}, more than your planned ${hours} hours hold ` +
-            `(about ${pace.todayCapacity} chunks), so today's quest asks ${pace.todayCapacity}; ` +
-            `more planned hours close the gap.`
-          : `Today's quest asks your plan's share; extra chunks close the gap.`);
+        `Your plan schedules ${pace.plannedChunks} chunks by then, so today's ` +
+        `quest asks ${pace.todayTarget}, its redistributed share. Adding chunks ` +
+        `to a phase, or doing extra today, closes the gap.`;
     }
   }
 
@@ -199,7 +195,7 @@ export function questStatus(
     paceLine,
     paceState,
     pace,
-    hoursPerDay: hours,
+    chunksPerDay: chunks,
     phase,
     restDay,
   };

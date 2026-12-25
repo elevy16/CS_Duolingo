@@ -339,8 +339,7 @@ describe('personalized plan proposal', () => {
     today: '2026-12-25',
     mftDate: '2027-01-14',
     remainingChunks: 401,
-    remainingHours: [20.1, 33.4] as [number, number],
-    defaultHoursPerDay: 1.5,
+    defaultChunksPerDay: 5,
   };
   const note =
     'Lighter until my final, then heavier until my interview, then stay heavy before the MFT.';
@@ -352,9 +351,9 @@ describe('personalized plan proposal', () => {
         plan: {
           explanation: 'Light until biology, heavy after.',
           phases: [
-            { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' },
-            { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' },
-            { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' },
+            { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', chunksPerDay: 5, focus: 'light' },
+            { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', chunksPerDay: 23, focus: 'interview' },
+            { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', chunksPerDay: 23, focus: 'mft' },
           ],
         },
       }),
@@ -362,7 +361,7 @@ describe('personalized plan proposal', () => {
     const res = await personalizePlan(note, context, { endpoint: ENDPOINT, fetchFn });
     expect(res.source).toBe('ai');
     expect(res.proposal?.phases).toHaveLength(3);
-    expect(res.proposal?.phases[0].hoursPerDay).toBe(0.5);
+    expect(res.proposal?.phases[0].chunksPerDay).toBe(5);
     const body = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
     expect(body.mode).toBe('plan-personalize');
     expect(body.learnerAnswer).toBe(note);
@@ -388,7 +387,7 @@ describe('personalized plan proposal', () => {
   it('server prompt carries plan guardrails', () => {
     expect(tutorApiSource).toContain('plan-personalize');
     expect(tutorApiSource).toContain('Never invent progress');
-    expect(tutorApiSource).toContain('Never exceed 6 hours a day');
+    expect(tutorApiSource).toContain('Never exceed 60 chunks a day');
   });
 });
 

@@ -139,8 +139,8 @@ export interface PlanPhase {
   start: string;
   /** Inclusive ISO end day, YYYY-MM-DD. */
   end: string;
-  /** Planned study hours per day in this phase, 0 to 6. */
-  hoursPerDay: number;
+  /** Planned new chunks per day in this phase, 0 to 60. */
+  chunksPerDay: number;
   focus: PlanFocus;
 }
 
@@ -204,7 +204,9 @@ export interface Progress {
   seenQuestionIds?: string[];
   /** True once the first-run MFT-date setup was answered or skipped. */
   mftSetupSeen?: boolean;
-  /** Chosen daily study effort in hours, for plan projections. */
+  /** Chosen default pace in new chunks per day, for plan projections. */
+  studyChunksPerDay?: number;
+  /** Legacy daily effort in hours; migrated to chunks and then removed. */
   studyHoursPerDay?: number;
   /** Optional AI-personalized study phases; absent means the default plan. */
   planPhases?: PlanPhase[];

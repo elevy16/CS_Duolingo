@@ -25,10 +25,10 @@ the attempt gate, in code before any provider call):
 - **Explain differently** uses a new analogy at a simpler level, then maps
   it back onto the real concept.
 - **Plan-personalize** turns a learner's described constraints into
-  dated study phases (label, start, end, hours per day capped at 6,
+  dated study phases (label, start, end, chunks per day capped at 60,
   focus) plus a short explanation, returned as structured JSON. It uses
   only the aggregate plan facts sent with the request (today, MFT date,
-  remaining chunks/hours, default pace) and never invents progress. The
+  remaining chunks, default chunk pace) and never invents progress. The
   client re-validates and clamps every phase, and nothing applies until
   the learner confirms in the UI.
 - **Ask-question** answers the learner's own question about the chunk
@@ -157,7 +157,7 @@ case no matter what.
   only, it also sends the learner's plan note and aggregate plan facts.
   For interview-followup it sends the problem, what the learner just
   said, and the interview transcript so far
-  (dates, remaining chunks/hours, default pace). No identity, nothing else.
+  (dates, remaining chunks, default chunk pace). No identity, nothing else.
 - That request goes to your own Vercel function, which forwards it to the
   one provider whose key you configured (Anthropic or OpenAI) and returns
   the answer. The function never logs learner answers.

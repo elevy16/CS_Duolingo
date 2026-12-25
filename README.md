@@ -101,22 +101,22 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows a neat summary first (chunks left, estimated hours, finish
-  window, buffer in plain words) with the full math one tap down.
-  Confidence through clear math, not softening: the projections assume a
-  real daily effort. The chosen date also drives the spaced-review
+  menu shows a neat summary first (chunks left, projected finish,
+  buffer in plain words) with the full math one tap down.
+  Confidence through clear math, not softening: plans count chunks
+  per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then
   stretch normally.
 - **Personalize the plan with AI, optionally.** In Your plan you can
   describe your real schedule by typing or talking ("lighter until my
   final next week, heavier before my interview, stay
-  heavy before the MFT") and the AI proposes dated phases with hours per
-  day and a focus. You review and can edit every phase before applying;
+  heavy before the MFT") and the AI proposes dated phases with chunks
+  per day and a focus. You review and can edit every phase before applying;
   nothing changes until you confirm, and resetting to the default plan
   is one tap. Applied phases drive today's quest finish line, the
   chunks-per-day target, and the finish projection, which stays honest
   when phases are not enough and names the options plainly. Only your
-  note and aggregate facts (dates, remaining chunks and hours) are sent,
+  note and aggregate facts (dates, remaining chunks, default chunk pace) are sent,
   and only when you tap ask.
 - **Stage-aware MFT gap advice.** The MFT Curriculum map does not call
   later, unreached categories a "biggest gap" while you are learning in
@@ -125,20 +125,18 @@ actually open every day.
   biggest gap when most of the path is done or in final-week triage
   within 7 days of the MFT.
 - **A plan-based quest, not random quests.** Today's quest is one main
-  bar: new chunks at today's weighted share of the remaining work
-  under your applied plan, so a light phase asks little and an
-  intense heavy phase asks a lot, bounded only by what today's
-  planned hours hold at a realistic chunk pace (about 9 chunks an
-  hour). No plan asks a default 5. A Review bar appears only when
+  bar: new chunks at today's redistributed share of the remaining
+  work under your applied plan, so a light phase asks little and an
+  intense heavy phase asks a lot. No plan asks the chosen default
+  pace, five chunks a day unless changed. A Review bar appears only when
   spaced reviews or flagged questions are actually due (capped at 3
   so the queue never becomes debt). Speaking out loud earns a bonus
   chip and never gates completion. The finish-everything goal (every
   chunk done 3 days before your test date) drives the share and
   shows as a calm pace line, on pace or behind with the average it
-  needs; when your share exceeds what today's hours hold, it says
-  the planned hours are short instead of asking the impossible.
+  needs, comparing planned chunks with remaining chunks directly.
   Extra work still counts past the target, with nothing owed after.
-  Phases are directly editable on the plan page (dates, hours,
+  Phases are directly editable on the plan page (dates, chunks per day,
   focus, add or remove), with a confidence check on finishing
   everything with buffer; fall behind and the remaining work
   re-spreads over the days left, get ahead and the share shrinks.

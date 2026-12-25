@@ -10,7 +10,7 @@ import {
   migrateProgress,
   parseProgressImport,
   setMftDate,
-  setStudyHours,
+  setStudyChunks,
   setPlanPhases,
   clearPlanPhases,
   skipMftSetup,
@@ -30,11 +30,11 @@ describe('MFT date storage', () => {
     const legacy = { ...emptyProgress() } as Record<string, unknown>;
     delete legacy.mftDate;
     delete legacy.mftSetupSeen;
-    delete legacy.studyHoursPerDay;
+    delete legacy.studyChunksPerDay;
     const migrated = migrateProgress(legacy);
     expect(migrated.mftDate).toBeNull();
     expect(migrated.mftSetupSeen).toBe(false);
-    expect(migrated.studyHoursPerDay).toBe(1.5);
+    expect(migrated.studyChunksPerDay).toBe(5);
     // Garbage dates never stick.
     expect(migrateProgress({ ...emptyProgress(), mftDate: 'soon' }).mftDate).toBeNull();
     expect(setMftDate(emptyProgress(), '2027-02-30').mftDate).toBeNull();
@@ -83,18 +83,16 @@ describe('first-run setup', () => {
 });
 
 describe('plan analytics pacing math', () => {
-  it('projects finish and buffer at daily effort levels, no rest buffer', () => {
+  it('projects finish and buffer from chunks per day, no time estimate', () => {
     const p = setMftDate(emptyProgress(), '2027-01-14');
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.daysLeft).toBe(21);
     expect(plan.remainingChunks).toBe(483);
-    expect(plan.remainingHours).toEqual([40.3, 64.4]);
-    expect(plan.effort).toBe(1.5);
-    // 1.5 hrs/day = 90 min = 11-18 chunks/day at 5-8 min a chunk.
-    expect(plan.projection.chunksPerDay).toEqual([11, 18]);
-    expect(plan.projection.daysToFinish).toEqual([27, 43]);
-    expect(plan.projection.finishWindow).toEqual(['2027-01-20', '2027-02-05']);
-    expect(plan.projection.bufferDays).toEqual([-22, -6]);
+    expect(plan.effort).toBe(5);
+    expect(plan.projection.chunksPerDay).toBe(5);
+    expect(plan.projection.daysToFinish).toBe(97);
+    expect(plan.projection.finishDate).toBe('2027-03-30');
+    expect(plan.projection.bufferDays).toBe(-75);
     // Finish-everything pace keeps 3 buffer days; with no applied
     // plan the quest target is the default 5, not the pace average.
     expect(plan.pace?.finishBy).toBe('2027-01-11');
@@ -104,47 +102,47 @@ describe('plan analytics pacing math', () => {
     expect(plan.headline).toContain('26');
     expect(plan.headline).toContain('share');
     expect(plan.headline).toContain('finish every chunk');
-    // Effort levels: more hours, earlier finish, bigger buffer.
-    const [one, , two] = plan.projections;
-    expect(one.hoursPerDay).toBe(1);
-    expect(two.daysToFinish[1]).toBeLessThan(one.daysToFinish[1]);
-    expect(two.bufferDays![0]).toBeGreaterThan(one.bufferDays![0]);
+    // Pace levels: more chunks a day, earlier finish, bigger buffer.
+    const [five, , fifteen] = plan.projections;
+    expect(five.chunksPerDay).toBe(5);
+    expect(fifteen.daysToFinish).toBeLessThan(five.daysToFinish);
+    expect(fifteen.bufferDays!).toBeGreaterThan(five.bufferDays!);
     // Framing is confident and honest, never guilt or rest-day softening.
     expect(plan.framing).not.toMatch(/rest day|behind|guilt|debt/i);
   });
 
   it('chosen effort persists and drives the headline projection', () => {
     let p = setMftDate(emptyProgress(), '2027-01-14');
-    p = setStudyHours(p, 2);
+    p = setStudyChunks(p, 15);
     const plan = planAnalytics(p, topics, '2026-12-24');
-    expect(plan.effort).toBe(2);
-    expect(plan.projection.hoursPerDay).toBe(2);
-    expect(plan.framing).toContain('2 hours a day');
-    expect(setStudyHours(p, 99).studyHoursPerDay).toBe(1.5);
+    expect(plan.effort).toBe(15);
+    expect(plan.projection.chunksPerDay).toBe(15);
+    expect(plan.framing).toContain('15 chunks a day');
+    expect(setStudyChunks(p, 99).studyChunksPerDay).toBe(5);
   });
 
   it('with a comfortable date, framing names the review buffer', () => {
-    const p = setStudyHours(setMftDate(emptyProgress(), '2027-02-28'), 2);
+    const p = setStudyChunks(setMftDate(emptyProgress(), '2027-02-28'), 15);
     const plan = planAnalytics(p, topics, '2026-12-24');
-    expect(plan.projection.bufferDays![0]).toBeGreaterThanOrEqual(3);
+    expect(plan.projection.bufferDays!).toBeGreaterThanOrEqual(3);
     expect(plan.framing).toContain('buffer');
     expect(plan.framing).toContain('super prepared');
   });
 
-  it('no date still shows honest hours and projections', () => {
+  it('no date still shows honest chunk projections', () => {
     const plan = planAnalytics(emptyProgress(), topics, '2026-12-24');
     expect(plan.daysLeft).toBeNull();
     expect(plan.projection.bufferDays).toBeNull();
-    expect(plan.remainingHours).toEqual([40.3, 64.4]);
-    expect(plan.framing).toContain('hours');
+    expect(plan.framing).toContain('483 chunks remain');
+    expect(plan.framing).not.toMatch(/hours|minutes/);
   });
 });
 
 describe('personalized phase plan', () => {
   const phases = [
-    { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', hoursPerDay: 0.5, focus: 'light' as const },
-    { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', hoursPerDay: 2.5, focus: 'interview' as const },
-    { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', hoursPerDay: 2.5, focus: 'mft' as const },
+    { label: 'Light until biology final', start: '2026-12-25', end: '2026-12-28', chunksPerDay: 5, focus: 'light' as const },
+    { label: 'Heavy before my interview', start: '2026-12-29', end: '2027-01-04', chunksPerDay: 23, focus: 'interview' as const },
+    { label: 'Heavy before the MFT', start: '2027-01-05', end: '2027-01-13', chunksPerDay: 23, focus: 'mft' as const },
   ];
 
   it('drives today target, quest, projection, and survives export/import', () => {
@@ -153,19 +151,18 @@ describe('personalized phase plan', () => {
     const plan = planAnalytics(p, topics, '2026-12-25');
     expect(plan.personalized).toBe(true);
     expect(plan.currentPhase?.label).toContain('biology');
-    expect(plan.todayTarget.hoursPerDay).toBe(0.5);
-    expect(plan.todayTarget.chunksPerDay).toEqual([3, 6]);
-    // Light phase target is its weighted share of 483 chunks,
-    // bounded by what 0.5 planned hours hold: 5.
-    expect(plan.todayTarget.questLearnTarget).toBe(5);
+    expect(plan.todayTarget.chunksPerDay).toBe(5);
+    // Behind pace, the light phase's redistributed share rises above
+    // its written 5 chunks: ceil(483 x 5 / 342 planned chunks).
+    expect(plan.todayTarget.questLearnTarget).toBe(8);
     expect(plan.pace?.requiredPerDay).toBeGreaterThan(20);
     expect(plan.phaseProjection?.finishesByMft).toBe(false);
-    expect(plan.framing).toContain('Finishing every chunk');
+    expect(plan.framing).toContain('finishing everything');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questLearnTarget).toBe(23); // heavy share, capacity-bound, no cap at 8
-    expect(heavy.todayTarget.chunksPerDay).toEqual([18, 30]);
+    expect(heavy.todayTarget.questLearnTarget).toBe(44); // redistributed heavy share
+    expect(heavy.todayTarget.chunksPerDay).toBe(23);
 
     const roundTripped = parseProgressImport(exportProgress(p));
     expect(roundTripped.planPhases).toEqual(phases);
@@ -190,7 +187,7 @@ describe('personalized phase plan', () => {
       ],
     });
     expect(dirty.planPhases).toHaveLength(1);
-    expect(dirty.planPhases![0].hoursPerDay).toBe(6);
+    expect(dirty.planPhases![0].chunksPerDay).toBe(55); // legacy 40 hrs clamps, then migrates
     expect(dirty.planPhases![0].end).toBe('2027-01-14');
     expect(dirty.planPhases![0].focus).toBe('balanced');
   });
@@ -198,7 +195,7 @@ describe('personalized phase plan', () => {
   it('insufficient phases get plain options, no guilt or red language', () => {
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, [
-      { label: 'Very light', start: '2026-12-25', end: '2027-01-13', hoursPerDay: 0.25, focus: 'light' },
+      { label: 'Very light', start: '2026-12-25', end: '2027-01-13', chunksPerDay: 2, focus: 'light' },
     ], '', '2026-12-25');
     const plan = planAnalytics(p, topics, '2026-12-25');
     expect(plan.phaseProjection?.finishesByMft).toBe(false);

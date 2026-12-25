@@ -1,7 +1,7 @@
 import type { PlanPhase, Progress, Topic } from './types';
 import {
   bufferLabel,
-  chunksPerDayForHours,
+  DEFAULT_CHUNKS_PER_DAY,
   finishPace,
   type FinishPace,
   questLearnTarget,
@@ -23,73 +23,50 @@ import {
 } from './progress';
 
 /**
- * Pacing math for the "Your plan" view. The tone is confidence through
- * clarity, not softening: assume a real daily study commitment, show the
- * honest hours, project a finish date at each effort level, and name the
- * buffer left before the MFT for review and simulation. No guilt, no red
- * alarms, and no forced rest-day messaging: if the math works, say so
- * plainly so she can trust it.
+ * Pacing math for the "Your plan" view. Everything is counted in
+ * chunks per day. The app does not estimate how long a chunk takes:
+ * chunk types vary, and the count is the part the learner controls.
  */
 
-/** Honest per-chunk time range, in minutes. */
-export const MINUTES_PER_CHUNK: [number, number] = [5, 8];
-/** Effort levels offered in the plan, hours of study per day. */
-export const EFFORT_LEVELS = [1, 1.5, 2] as const;
-export const DEFAULT_EFFORT = 1.5;
+/** Default pace choices offered when no phases are applied. */
+export const EFFORT_LEVELS = [5, 10, 15] as const;
+export const DEFAULT_EFFORT = DEFAULT_CHUNKS_PER_DAY;
 
 export interface EffortProjection {
-  hoursPerDay: number;
-  /** Chunks a day at this effort, as a range from the per-chunk estimate. */
-  chunksPerDay: [number, number];
-  /** Days of daily study to finish every remaining chunk, range. */
-  daysToFinish: [number, number];
-  /** Projected finish window [earliest, latest] as ISO days. */
-  finishWindow: [string, string];
-  /** Days between finishing and the MFT for review/simulation; null w/o date. */
-  bufferDays: [number, number] | null;
+  chunksPerDay: number;
+  daysToFinish: number;
+  finishDate: string;
+  /** Days between finishing and the test; negative means late. */
+  bufferDays: number | null;
 }
 
 export interface PlanAnalytics {
   mftDate: string | null;
-  /** Days until the MFT; null when no date is set, negative once passed. */
   daysLeft: number | null;
   totalChunks: number;
   doneChunks: number;
   remainingChunks: number;
-  /** Interview-path chunks still to do (the minimum-effective core). */
   interviewRemainingChunks: number;
   bankedTopics: number;
   totalTopics: number;
   streakDays: number;
   bossBest: { score: number; total: number; day: string } | null;
   simulationsDone: number;
-  /** Estimated hours to finish every remaining chunk, as a range. */
-  remainingHours: [number, number];
-  /** Chosen effort level the headline projection uses. */
+  /** Chosen default pace in chunks per day. */
   effort: number;
-  /** Projection at the chosen effort. */
   projection: EffortProjection;
-  /** Projections at every offered effort level. */
   projections: EffortProjection[];
-  /** Confident, honest one-paragraph framing of where things stand. */
   framing: string;
-  /** Applied personalized phases; empty means the default plan. */
   phases: PlanPhase[];
   personalized: boolean;
-  /** Phase covering today, when personalized and today is inside one. */
   currentPhase: PlanPhase | null;
-  /** Today's target under the active plan. */
   todayTarget: {
-    hoursPerDay: number;
-    chunksPerDay: [number, number];
+    chunksPerDay: number;
     questLearnTarget: number;
     label: string;
   };
-  /** Finish projection across phases; null on the default plan. */
   phaseProjection: PhaseProjection | null;
-  /** Short summary for the top of Your plan; framing has the full math. */
   headline: string;
-  /** Pace to finish every chunk with buffer spare; null without a date. */
   pace: FinishPace | null;
 }
 
@@ -100,30 +77,24 @@ function remainingIn(progress: Progress, topics: Topic[]): number {
   );
 }
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
-
 function project(
   remainingChunks: number,
-  hoursPerDay: number,
+  chunksPerDay: number,
   daysLeft: number | null,
   today: string,
 ): EffortProjection {
-  const [lo, hi] = MINUTES_PER_CHUNK;
-  const minutesPerDay = hoursPerDay * 60;
-  const daysFast = Math.ceil((remainingChunks * lo) / minutesPerDay);
-  const daysSlow = Math.ceil((remainingChunks * hi) / minutesPerDay);
+  const daysToFinish = remainingChunks === 0
+    ? 0
+    : Math.ceil(remainingChunks / chunksPerDay);
   return {
-    hoursPerDay,
-    chunksPerDay: [
-      Math.floor(minutesPerDay / hi),
-      Math.floor(minutesPerDay / lo),
-    ],
-    daysToFinish: [daysFast, daysSlow],
-    finishWindow: [addDays(today, daysFast), addDays(today, daysSlow)],
-    bufferDays:
-      daysLeft !== null && daysLeft > 0
-        ? [daysLeft - daysSlow, daysLeft - daysFast]
-        : null,
+    chunksPerDay,
+    daysToFinish,
+    // Studying today counts as day one, so finishing after N study
+    // days lands N-1 calendar days from today.
+    finishDate: addDays(today, Math.max(0, daysToFinish - 1)),
+    bufferDays: daysLeft !== null && daysLeft > 0
+      ? daysLeft - Math.max(0, daysToFinish - 1)
+      : null,
   };
 }
 
@@ -140,31 +111,26 @@ export function planAnalytics(
     progress,
     topicsForPath(topics, 'interview'),
   );
-  const [lo, hi] = MINUTES_PER_CHUNK;
-  const remainingHours: [number, number] = [
-    round1((remainingChunks * lo) / 60),
-    round1((remainingChunks * hi) / 60),
-  ];
   const effort = (EFFORT_LEVELS as readonly number[]).includes(
-    progress.studyHoursPerDay ?? 0,
+    progress.studyChunksPerDay ?? 0,
   )
-    ? (progress.studyHoursPerDay as number)
+    ? (progress.studyChunksPerDay as number)
     : DEFAULT_EFFORT;
-  const projections = EFFORT_LEVELS.map((h) =>
-    project(remainingChunks, h, daysLeft, today),
+  const projections = EFFORT_LEVELS.map((chunks) =>
+    project(remainingChunks, chunks, daysLeft, today),
   );
-  const defaultProjection = projections.find((p) => p.hoursPerDay === effort)!;
+  const defaultProjection = projections.find((p) => p.chunksPerDay === effort)!;
   const phases = sanitizePlanPhases(progress.planPhases, { mftDate });
   const personalized = phases.length > 0;
   const currentPhase = personalized ? phaseForDate(phases, today) : null;
   const phaseProjection = personalized
     ? projectPhases(remainingChunks, phases, today, mftDate, effort)
     : null;
-  const todayHours = currentPhase ? currentPhase.hoursPerDay : effort;
+  const todayChunks = currentPhase ? currentPhase.chunksPerDay : effort;
   const pace = finishPace({
     remainingChunks,
     phases: personalized ? phases : [],
-    defaultHours: effort,
+    defaultChunksPerDay: effort,
     today,
     mftDate,
   });
@@ -175,14 +141,11 @@ export function planAnalytics(
     0,
   );
   const todayTarget = {
-    hoursPerDay: todayHours,
-    chunksPerDay: chunksPerDayForHours(todayHours),
-    // Quest target is today's weighted share under the applied plan,
-    // bounded by capacity; no plan asks the default 5.
+    chunksPerDay: todayChunks,
     questLearnTarget: questLearnTarget({
       remainingChunks: remainingChunks + doneToday,
       phases: personalized ? phases : [],
-      defaultHours: effort,
+      defaultChunksPerDay: effort,
       today,
       mftDate,
     }).target,
@@ -190,41 +153,40 @@ export function planAnalytics(
   };
   const projection: EffortProjection = phaseProjection
     ? {
-        hoursPerDay: todayHours,
-        chunksPerDay: todayTarget.chunksPerDay,
+        chunksPerDay: todayChunks,
         daysToFinish: phaseProjection.daysToFinish,
-        finishWindow: phaseProjection.finishWindow,
+        finishDate: phaseProjection.finishDate,
         bufferDays: phaseProjection.bufferDays,
       }
     : defaultProjection;
   const buffer = projection.bufferDays;
 
   let framing: string;
-  if (personalized && remainingChunks > 0 && daysLeft !== null && daysLeft > 0 && buffer) {
-    if (buffer[0] >= 0) {
-      framing = `Your phases work. About ${remainingHours[0]} to ${remainingHours[1]} hours remain, your plan schedules ${phaseProjection!.plannedHours} hours before the MFT, and you finish around ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, with ${bufferLabel(buffer).toLowerCase()}. Today is ${todayTarget.label.toLowerCase()} at ${todayHours} hours, and today's Learn target is ${todayTarget.questLearnTarget} new chunks.`;
-    } else if (buffer[1] >= 0) {
-      framing = `Your phases are close. About ${remainingHours[0]} to ${remainingHours[1]} hours remain and the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, which is ${bufferLabel(buffer).toLowerCase()} before your MFT. Finishing every chunk by ${formatMftDate(pace!.finishBy)} keeps ${pace!.bufferDays} days spare and needs about ${pace!.requiredPerDay} new chunks a day on average. Today is ${todayTarget.label.toLowerCase()} at ${todayHours} hours, and today's Learn target is ${todayTarget.questLearnTarget} new chunks.`;
+  if (personalized && remainingChunks > 0 && daysLeft !== null && daysLeft > 0 && buffer !== null) {
+    if (pace?.onPace) {
+      framing = `Your phases work. They plan ${pace.plannedChunks} chunks by ${formatMftDate(pace.finishBy)}, covering the ${remainingChunks} chunks left and keeping ${pace.bufferDays} days spare before your MFT. At those daily chunk counts you finish around ${formatMftDate(projection.finishDate)}, with ${bufferLabel(buffer).toLowerCase()}. Today is ${todayTarget.label.toLowerCase()} at ${todayChunks} chunks a day, and today's quest asks ${todayTarget.questLearnTarget} new chunks.`;
+    } else if (buffer >= 0) {
+      framing = `Your phases finish every chunk by the MFT, around ${formatMftDate(projection.finishDate)}, but not with the full buffer. Finishing by ${formatMftDate(pace!.finishBy)} keeps ${pace!.bufferDays} days spare and needs about ${pace!.requiredPerDay} new chunks a day on average. Your phases plan ${pace!.plannedChunks} of the ${remainingChunks} chunks left by then. Today is ${todayTarget.label.toLowerCase()} at ${todayChunks} chunks a day, and today's quest asks ${todayTarget.questLearnTarget} new chunks.`;
     } else {
-      framing = `Straight with you: these phases do not finish every chunk with buffer to spare. The goal stays finishing everything by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare, which needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. Adding time to a heavy phase is how the math closes. Today's quest asks ${todayTarget.questLearnTarget} new chunks, your plan's share for today; adding planned hours is how the math closes.`;
+      framing = `Straight with you: these phases do not finish every chunk with buffer to spare. The goal stays finishing everything by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare, which needs about ${pace!.requiredPerDay} new chunks a day on average. Your phases plan ${pace!.plannedChunks} of the ${remainingChunks} chunks left by then, and at those counts the projected finish is ${formatMftDate(projection.finishDate)}. Adding chunks to a heavy phase is how the math closes. Today's quest asks ${todayTarget.questLearnTarget} new chunks, your redistributed share for today.`;
     }
   } else if (remainingChunks === 0) {
     framing =
       'Every chunk is done. What is left is reviews, boss levels, and a timed simulation or two, which is exactly how you walk in feeling prepared.';
   } else if (daysLeft === null) {
-    framing = `The whole remaining curriculum is about ${remainingHours[0]} to ${remainingHours[1]} hours of real work. At ${effort} hours a day that is roughly ${projection.daysToFinish[0]} to ${projection.daysToFinish[1]} days of studying. Add your MFT date and this page will show your finish projection and the review buffer before the test.`;
+    framing = `${remainingChunks} chunks remain. At ${effort} chunks a day that is ${projection.daysToFinish} study days, finishing around ${formatMftDate(projection.finishDate)}. Add your MFT date and this page will show whether that leaves a review buffer before the test.`;
   } else if (daysLeft < 0) {
     framing =
-      'Your MFT date has passed, so the remaining chunks are interview prep now, at whatever daily effort you choose. The projections below still show how fast each effort level clears them.';
+      'Your MFT date has passed, so the remaining chunks are interview prep now, at whatever daily chunk count you choose. The projections below still show how fast each pace clears them.';
   } else if (daysLeft === 0) {
     framing =
       'Today is the day. No new material: a light review if it settles you, then go show what you know.';
-  } else if (buffer && buffer[0] >= 3) {
-    framing = `Here is the honest math, and it works. About ${remainingHours[0]} to ${remainingHours[1]} hours of chunks remain, and at ${effort} hours a day you finish the entire curriculum around ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, leaving roughly ${buffer[0]} to ${buffer[1]} days before your MFT purely for reviews, boss levels, and timed simulations. That buffer is what feeling super prepared is made of.`;
-  } else if (buffer && buffer[1] >= 0) {
-    framing = `The math works at ${effort} hours a day: about ${remainingHours[0]} to ${remainingHours[1]} hours remain, finishing around ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}, right up against your MFT with a small review buffer. If you want a bigger buffer, the 2-hours-a-day line below shows exactly what it buys you.`;
+  } else if (pace?.onPace) {
+    framing = `Here is the honest math, and it works. At ${effort} chunks a day you finish every remaining chunk around ${formatMftDate(projection.finishDate)}, keeping ${pace.bufferDays} days spare before your MFT for reviews, boss levels, and timed simulations. That buffer is what feeling super prepared is made of.`;
+  } else if (buffer !== null && buffer >= 0) {
+    framing = `At ${effort} chunks a day you finish around ${formatMftDate(projection.finishDate)}, before your MFT but without the full ${pace!.bufferDays}-day buffer. Finishing by ${formatMftDate(pace!.finishBy)} needs about ${pace!.requiredPerDay} chunks a day on average. A higher daily chunk count below shows exactly what it buys you.`;
   } else {
-    framing = `Straight with you: finishing every chunk by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare before your MFT, needs about ${pace!.requiredPerDay} new chunks a day on average, roughly ${pace!.requiredHoursPerDay} hours a day at a realistic chunk pace. At ${effort} hours a day the finish window is ${formatMftDate(projection.finishWindow[0])} to ${formatMftDate(projection.finishWindow[1])}. The goal does not shrink; the hours are the lever. Today's quest asks ${todayTarget.questLearnTarget} new chunks; extra chunks beyond it close the gap.`;
+    framing = `Straight with you: finishing every chunk by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare before your MFT, needs about ${pace!.requiredPerDay} new chunks a day on average. At ${effort} chunks a day the projected finish is ${formatMftDate(projection.finishDate)}. The goal does not shrink; the daily chunk count is the lever. Today's quest asks ${todayTarget.questLearnTarget} new chunks; extra chunks beyond it close the gap.`;
   }
 
   return {
@@ -239,7 +201,6 @@ export function planAnalytics(
     streakDays: streak(progress, today),
     bossBest: progress.bossBest ?? null,
     simulationsDone: progress.simulationDays?.length ?? 0,
-    remainingHours,
     effort,
     projection,
     projections,

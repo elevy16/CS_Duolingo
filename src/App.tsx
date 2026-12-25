@@ -43,7 +43,7 @@ import {
   setInterviewDate,
   recordSeenQuestions,
   skipMftSetup,
-  setStudyHours,
+  setStudyChunks,
   setPlanPhases,
   clearPlanPhases,
 } from './lib/progress';
@@ -711,7 +711,7 @@ export default function App() {
         onExit={() => setView({ name: 'home' })}
         onSetDate={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(date ? `MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}` : 'MFT date cleared. No clock running.'); }}
         onSetInterviewDate={(date) => { setProgress((p) => setInterviewDate(p, date)); setCelebration(date ? `Interview date saved. ${interviewCountdownLabel(setInterviewDate(progress, date)) ?? ''}` : 'Interview date cleared. No clock running.'); }}
-        onSetEffort={(hours) => setProgress((p) => setStudyHours(p, hours))}
+        onSetEffort={(chunks) => setProgress((p) => setStudyChunks(p, chunks))}
         onApplyPlan={(phases, explanation) => {
           setProgress((p) => setPlanPhases(p, phases, explanation));
           setCelebration('Personalized plan applied. Today\'s quest now follows your phases.');
@@ -1006,7 +1006,7 @@ export default function App() {
             {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
             {todayPhase && (
               <p className="quest-phase">
-                {todayPhase.label} · {todayPhase.hoursPerDay} hrs today
+                {todayPhase.label} · {todayPhase.chunksPerDay} chunks today
               </p>
             )}
             {pathMode === 'mft' && countdownLabel(progress) && (
@@ -1982,7 +1982,7 @@ function MftSetupCard({
       <p className="lesson-text">
         Add the date you are planning to take the Major Field Test and the
         app will keep a calm countdown at the top and turn the remaining
-        chunks into a honest daily pace at a real study effort. No alarms, no
+        chunks into an honest daily chunk pace. No alarms, no
         guilt math, just clear math you can trust. You can change it anytime in the menu under Your plan.
       </p>
       <div className="mft-setup-row">
@@ -2027,7 +2027,7 @@ function YourPlan({
   onExit: () => void;
   onSetDate: (date: string | null) => void;
   onSetInterviewDate: (date: string | null) => void;
-  onSetEffort: (hours: number) => void;
+  onSetEffort: (chunks: number) => void;
   onApplyPlan: (phases: PlanPhase[], explanation: string) => void;
   onClearPlan: () => void;
 }) {
@@ -2066,8 +2066,7 @@ function YourPlan({
       today: todayISO(),
       mftDate: plan.mftDate,
       remainingChunks: plan.remainingChunks,
-      remainingHours: plan.remainingHours,
-      defaultHoursPerDay: plan.effort,
+      defaultChunksPerDay: plan.effort,
     });
     setAsking(false);
     if (res.proposal) {
@@ -2093,7 +2092,7 @@ function YourPlan({
       mftDate: plan.mftDate,
     });
     if (phases.length === 0) {
-      setPlanError('Those phases do not form a usable plan. Check the dates and hours.');
+      setPlanError('Those phases do not form a usable plan. Check the dates and chunk counts.');
       return;
     }
     onApplyPlan(phases, proposal.explanation);
@@ -2110,7 +2109,7 @@ function YourPlan({
         <span className={`phase-focus focus-${phase.focus}`}>{phase.focus}</span>
       </div>
       <div className="phase-meta">
-        {formatMftDate(phase.start)} – {formatMftDate(phase.end)} · {phase.hoursPerDay} hrs/day
+        {formatMftDate(phase.start)} – {formatMftDate(phase.end)} · {phase.chunksPerDay} chunks/day
       </div>
     </li>
   );
@@ -2118,7 +2117,7 @@ function YourPlan({
   const exampleChips = [
     'Light until [your busy stretch ends], then heavier until my test.',
     'Light on weekdays, heavier on weekends.',
-    'Almost nothing until [date], then 2.5 hours a day until my test.',
+    'Almost nothing until [date], then 20 chunks a day until my test.',
     'Steady until my interview, then switch focus to the test.',
   ];
 
@@ -2135,8 +2134,8 @@ function YourPlan({
             done, {plan.bankedTopics} of {plan.totalTopics} topics banked.
           </li>
           <li>
-            <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.hoursPerDay}{' '}
-            hrs. Learn {plan.todayTarget.questLearnTarget} new chunks and review what is
+            <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.chunksPerDay}{' '}
+            chunks a day. Learn {plan.todayTarget.questLearnTarget} new chunks and review what is
             due. Speaking is a bonus, never required.
           </li>
           <li>
@@ -2147,10 +2146,10 @@ function YourPlan({
           </li>
           {plan.pace && !plan.pace.onPace && (
             <li>
-              <strong>Honest check:</strong> planned hours cover about{' '}
-              {plan.pace.plannedCapacity} of the {plan.remainingChunks} chunks left, so the
-              goal needs about {plan.pace.requiredHoursPerDay} hrs a day on average. More
-              time in a heavy phase closes it.
+              <strong>Honest check:</strong> your plan schedules{' '}
+              {plan.pace.plannedChunks} of the {plan.remainingChunks} chunks left by then, so
+              finishing with buffer needs about {plan.pace.requiredPerDay} chunks a day on
+              average. More chunks in a heavy phase closes it.
             </li>
           )}
         </ul>
@@ -2158,34 +2157,30 @@ function YourPlan({
           <summary>How the math works</summary>
           <p className="lesson-text">{plan.framing}</p>
           <p className="hint">
-            Estimates use 5–8 minutes a chunk: a learn chunk with its voice
-            check runs longer, matching and flashcards run shorter. Reviews
-            ride along inside the hours, capped at three a day. Projected
-            finish at the current plan:{' '}
-            {formatMftDate(plan.projection.finishWindow[0])} to{' '}
-            {formatMftDate(plan.projection.finishWindow[1])}
-            {plan.projection.bufferDays
+            The plan counts chunks, not estimated study time. Reviews ride
+            along separately, capped at three a day. Projected finish at
+            the current daily chunk counts:{' '}
+            {formatMftDate(plan.projection.finishDate)}
+            {plan.projection.bufferDays !== null
               ? `, ${bufferLabel(plan.projection.bufferDays).toLowerCase()}`
               : ''}
-            . About {Math.round(plan.remainingHours[0])}–
-            {Math.round(plan.remainingHours[1])} hours of work remain.
+            . {plan.remainingChunks} chunks remain.
           </p>
           {!plan.personalized && (
             <>
-              <h4>Daily effort</h4>
-              <div className="effort-row" role="group" aria-label="Daily study effort">
+              <h4>Daily chunks</h4>
+              <div className="effort-row" role="group" aria-label="Daily chunk pace">
                 {plan.projections.map((proj) => (
                   <button
-                    key={proj.hoursPerDay}
-                    className={proj.hoursPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
-                    aria-pressed={proj.hoursPerDay === plan.effort}
-                    onClick={() => onSetEffort(proj.hoursPerDay)}
+                    key={proj.chunksPerDay}
+                    className={proj.chunksPerDay === plan.effort ? 'effort-option active' : 'effort-option'}
+                    aria-pressed={proj.chunksPerDay === plan.effort}
+                    onClick={() => onSetEffort(proj.chunksPerDay)}
                   >
-                    <span className="effort-main">{proj.hoursPerDay} hr{proj.hoursPerDay === 1 ? '' : 's'}/day</span>
+                    <span className="effort-main">{proj.chunksPerDay} chunks/day</span>
                     <span className="effort-sub">
-                      ~{proj.chunksPerDay[0]}–{proj.chunksPerDay[1]} chunks/day · done by{' '}
-                      {formatMftDate(proj.finishWindow[1])}
-                      {proj.bufferDays ? ` · ${bufferLabel(proj.bufferDays)}` : ''}
+                      done by {formatMftDate(proj.finishDate)}
+                      {proj.bufferDays !== null ? ` · ${bufferLabel(proj.bufferDays)}` : ''}
                     </span>
                   </button>
                 ))}
@@ -2283,7 +2278,7 @@ function YourPlan({
             </ul>
             <p className="hint">
               Today&apos;s quest is exactly this plan&apos;s share for today at{' '}
-              {plan.todayTarget.hoursPerDay} hrs: Learn {plan.todayTarget.questLearnTarget}{' '}
+              {plan.todayTarget.chunksPerDay} chunks a day: Learn {plan.todayTarget.questLearnTarget}{' '}
               new chunks, review what is due. Speaking is a bonus, never required.
               Fall behind and the remaining work re-spreads over the days left;
               get ahead and tomorrow&apos;s share shrinks.
@@ -2292,7 +2287,7 @@ function YourPlan({
               <p className="hint">
                 {plan.pace.onPace
                   ? `Confidence check: this plan finishes every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your test.`
-                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} needs about ${plan.pace.requiredHoursPerDay} hrs a day on average. Add hours to a phase below and watch this line change.`}
+                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} needs about ${plan.pace.requiredPerDay} chunks a day on average. Add chunks to a phase below and watch this line change.`}
               </p>
             )}
             <div className="button-row">
@@ -2327,7 +2322,7 @@ function YourPlan({
                 {proposal.phases.map((phase, i) => (
                   <li key={`${phase.start}-${i}`}>
                     <strong>{phase.label}:</strong> {formatMftDate(phase.start)} –{' '}
-                    {formatMftDate(phase.end)}, {phase.hoursPerDay} hrs/day, {phase.focus} focus.
+                    {formatMftDate(phase.end)}, {phase.chunksPerDay} chunks/day, {phase.focus} focus.
                   </li>
                 ))}
               </ul>
@@ -2361,15 +2356,15 @@ function YourPlan({
                       />
                     </label>
                     <label>
-                      Hrs/day
+                      Chunks/day
                       <input
                         type="number"
                         min={0}
-                        max={6}
-                        step={0.25}
-                        value={phase.hoursPerDay}
+                        max={60}
+                        step={1}
+                        value={phase.chunksPerDay}
                         onChange={(e) =>
-                          updateProposalPhase(i, { hoursPerDay: Number(e.target.value) })
+                          updateProposalPhase(i, { chunksPerDay: Number(e.target.value) })
                         }
                       />
                     </label>
@@ -2422,7 +2417,7 @@ function YourPlan({
                           label: 'New phase',
                           start,
                           end: start,
-                          hoursPerDay: 1.5,
+                          chunksPerDay: 5,
                           focus: 'balanced' as PlanFocus,
                         },
                       ],
