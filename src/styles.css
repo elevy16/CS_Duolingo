@@ -936,3 +936,18 @@ body { background: #dbe4f0; }
   .answer-field { background: var(--soft); }
   .answer-field textarea { background: transparent; color: transparent; }
 }
+
+/* Topic page: title, chips, one why line, Next chunk, then chunks.
+   Reference material (two-minute, full why, recap, connections) sits
+   collapsed below the chunk list so it never blocks starting. */
+.topic-title { margin: 4px 0 6px; line-height: 1.2; }
+.topic-why { font-size: 15.5px; line-height: 1.5; margin: 8px 0 4px; color: var(--ink); }
+.primary.topic-next { margin: 10px 0 6px; }
+.topic-chunks-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 12px; margin-top: 18px;
+}
+.topic-chunks-head h3 { margin: 0; }
+.topic-reference { margin-top: 24px; }
+.topic-reference .reference { margin: 10px 0; }
+.topic-reference .connections { margin: 8px 0 2px; }

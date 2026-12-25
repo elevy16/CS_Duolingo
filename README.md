@@ -213,6 +213,11 @@ Five modes train performance and retention, not just recognition:
   topic page shows what it builds on and what it leads to, as tappable
   chips with banked state. Hash maps lead to two-sum and sliding window;
   recursion leads to trees, traversals, and dynamic programming.
+- **Topic pages start with learning.** Title, chips, one short
+  why-it-matters line, and the Next chunk button fit the first phone
+  screen; the chunk list with progress follows. The two-minute version,
+  full intro, recap, and connections live collapsed below the chunks,
+  there when wanted and never standing between the learner and studying.
 - **AI tutor, hint ladder always.** A tutor panel on learn chunks,
   teach-backs, mock interviews, and fake-student answers offers a small
   hint, then a bigger hint, then the full explanation only after a

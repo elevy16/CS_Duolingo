@@ -48,6 +48,7 @@ import { topicConnections } from './data/connections';
 import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
+import { shortWhy } from './lib/topicPage';
 
 type View =
   | { name: 'home' }
@@ -442,7 +443,7 @@ export default function App() {
       <main className="page">
         <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
-        <h2>{topic.title}</h2>
+        <h2 className="topic-title">{topic.title}</h2>
         <p className="tag-row">
           <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
           <span
@@ -456,33 +457,23 @@ export default function App() {
           </span>
         </p>
         {celebration && <p className="banner celebration">{celebration}</p>}
-        <p className="lesson-text">{topic.why}</p>
-        <details className="reference two-minute">
-          <summary>The two-minute version</summary>
-          <p className="hint">The elevator explanation: what you would say to an interviewer, or read the morning of the MFT.</p>
-          <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
-        </details>
-        <TopicConnections topic={topic} progress={progress} onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />
-        <details className="reference">
-          <summary>Recap: story, definition, and example</summary>
-          <p className="hint">This material is taught inside the learn chunks below. This is only a recap.</p>
-          {topic.story.split(/\n\n+/).map((para, i) => (
-            <p key={i} className="lesson-text">{para}</p>
-          ))}
-          <p className="lesson-text">{topic.definition}</p>
-          <p className="lesson-text">{topic.example}</p>
-        </details>
+        <p className="topic-why">{shortWhy(topic.id, topic.why)}</p>
+        {(() => { const nxt = topic.chunks.find((c) => !done[c.id]); return nxt ? (
+          <button className="primary topic-next" onClick={() => setView({ name: 'chunk', topicId: topic.id, chunkId: nxt.id })}>
+            Next chunk: {nxt.title}
+          </button>) : (
+          <p className="banner celebration">Every chunk done. Reread any of them below, or let reviews bring them back.</p>
+        ); })()}
         {topicTags[topic.id]?.audience === 'interview' && (
           <p className="hint interview-only-note">
             Interview only: this pattern is interview prep, not MFT material,
             so it stays off the MFT curriculum map in the menu.
           </p>
         )}
-        {(() => { const nxt = topic.chunks.find((c) => !done[c.id]); return nxt ? (
-          <button className="primary" onClick={() => setView({ name: 'chunk', topicId: topic.id, chunkId: nxt.id })}>
-            Next chunk: {nxt.title}
-          </button>) : null; })()}
-        <h3>Chunks</h3>
+        <div className="topic-chunks-head">
+          <h3>Chunks</h3>
+          <span className="hint">{topic.chunks.filter((c) => done[c.id]).length} of {topic.chunks.length} done</span>
+        </div>
         <p className="hint">Green means you actually did that chunk. Tap any chunk to play or reread it.</p>
         <div className="chunk-list">
           {topic.chunks.map((chunk) => (
@@ -500,6 +491,30 @@ export default function App() {
             </button>
           ))}
         </div>
+        <section className="topic-reference" aria-label="Topic reference">
+          <details className="reference two-minute">
+            <summary>The two-minute version</summary>
+            <p className="hint">The elevator explanation: what you would say to an interviewer, or read the morning of the MFT.</p>
+            <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
+          </details>
+          <details className="reference">
+            <summary>Why this topic matters</summary>
+            <p className="lesson-text">{topic.why}</p>
+          </details>
+          <details className="reference">
+            <summary>Recap: story, definition, and example</summary>
+            <p className="hint">This material is taught inside the learn chunks above. This is only a recap.</p>
+            {topic.story.split(/\n\n+/).map((para, i) => (
+              <p key={i} className="lesson-text">{para}</p>
+            ))}
+            <p className="lesson-text">{topic.definition}</p>
+            <p className="lesson-text">{topic.example}</p>
+          </details>
+          <details className="reference">
+            <summary>How this connects</summary>
+            <TopicConnections topic={topic} progress={progress} onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />
+          </details>
+        </section>
       </main>
     );
   }
