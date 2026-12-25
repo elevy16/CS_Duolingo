@@ -49,6 +49,7 @@ import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
 import { shortWhy } from './lib/topicPage';
+import { jumpArrow, jumpDirection, type JumpDirection } from './lib/jumpPill';
 
 type View =
   | { name: 'home' }
@@ -199,6 +200,7 @@ export default function App() {
   const fireConfetti = () => setConfettiBurst((b) => b + 1);
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const [currentVisible, setCurrentVisible] = useState(true);
+  const [currentDirection, setCurrentDirection] = useState<JumpDirection>('down');
 
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => {
@@ -255,12 +257,30 @@ export default function App() {
   useEffect(() => {
     const el = currentRef.current;
     if (!el || view.name !== 'home') return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setCurrentVisible(entry.isIntersecting),
-      { threshold: 0.4 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+    // The pill hides while the current topic is on screen, and its
+    // arrow points toward the topic: up when her place is above the
+    // current scroll position, down when it is below. Recomputed on
+    // scroll/resize (not just intersection crossings) so the arrow
+    // flips the moment she scrolls past her place in either direction.
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rect = el.getBoundingClientRect();
+      const direction = jumpDirection(rect.top, rect.bottom, window.innerHeight);
+      setCurrentVisible(direction === null);
+      if (direction) setCurrentDirection(direction);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
   }, [view, current]);
 
   function finishChunk(topic: Topic, chunk: Chunk) {
@@ -1037,7 +1057,7 @@ export default function App() {
           className="jump-pill"
           onClick={() => currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         >
-          ↓ Jump to {current.short}
+          {jumpArrow(currentDirection)} Jump to {current.short}
         </button>
       )}
     </main>
