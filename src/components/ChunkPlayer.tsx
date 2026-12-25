@@ -298,30 +298,37 @@ function Matching({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
     <div>
       <p className="hint">Tap a term, then tap its meaning. {matched.size} of {pairs.length} matched.</p>
       <div className="match-grid">
-        <div>
-          {pairs.map((card) => (
-            <button
-              key={card.front}
-              disabled={matched.has(card.front)}
-              className={selectedFront === card.front ? 'match selected' : 'match'}
-              onClick={() => setSelectedFront(card.front)}
-            >
-              {matched.has(card.front) ? '✓ ' : ''}{card.front}
-            </button>
-          ))}
-        </div>
-        <div>
-          {backs.map((card) => (
-            <button
-              key={card.front}
-              disabled={matched.has(card.front)}
-              className={wrong === card.front ? 'match wrong' : 'match'}
-              onClick={() => pickBack(card.front)}
-            >
-              {matched.has(card.front) ? '✓ ' : ''}{card.back}
-            </button>
-          ))}
-        </div>
+        {pairs.flatMap((card, index) => {
+          const back = backs[index];
+          const termMatched = matched.has(card.front);
+          const backMatched = matched.has(back.front);
+          return [
+              <button
+                key={`term-${card.front}`}
+                disabled={termMatched}
+                className={[
+                  'match match-term',
+                  selectedFront === card.front ? 'selected' : '',
+                  termMatched ? 'matched' : '',
+                ].join(' ').trim()}
+                onClick={() => setSelectedFront(card.front)}
+              >
+                {termMatched ? '✓ ' : ''}{card.front}
+              </button>,
+              <button
+                key={`back-${back.front}`}
+                disabled={backMatched}
+                className={[
+                  'match match-back',
+                  wrong === back.front ? 'wrong' : '',
+                  backMatched ? 'matched' : '',
+                ].join(' ').trim()}
+                onClick={() => pickBack(back.front)}
+              >
+                {backMatched ? '✓ ' : ''}{back.back}
+              </button>,
+          ];
+        })}
       </div>
       {wrong && <p className="hint">Not that one. Think about what the term actually does, then try again.</p>}
     </div>

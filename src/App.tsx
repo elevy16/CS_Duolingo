@@ -1093,7 +1093,7 @@ export default function App() {
             <summary>How this works</summary>
             <p className="lesson-text">
               Each topic is a circle of chunks: short lessons with clear
-              definitions before examples, flashcards, a matching game,
+              definitions before examples, a matching game, flashcards,
               spot-the-mistake, practice questions, a teach-back in your own
               words, and an interview challenge. A segment turns green only for
               a chunk you actually finished.

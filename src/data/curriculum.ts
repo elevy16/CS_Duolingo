@@ -1,7 +1,30 @@
 import raw from './curriculum.json';
-import type { Topic, Unit } from '../lib/types';
+import type { Chunk, Topic, Unit } from '../lib/types';
+
+/**
+ * Recognition before recall: the matching game always comes before the
+ * flashcards chunk in a topic, whatever order the data file lists.
+ * Chunk ids never change, so saved progress (keyed by chunk id) carries
+ * over untouched.
+ */
+export function orderChunks(chunks: Chunk[]): Chunk[] {
+  const matching = chunks.filter((c) => c.kind === 'matching');
+  const flashcards = chunks.filter((c) => c.kind === 'flashcards');
+  if (!matching.length || !flashcards.length) return chunks;
+  const rest = chunks.filter((c) => c.kind !== 'matching' && c.kind !== 'flashcards');
+  const firstActivity = Math.min(
+    chunks.findIndex((c) => c.kind === 'matching'),
+    chunks.findIndex((c) => c.kind === 'flashcards'),
+  );
+  const before = rest.filter((c) => chunks.indexOf(c) < firstActivity);
+  const after = rest.filter((c) => chunks.indexOf(c) > firstActivity);
+  return [...before, ...matching, ...flashcards, ...after];
+}
 
 export const units = raw.units as Unit[];
-export const topics = raw.topics as Topic[];
+export const topics = (raw.topics as Topic[]).map((topic) => ({
+  ...topic,
+  chunks: orderChunks(topic.chunks),
+}));
 export const topicById = new Map(topics.map((t) => [t.id, t]));
 export const topicsInUnit = (unitId: string) => topics.filter((t) => t.unit === unitId);

@@ -18,7 +18,7 @@ actually open every day.
   information management, and the rest), ordered so the interviewable
   material comes first and the MFT-only topics come last.
 - **402 chunks.** Every topic is a circle split into segments: short lesson
-  chunks, flashcards (210 cards), a matching game, spot-the-mistake,
+  chunks, a matching game, flashcards (210 cards), spot-the-mistake,
   practice questions (168, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
   challenge.
 - **Honest progress.** A segment turns green only for a chunk you actually

@@ -212,7 +212,7 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
       expect(topic.unit).toBe('algorithms');
       expect(topicTags[id].audience).toBe('interview');
       expect(topic.chunks.map((c) => c.kind)).toEqual([
-        'learn', 'learn', 'learn', 'flashcards', 'matching', 'spot',
+        'learn', 'learn', 'learn', 'matching', 'flashcards', 'spot',
         'practice', 'teachback', 'interview',
       ]);
       expect(topic.questions.length).toBeGreaterThanOrEqual(4);

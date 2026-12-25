@@ -1188,3 +1188,59 @@ body { background: #dbe4f0; }
   font-size: 17px; line-height: 1.5; margin: 12px 2px 0; min-height: 26px;
   color: var(--ink); overflow-wrap: break-word;
 }
+
+/* Matching game: one aligned board. Terms and meanings share rows in
+   balanced columns, so six pairs fit a phone screen without the old
+   narrow term column beside tall definition boxes. Matched pairs lock
+   green, shrink, and fade so the board visibly clears. */
+.match-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 7px 8px;
+  align-items: stretch;
+}
+.match {
+  min-width: 0;
+  height: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  overflow-wrap: break-word;
+  transition: opacity 0.35s ease, transform 0.35s ease,
+    padding 0.35s ease, background-color 0.35s ease, border-color 0.35s ease;
+}
+.match-term {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.match-back {
+  display: flex;
+  align-items: center;
+  font-size: 13.5px;
+  line-height: 1.32;
+}
+.match.matched {
+  border-color: var(--accent);
+  background: rgba(18, 128, 92, 0.16);
+  color: var(--ink);
+  opacity: 0.42;
+  transform: scale(0.965);
+  padding-top: 4px;
+  padding-bottom: 4px;
+  cursor: default;
+}
+.match:disabled { opacity: 1; }
+.match.matched:disabled { opacity: 0.42; }
+@media (max-width: 340px) {
+  .match-grid { gap: 6px; }
+  .match { padding: 7px 8px; border-radius: 10px; }
+  .match-term { font-size: 13px; }
+  .match-back { font-size: 12.5px; line-height: 1.28; }
+  .match.matched { padding-top: 3px; padding-bottom: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match { transition: none; }
+  .match.matched { transform: none; }
+}
