@@ -152,7 +152,7 @@ describe('personalized phase plan', () => {
     expect(plan.personalized).toBe(true);
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.chunksPerDay).toBe(5);
-    // Behind pace or not, the light phase asks its written 5 chunks.
+    // Whatever the pace math says, the light phase asks its written 5 chunks.
     expect(plan.todayTarget.questLearnTarget).toBe(5);
     expect(plan.pace?.requiredPerDay).toBeGreaterThan(20);
     expect(plan.phaseProjection?.finishesByMft).toBe(false);

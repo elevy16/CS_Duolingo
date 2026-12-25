@@ -45,7 +45,7 @@ export interface QuestStatus {
   totalChunks: number;
   /** Calm finish-everything pace feedback; null without a test date. */
   paceLine: string | null;
-  paceState: 'on' | 'behind' | 'done' | null;
+  paceState: 'on' | 'plan' | 'done' | null;
   pace: FinishPace | null;
   /** Chunk count driving today's target, from the phase or default. */
   chunksPerDay: number;
@@ -139,8 +139,8 @@ export function questStatus(
       paceState = 'on';
       paceLine = `On pace to finish by ${shortDate(pace.finishBy)} (${pace.bufferDays} days spare).`;
     } else {
-      paceState = 'behind';
-      paceLine = `Behind pace: about ${pace.requiredPerDay} chunks/day finishes by ${shortDate(pace.finishBy)} (${pace.bufferDays} days spare).`;
+      paceState = 'plan';
+      paceLine = `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; finishing all averages about ${pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`;
     }
   }
 
@@ -312,15 +312,15 @@ export function questCompletionSummary(
         : `Projected finish stays ${shortDate(projectedFinish)}, with ${slackBanked} fewer chunks to cover in the heavy stretch.`);
   } else if (shortfall > 0 && heavyDaysAhead > 0) {
     recalcLine =
-      `${shortfall} chunk${shortfall === 1 ? '' : 's'} behind plan. ` +
+      `${shortfall} chunk${shortfall === 1 ? '' : 's'} carry forward. ` +
       (tomorrowRestDay
         ? 'Tomorrow is a rest day, as planned. '
         : `Tomorrow asks ${tomorrowTarget}, as planned. `) +
-      `Catch-up spreads over ${heavyDaysAhead} heavy days (+${catchUpPerHeavyDay} each), not a tomorrow spike.`;
+      `Heavy days absorb them (+${catchUpPerHeavyDay} each), not a tomorrow spike.`;
   } else if (shortfall > 0) {
     recalcLine =
-      `${shortfall} chunk${shortfall === 1 ? '' : 's'} behind plan. ` +
-      `Tomorrow asks ${tomorrowTarget}, as planned; extra chunks close the gap.`;
+      `${shortfall} chunk${shortfall === 1 ? '' : 's'} carry forward. ` +
+      `Tomorrow asks ${tomorrowTarget}, as planned; extra chunks add slack.`;
   } else {
     recalcLine =
       `Right on plan. Tomorrow asks ${tomorrowTarget}, as planned. ` +
@@ -333,8 +333,8 @@ export function questCompletionSummary(
       : slackBanked > 0
         ? `Slack bank: ${slackBanked} chunks. Tomorrow asks ${tomorrowTarget} as planned; the bank pulls the projected finish to ${shortDate(projectedFinish)} and eases the heavy stretch.`
         : shortfall > 0 && heavyDaysAhead > 0
-          ? `Behind by ${shortfall} chunks. Tomorrow asks ${tomorrowTarget} as planned; catch-up spreads over ${heavyDaysAhead} heavy days (+${catchUpPerHeavyDay} each).`
-          : `Tomorrow asks ${tomorrowTarget} as planned. Extra chunks bank slack and pull the finish earlier; shortfalls spread over heavy days.`;
+          ? `${shortfall} chunks carry forward. Tomorrow asks ${tomorrowTarget} as planned; heavy days absorb them (+${catchUpPerHeavyDay} each).`
+          : `Tomorrow asks ${tomorrowTarget} as planned. Extra chunks bank slack and pull the finish earlier; carry-forward chunks spread over heavy days.`;
 
   return {
     chunksToday: status.chunksToday,

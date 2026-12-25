@@ -137,7 +137,10 @@ actually open every day.
   spike. Finishing the quest pops up once a day with a +20 XP bonus,
   streak-freeze progress, slack banked, and the recalculated finish.
   The finish-everything goal (every chunk done 3 days before your
-  test date) shows as one short pace line. Phases are directly
+  test date) shows as one short, neutral pace line: what the plan
+  schedules by the finish date and the daily average finishing all
+  would take, with heavy phases or a plan adjustment as the lever.
+  It never labels you behind, especially not on a completed quest. Phases are directly
   editable on the plan page (dates, chunks per day, focus, add or
   remove), with a confidence check on finishing everything with
   buffer. Hearts refill daily and running out never locks you out

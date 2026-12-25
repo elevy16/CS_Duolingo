@@ -51,21 +51,23 @@ describe('plan-based quest', () => {
     expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(5);
   });
 
-  it('light target stays planned when behind; pace line is one short line', () => {
+  it('light target stays planned; pace line is neutral plan math', () => {
     // Many chunks, near test date: pace needs far more than the floor.
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, phases, '', '2026-12-25');
     const light = questStatus(p, many, '2026-12-25');
-    // Behind the finish-everything pace, the light day still asks 5.
+    // Whatever the finish-everything math says, the light day still asks 5.
     expect(light.parts[0].target).toBe(5);
     expect(light.pace?.todayShare).toBe(5);
     expect(light.pace?.plannedToday).toBe(5);
     expect(light.pace?.plannedChunks).toBe(342);
-    expect(light.paceState).toBe('behind');
-    expect(light.paceLine).toContain('Behind pace');
-    expect(light.paceLine).toContain('3 days spare');
-    expect(light.paceLine!.length).toBeLessThan(90);
+    expect(light.paceState).toBe('plan');
+    expect(light.paceLine).toContain('Plan schedules 342 chunks by Jan 11');
+    expect(light.paceLine).toContain('finishing all averages about 34/day');
+    expect(light.paceLine).toContain('Heavy phases can carry it, or adjust the plan');
+    expect(light.paceLine).not.toMatch(/behind/i);
+    expect(light.paceLine!.length).toBeLessThan(140);
     // Comfortable date and few chunks: on pace.
     const comfy = questStatus(setMftDate(emptyProgress(), '2027-06-01'), topics, '2026-12-25');
     expect(comfy.paceState).toBe('on');
@@ -107,7 +109,7 @@ describe('plan-based quest', () => {
   it('shortfall spreads over heavy days; reward and popup once a day', () => {
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, phases, '', '2026-12-25');
-    // Nothing on Dec 25, planned 5 on Dec 26: 5 behind plan.
+    // Nothing on Dec 25, planned 5 on Dec 26: 5 carry forward.
     for (const topic of topics.slice(0, 2)) {
       for (const chunk of topic.chunks.slice(0, 2)) {
         p = completeChunk(p, topic, chunk.id, '2026-12-26');
@@ -120,7 +122,9 @@ describe('plan-based quest', () => {
     expect(summary.tomorrowTarget).toBe(5); // light tomorrow, no spike
     expect(summary.heavyDaysAhead).toBe(14);
     expect(summary.catchUpPerHeavyDay).toBe(1);
-    expect(summary.recalcLine).toContain('spreads over 14 heavy days');
+    expect(summary.recalcLine).toContain('5 chunks carry forward');
+    expect(summary.recalcLine).toContain('Heavy days absorb them');
+    expect(summary.recalcLine).not.toMatch(/behind/i);
     // XP bonus pays once; popup dismissal sticks for the day.
     const rewarded = claimQuestReward(p, true, '2026-12-26');
     expect(rewarded.xp).toBe(p.xp + 20);
