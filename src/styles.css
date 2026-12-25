@@ -1077,3 +1077,80 @@ body { background: #dbe4f0; }
 }
 .interview-bubble .unspoken { opacity: 0.35; }
 .interview-bubble .spoken { opacity: 1; }
+
+/* --- Ask a question about this chunk: slim pill + compact thread ---
+   Her own wondering while reading, answered inline. Rounded pill with
+   mic and send, bubbles above it, no word box, no page switch. */
+.ask-tutor { margin-top: 14px; }
+.ask-thread {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-bottom: 4px;
+}
+.ask-bubble {
+  max-width: 88%; padding: 9px 14px; border-radius: 18px;
+  line-height: 1.5; font-size: 15.5px;
+}
+.ask-bubble p { margin: 0; }
+.ask-bubble.learner {
+  align-self: flex-end; border-bottom-right-radius: 6px;
+  background: var(--accent); color: #fff;
+}
+.ask-bubble.tutor {
+  align-self: flex-start; border-bottom-left-radius: 6px;
+  background: var(--soft); color: var(--ink);
+  border: 1.5px solid var(--border);
+}
+.ask-source {
+  display: block; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--muted); margin-bottom: 2px;
+}
+.ask-typing { display: flex; gap: 5px; align-items: center; padding: 14px; }
+.ask-typing span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--muted); animation: ask-blink 1.2s infinite;
+}
+.ask-typing span:nth-child(2) { animation-delay: 0.2s; }
+.ask-typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes ask-blink {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-typing span { animation: none; opacity: 0.6; }
+}
+.ask-clear { font-size: 13px; padding: 2px 0 6px; }
+.ask-pill {
+  display: flex; align-items: flex-end; gap: 6px;
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 26px; padding: 5px 5px 5px 16px;
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.15s ease;
+}
+.ask-pill:focus-within { border-color: var(--accent); }
+.ask-pill.listening { border-color: var(--red); }
+.ask-field { position: relative; flex: 1; min-width: 0; }
+.ask-field textarea {
+  position: relative; z-index: 1; display: block; width: 100%;
+  border: none; outline: none; resize: none; overflow-y: auto;
+  background: transparent; color: transparent; caret-color: var(--ink);
+  font: inherit; font-size: 16px; line-height: 1.45;
+  padding: 7px 0; max-height: 96px;
+}
+.ask-field textarea::selection { background: rgba(10, 160, 110, 0.35); color: transparent; }
+.ask-mirror {
+  position: absolute; inset: 0; z-index: 0;
+  font-size: 16px; line-height: 1.45; color: var(--ink);
+  padding: 7px 0; white-space: pre-wrap; overflow-wrap: break-word;
+  overflow: hidden; pointer-events: none;
+}
+.ask-icon {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  border: none; background: var(--soft); color: var(--ink);
+  font-size: 16px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.ask-icon.listening { background: var(--red); animation: mic-pulse 1.6s ease-in-out infinite; }
+.ask-send { background: var(--accent); color: #fff; font-weight: 800; font-size: 18px; }
+.ask-send:disabled { background: var(--soft); color: var(--muted); cursor: default; }
+.ask-note { margin: 6px 4px 0; }

@@ -260,7 +260,10 @@ Five modes train performance and retention, not just recognition:
   genuine attempt, because the struggle is where retention happens. It can
   give feedback on your actual answer (one specific gap, one follow-up
   question) and explain a chunk differently, with a new analogy at a
-  simpler level.
+  simpler level. At the bottom of the panel sits a slim ask pill: your
+  own question about the chunk, typed or dictated with live italic
+  transcription, answered inline in a compact bubble thread with the
+  chunk as context. Follow-ups continue the thread, and Clear wipes it.
 
 ### AI tutor architecture, cost, and deploy
 

@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { askTutor, isTutorConfigured, type TutorRequest, type TutorResponse } from '../lib/tutor';
+import { AskTutor } from './AskTutor';
 
 /**
  * AI tutor panel with the hint ladder always: small hint first, bigger
  * hint second, full explanation only after a genuine attempt. Feedback
  * mode reads the learner's actual answer and names the specific gap.
  * Explain-differently re-teaches with a new analogy at a simpler level.
+ * At the bottom, AskTutor is the slim pill for her own question about
+ * the chunk, answered inline in a compact thread.
  *
  * Without a configured endpoint this still works: askTutor returns honest
  * built-in guidance labeled as such, never pretending an AI answered.
@@ -29,7 +32,6 @@ export function TutorPanel({
   attempted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [question, setQuestion] = useState('');
   const [response, setResponse] = useState<TutorResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2 | 3>(0);
@@ -56,7 +58,7 @@ export function TutorPanel({
   if (!open) {
     return (
       <button className="link-button" onClick={() => setOpen(true)}>
-        Tutor help: hint, feedback, or explain it differently
+        Tutor help: ask a question, hint, or feedback
       </button>
     );
   }
@@ -110,23 +112,6 @@ export function TutorPanel({
           Explain it differently
         </button>
       </div>
-      <div className="tutor-actions">
-        <input
-          className="glossary-search"
-          type="text"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder={chunkTitle ? `Ask about “${chunkTitle}”…` : 'Ask the tutor…'}
-          aria-label="Ask the tutor a question"
-        />
-        <button
-          className="secondary"
-          disabled={busy || !question.trim()}
-          onClick={() => void run({ mode: 'question', question })}
-        >
-          {busy ? 'Asking…' : 'Ask'}
-        </button>
-      </div>
       {response && (
         <div className="tutor-answer" aria-live="polite">
           <p className="tutor-source">
@@ -138,6 +123,13 @@ export function TutorPanel({
           {response.followUp && <p className="lesson-text prompt">{response.followUp}</p>}
         </div>
       )}
+      <AskTutor
+        key={`${topicTitle}::${chunkTitle ?? ''}`}
+        topicTitle={topicTitle}
+        chunkTitle={chunkTitle}
+        prompt={prompt}
+        context={context}
+      />
       <button className="link-button" onClick={() => setOpen(false)}>Close tutor</button>
     </div>
   );

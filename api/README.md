@@ -31,6 +31,12 @@ the attempt gate, in code before any provider call):
   remaining chunks/hours, default pace) and never invents progress. The
   client re-validates and clamps every phase, and nothing applies until
   the learner confirms in the UI.
+- **Ask-question** answers the learner's own question about the chunk
+  she is reading, or a related wondering it sparked: that exact question
+  first, one short paragraph, terms defined, then one sentence connecting
+  back to the chunk, and nothing extra suggested. The ask thread so far
+  (last 8 turns, validated server-side) rides along so follow-ups
+  continue the conversation.
 - **Predict-react** answers a predict-first guess in one or two sentences:
   it acknowledges the specific guess, says right / close / twist coming,
   and teases the lesson contrast without teaching the lesson. Guesses are
