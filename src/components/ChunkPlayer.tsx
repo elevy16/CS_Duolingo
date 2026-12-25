@@ -77,8 +77,6 @@ export function FreeTextCheck({
   }
 
   const passed = verdictPasses(grade?.verdict ?? null, conceptPassed);
-  const conceptDisagreed =
-    grade !== null && conceptPassed !== (grade.verdict === 'correct');
 
   return (
     <div>
@@ -99,7 +97,7 @@ export function FreeTextCheck({
       ) : (
         <div className="reveal">
           {grade ? (
-            <GradeFeedback grade={grade} conceptDisagreed={conceptDisagreed} />
+            <GradeFeedback grade={grade} />
           ) : (
             <>
               <p className="lesson-text">{feedback}</p>

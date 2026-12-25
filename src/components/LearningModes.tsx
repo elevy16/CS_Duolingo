@@ -466,10 +466,7 @@ export function FakeStudent({
       ) : (
         <div className="reveal">
           {revealed.grade ? (
-            <GradeFeedback
-              grade={revealed.grade}
-              conceptDisagreed={revealed.conceptPassed !== (revealed.grade.verdict === 'correct')}
-            />
+<GradeFeedback grade={revealed.grade} />
           ) : (
             <>
               <p className="lesson-text">
