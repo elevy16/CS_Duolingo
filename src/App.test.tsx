@@ -166,8 +166,18 @@ describe('topic tags and two paths', () => {
     const appSource = Object.values(import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string;
     // Menu is grouped with subtitles dropped.
     for (const group of ['Study', 'Practice', 'Reference', 'Settings']) {
-      expect(appSource).toContain(`menu-group-label">${group}<`);
+      expect(appSource).toContain(`menu-group-label menu-group-${group.toLowerCase()}">${group}<`);
+      expect(styles).toContain(`.menu-group-${group.toLowerCase()}`);
     }
+    // Headers are colored labels with dot + divider, never grey like
+    // locked items; locked rows carry a lock icon and unlock hint.
+    expect(styles).toContain('.menu-group-label::before');
+    expect(styles).toContain('.menu-group-label::after');
+    expect(styles).not.toMatch(/\.menu-group-label \{[^}]*opacity/);
+    expect(appSource).toContain('menu-item-locked');
+    expect(appSource).toContain('LockIcon');
+    expect(appSource).toContain('Bank 4 topics to unlock');
+    expect(appSource).toContain('Bank a topic to unlock');
     expect(appSource).not.toContain('Coverage map by ETS category');
     expect(appSource).not.toContain('Download a backup file');
     // Plan page: calm summary lines, math collapsed, proposal behind Edit.

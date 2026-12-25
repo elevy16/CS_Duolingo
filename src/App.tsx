@@ -200,6 +200,15 @@ function TrophyIcon() {
   );
 }
 
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="menu-lock-icon" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [view, setView] = useState<View>({ name: 'home' });
@@ -809,7 +818,7 @@ export default function App() {
                 onClick={() => setMenuOpen(false)}
               />
               <nav className="menu-panel" role="menu" aria-label="App menu">
-                <p className="menu-group-label">Study</p>
+                <p className="menu-group-label menu-group-study">Study</p>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
                   <span className="menu-item-main">Your plan</span>
                 </button>
@@ -818,12 +827,15 @@ export default function App() {
                 </button>
                 <button
                   role="menuitem"
-                  className="menu-item"
+                  className={banked === 0 ? 'menu-item menu-item-locked' : 'menu-item'}
                   disabled={banked === 0}
                   onClick={() => goFromMenu({ name: 'deck' })}
                 >
-                  <span className="menu-item-main">Review deck</span>
-                  {banked === 0 && <span className="menu-item-sub">learn a topic first</span>}
+                  <span className="menu-item-title">
+                    {banked === 0 && <LockIcon />}
+                    <span className="menu-item-main">Review deck</span>
+                  </span>
+                  {banked === 0 && <span className="menu-item-sub">Bank a topic to unlock</span>}
                 </button>
                 {flaggedCount > 0 && (
                   <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
@@ -831,19 +843,22 @@ export default function App() {
                     <span className="menu-item-sub">{dueFlagged.length > 0 ? `${dueFlagged.length} due` : `${flaggedCount} flagged`}</span>
                   </button>
                 )}
-                <p className="menu-group-label">Practice</p>
+                <p className="menu-group-label menu-group-practice">Practice</p>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
                   <span className="menu-item-main">Mock interview</span>
                 </button>
                 <button
                   role="menuitem"
-                  className="menu-item"
+                  className={bossLockReason(progress, topics) !== null ? 'menu-item menu-item-locked' : 'menu-item'}
                   disabled={bossLockReason(progress, topics) !== null}
                   onClick={() => goFromMenu({ name: 'boss' })}
                 >
-                  <span className="menu-item-main">Boss level</span>
+                  <span className="menu-item-title">
+                    {bossLockReason(progress, topics) && <LockIcon />}
+                    <span className="menu-item-main">Boss level</span>
+                  </span>
                   {bossLockReason(progress, topics) && (
-                    <span className="menu-item-sub">{learnedTopics(progress, topics).length}/4 topics</span>
+                    <span className="menu-item-sub">Bank 4 topics to unlock · {learnedTopics(progress, topics).length}/4</span>
                   )}
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
@@ -859,7 +874,7 @@ export default function App() {
                   <span className="menu-item-main">MFT simulation</span>
                   <span className="menu-item-sub">66 questions · 2 hours</span>
                 </button>
-                <p className="menu-group-label">Reference</p>
+                <p className="menu-group-label menu-group-reference">Reference</p>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'two-minute' })}>
                   <span className="menu-item-main">Two-minute versions</span>
                 </button>
@@ -875,7 +890,7 @@ export default function App() {
                     <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
                   </button>
                 )}
-                <p className="menu-group-label">Settings</p>
+                <p className="menu-group-label menu-group-settings">Settings</p>
                 <div className="menu-settings-row">
                   <button
                     role="menuitem"
