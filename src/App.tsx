@@ -48,6 +48,7 @@ import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
 import type { DeckResult } from './lib/progress';
 import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
+import { InlineCodeText, QuestionText } from './components/QuestionText';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
@@ -1076,10 +1077,11 @@ export default function App() {
                   .map((error) => (
                     <div key={error.id} className="error-entry">
                       <p className="lesson-text">
-                        <strong>{error.topicTitle}:</strong> {error.question}
+                        <strong>{error.topicTitle}:</strong>
                       </p>
-                      <p className="hint">You chose: {error.chosen} · Correct: {error.correct}</p>
-                      <p className="lesson-text">{error.explanation}</p>
+                      <QuestionText text={error.question} />
+                      <p className="hint">You chose: <InlineCodeText text={error.chosen} /> · Correct: <InlineCodeText text={error.correct} /></p>
+                      <p className="lesson-text"><InlineCodeText text={error.explanation} /></p>
                       <button className="link-button" onClick={() => setView({ name: 'errors' })}>
                         Retest this in Error review
                       </button>
@@ -1331,7 +1333,7 @@ function Checkpoint({
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Level {unit.level} checkpoint</h2>
       <p className="hint">Question {index + 1} of {questions.length} · {topic.short} · score {score}</p>
-      <p className="lesson-text prompt">{question.q}</p>
+      <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button
@@ -1344,13 +1346,13 @@ function Checkpoint({
               else onWrong(topic, question.q, choice, question.choices[question.answer], question.explanation);
             }}
           >
-            {choice}
+            <InlineCodeText text={choice} />
           </button>
         ))}
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="lesson-text">{question.explanation}</p>
+          <p className="lesson-text"><InlineCodeText text={question.explanation} /></p>
           <button
             className="primary"
             onClick={() => {
@@ -1408,7 +1410,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
       <p className="hint">Question {index + 1} of {items.length} · {topic.short} · score {score}
         {timedMinutes ? ` · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left` : ''}</p>
       {timedMinutes && secondsLeft === 0 && <p className="banner">Time is up. Finish this question, then see your breakdown.</p>}
-      <p className="lesson-text prompt">{question.q}</p>
+      <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button key={i} disabled={picked !== null}
@@ -1419,12 +1421,12 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
               if (correct) setScore(score + 1);
               else onWrong(topic, question.q, choice, question.choices[question.answer], question.explanation);
               setAnswers([...answers, { topic, correct }]);
-            }}>{choice}</button>
+            }}><InlineCodeText text={choice} /></button>
         ))}
       </div>
       {picked !== null && (
         <div className="reveal">
-          {!timedMinutes && <p className="lesson-text">{question.explanation}</p>}
+          {!timedMinutes && <p className="lesson-text"><InlineCodeText text={question.explanation} /></p>}
           {timedMinutes && <p className="hint">Explanations come after the simulation, like the real test.</p>}
           <button className="primary" onClick={() => {
             if (index + 1 >= items.length || (timedMinutes && secondsLeft === 0)) finish(score, answers);
@@ -1469,17 +1471,17 @@ function ErrorReview({ progress, onExit, onRetest }: {
       <h2>Error review</h2>
       <TrapsView progress={progress} />
       <p className="hint">{index + 1} of {errors.length} · {error.topicTitle} · missed {error.day}. {laterDay ? 'A correct answer today clears it.' : 'Same-day practice only; it clears on a correct re-answer on a later day.'}</p>
-      <p className="lesson-text prompt">{error.question}</p>
+      <QuestionText text={error.question} />
       <div className="choices">
         {choices.map((choice) => (
           <button key={choice} disabled={picked !== null}
             className={picked === null ? 'choice' : choice === error.correct ? 'choice right' : choice === picked ? 'choice wrong' : 'choice'}
-            onClick={() => { setPicked(choice); onRetest(error.id, choice === error.correct); }}>{choice}</button>
+            onClick={() => { setPicked(choice); onRetest(error.id, choice === error.correct); }}><InlineCodeText text={choice} /></button>
         ))}
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="lesson-text">{error.explanation}</p>
+          <p className="lesson-text"><InlineCodeText text={error.explanation} /></p>
           <button className="primary" onClick={() => { setPicked(null); if (index + 1 >= errors.length) onExit(); else setIndex(index + 1); }}>
             {index + 1 >= errors.length ? 'Done' : 'Next mistake'}
           </button>
@@ -1545,8 +1547,8 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
       <button className="link-button" onClick={() => setSelected(null)}>← Patterns</button>
       <h2>{pattern.title}</h2>
       {isReview && <p className="hint">Spaced review: rewrite it from memory before you look. Clean recall stretches the next review further out; shaky brings it back tomorrow.</p>}
-      <p className="lesson-text prompt">{pattern.prompt}</p>
-      <p className="hint">Hint: {pattern.hint}</p>
+      <QuestionText text={pattern.prompt} />
+      <p className="hint">Hint: <InlineCodeText text={pattern.hint} /></p>
       <div className="answer-box">
         <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={10}
           placeholder="Write your pseudocode here, out loud in your head as you go…" aria-label="Your pseudocode" />
@@ -1559,7 +1561,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
         <div className="reveal">
           <h4>Model solution</h4>
           <pre className="code-block">{pattern.model}</pre>
-          <p className="lesson-text">{pattern.complexity}</p>
+          <p className="lesson-text"><InlineCodeText text={pattern.complexity} /></p>
           <p className="hint">Compare honestly: same idea, same edge cases? Your judgment after a real attempt sets the next review date.</p>
           {isReview ? (
             <div className="button-row">

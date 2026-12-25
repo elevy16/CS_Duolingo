@@ -19,6 +19,7 @@ import {
   searchGlossary,
 } from '../lib/learningModes';
 import { AnswerBox } from './AnswerBox';
+import { InlineCodeText, QuestionText } from './QuestionText';
 import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
 import { gradeAnswer, interviewFollowup, verdictPasses, type AiGrade } from '../lib/tutor';
@@ -294,7 +295,7 @@ export function MockInterview({
                         {word}{' '}
                       </span>
                     ))
-                  : turn.text}
+                  : <InlineCodeText text={turn.text} />}
               </p>
             </div>
           );
@@ -342,7 +343,7 @@ export function MockInterview({
             />
           </div>
           {showHint ? (
-            <p className="hint">Hint: {spin.hint}</p>
+            <p className="hint">Hint: <InlineCodeText text={spin.hint} /></p>
           ) : (
             <button className="link-button" onClick={() => setShowHint(true)}>Need a hint?</button>
           )}
@@ -370,20 +371,20 @@ export function MockInterview({
               </p>
               <h4>Model solution</h4>
               <pre className="code-block">{spin.model}</pre>
-              <p className="lesson-text">{spin.complexity}</p>
+              <p className="lesson-text"><InlineCodeText text={spin.complexity} /></p>
             </>
           )}
           <div className="reveal">
             <h4>One new thing from this interview</h4>
             <p className="lesson-text">
-              <strong>{spin.twistConcept}.</strong> {spin.twistTeach}
+              <strong><InlineCodeText text={spin.twistConcept} />.</strong> <InlineCodeText text={spin.twistTeach} />
             </p>
           </div>
           {grade && (
             <details className="model-answer">
               <summary>Model pseudocode</summary>
               <pre className="code-block">{spin.model}</pre>
-              <p className="lesson-text">{spin.complexity}</p>
+              <p className="lesson-text"><InlineCodeText text={spin.complexity} /></p>
             </details>
           )}
           <details className="model-answer">
@@ -535,7 +536,7 @@ export function BossLevel({
       {secondsLeft === 0 && (
         <p className="banner">Time is up. Finish this question, then see your breakdown.</p>
       )}
-      <p className="lesson-text prompt">{question.q}</p>
+      <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button
@@ -558,7 +559,7 @@ export function BossLevel({
               setAnswers([...answers, { topic, patternId: current.patternId, correct }]);
             }}
           >
-            {choice}
+            <InlineCodeText text={choice} />
           </button>
         ))}
       </div>
@@ -672,7 +673,7 @@ export function FakeStudent({
       <button className="link-button" onClick={() => setTopicId(null)}>← Topics</button>
       <h2>Teach: {topic.short}</h2>
       <p className="hint">Your student asks, question {index + 1} of {script.length}:</p>
-      <p className="lesson-text prompt">“{current.question}”</p>
+      <div className="question-text"><p className="lesson-text prompt">“<InlineCodeText text={current.question} />”</p></div>
       <AnswerBox
         value={answer}
         onChange={setAnswer}

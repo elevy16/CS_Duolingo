@@ -20,7 +20,10 @@ actually open every day.
 - **402 chunks.** Every topic is a circle split into segments: short lesson
   chunks, a matching game, flashcards (210 cards), spot-the-mistake,
   practice questions (168, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
-  challenge.
+  challenge. Code in a question never hides inside the English: trace
+  questions show a prompt, a monospace code block with real line breaks
+  and indentation, then the question on its own line, and inline code
+  terms are styled as code in questions, choices, and explanations.
 - **Honest progress.** A segment turns green only for a chunk you actually
   finished. Rereading a green chunk is free and never takes progress away.
   XP is just points; the app says so.

@@ -11,6 +11,7 @@ import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
 import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
+import { InlineCodeText, QuestionText } from './QuestionText';
 
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
@@ -82,7 +83,7 @@ export function FreeTextCheck({
 
   return (
     <div>
-      <p className="lesson-text prompt">{prompt}</p>
+      <QuestionText text={prompt} />
       <AnswerBox
         value={answer}
         onChange={setAnswer}
@@ -183,7 +184,7 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
     return (
       <div className="predict-first">
         <h4>Predict first</h4>
-        <p className="lesson-text prompt">{chunk.predict}</p>
+        <QuestionText text={chunk.predict ?? ''} />
         <p className="hint">Take a genuine guess before reading. Guessing first, even wrong, makes the explanation stick better. This is never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
         <button className="primary" disabled={guess.trim().length < 2} onClick={showLesson}>
@@ -358,7 +359,7 @@ function MultipleChoice({
   const correct = picked === shuffled.answer;
   return (
     <div>
-      <p className="lesson-text prompt">{question}</p>
+      <QuestionText text={question} />
       <div className="choices">
         {shuffled.choices.map((choice, i) => (
           <button
@@ -373,7 +374,7 @@ function MultipleChoice({
               else outcome.onWrongAnswer(question, choice, shuffled.choices[shuffled.answer], explanation);
             }}
           >
-            {choice}
+            <InlineCodeText text={choice} />
           </button>
         ))}
       </div>
@@ -381,7 +382,7 @@ function MultipleChoice({
         <div className="reveal">
           <p className="lesson-text">
             {correct ? 'Right. ' : 'Not quite. '}
-            {explanation}
+            <InlineCodeText text={explanation} />
           </p>
           <button className="primary" onClick={() => onDone(correct)}>
             Continue

@@ -229,7 +229,7 @@
      "explanation": "That is a collision, and chaining stores both entries at the shared location so a lookup checks the short chain for the exact key. When collisions get frequent as the load factor rises, the table grows and rehashes everything into the bigger space."
     },
     {
-     "q": "Trace this pseudocode. counts is an empty hash map.\nfor word in [\"a\", \"b\", \"a\", \"a\", \"b\"]:\n    counts[word] = counts.get(word, 0) + 1\nWhat is counts[\"a\"] at the end?",
+     "q": "Trace this pseudocode. `counts` starts as an empty hash map.\n\n```\nfor word in [\"a\", \"b\", \"a\", \"a\", \"b\"]:\n    counts[word] = counts.get(word, 0) + 1\n```\n\nWhat is `counts[\"a\"]` at the end?",
      "choices": [
       "3",
       "2",
@@ -444,7 +444,7 @@
      "explanation": "Inserting after A only rewires two pointers, so it is O(1). Anything involving C or D first requires walking the list from the head."
     },
     {
-     "q": "Trace: head points to 5 -> 9 -> 2. You run: newNode.next = head; head = newNode, where newNode holds 7. What is the list now?",
+     "q": "Trace this code. `head` points to the list 5 -> 9 -> 2, and `newNode` holds 7.\n\n```\nnewNode.next = head\nhead = newNode\n```\n\nWhat is the list now?",
      "choices": [
       "5 -> 9 -> 2 -> 7",
       "7 -> 9 -> 2",
@@ -609,7 +609,7 @@
      "explanation": "The undo button behaves like a stack because your most recent action is the first one undone. That last in, first out order is the defining rule of a stack."
     },
     {
-     "q": "Trace a stack: push 4, push 7, pop, push 9, push 1, pop. What is on top now?",
+     "q": "Trace this stack, starting empty.\n\n```\npush 4\npush 7\npop\npush 9\npush 1\npop\n```\n\nWhat is on top now?",
      "choices": [
       "9",
       "1",
@@ -1474,7 +1474,7 @@
      "explanation": "O(log n) grows slowest among these choices because the problem is cut in half at every step. Doubling the input adds only about one extra step."
     },
     {
-     "q": "Trace the running time: for i in range(n): for j in range(n): print(i, j). How many times does print run, and what is the Big O?",
+     "q": "Trace the running time of this code.\n\n```\nfor i in range(n):\n    for j in range(n):\n        print(i, j)\n```\n\nHow many times does `print` run, and what is the Big O?",
      "choices": [
       "n squared times, O(n^2)",
       "n log n times, O(n log n)",
@@ -1642,7 +1642,7 @@
      "explanation": "It recurses until the stack overflows, because every call adds another paused call to the stack and none of them ever finish. A base case only helps if each call moves closer to it."
     },
     {
-     "q": "Trace f(n): if n == 0: return 0; return n + f(n - 1). What is f(4)?",
+     "q": "Trace this function.\n\n```\ndef f(n):\n    if n == 0:\n        return 0\n    return n + f(n - 1)\n```\n\nWhat is `f(4)`?",
      "choices": [
       "24",
       "4",
@@ -2977,7 +2977,7 @@
      "explanation": "An uncaught exception travels up through the callers looking for a catch block, and if none exists the program crashes. Handling errors where you know how to recover is the skill being tested."
     },
     {
-     "q": "Trace: let x = 10; function f() { let x = 5; return x; } What does f() return, and what is x outside?",
+     "q": "Trace this code.\n\n```\nlet x = 10;\nfunction f() {\n  let x = 5;\n  return x;\n}\n```\n\nWhat does `f()` return, and what is `x` outside the function?",
      "choices": [
       "10, and outside x is 10",
       "An error, x is declared twice",
@@ -3157,7 +3157,7 @@
      "explanation": "Counting letter frequencies with a hash map is O(n), because each letter is counted once and the counts are compared at the end. Comparing every letter with every other letter is O(n squared) for the same answer."
     },
     {
-     "q": "In Java, String s = \"cat\"; s.concat(\"s\"); System.out.println(s); What prints?",
+     "q": "Trace this Java code.\n\n```\nString s = \"cat\";\ns.concat(\"s\");\nSystem.out.println(s);\n```\n\nWhat prints?",
      "choices": [
       "s",
       "cat",
@@ -3318,7 +3318,7 @@
      "explanation": "Total becomes 1 after the first addition, then 3, then 6. Tracing each step in order is what keeps the answer honest."
     },
     {
-     "q": "Trace: x = 3; y = 5; x = x + y; y = x - y; x = x - y. What are x and y at the end?",
+     "q": "Trace this pseudocode.\n\n```\nx = 3\ny = 5\nx = x + y\ny = x - y\nx = x - y\n```\n\nWhat are `x` and `y` at the end?",
      "choices": [
       "x = 5, y = 8",
       "x = 3, y = 5",
@@ -3329,7 +3329,7 @@
      "explanation": "x becomes 8, then y = 8 - 5 = 3, then x = 8 - 3 = 5. The values have swapped without a temporary variable."
     },
     {
-     "q": "Trace: total = 0; for i from 1 to 4: if i is even: total = total + i. What is total?",
+     "q": "Trace this pseudocode.\n\n```\ntotal = 0\nfor i from 1 to 4:\n    if i is even:\n        total = total + i\n```\n\nWhat is `total` at the end?",
      "choices": [
       "4",
       "10",
@@ -4016,7 +4016,7 @@
      "explanation": "Grouping by customer collapses each customer's order rows into one group, and COUNT summarizes how many rows each group holds. WHERE filters individual rows before grouping, which is why HAVING exists for filtering groups afterward."
     },
     {
-     "q": "Tables: Students(id, name) has 3 rows. Enrollments(student_id, course) has 5 rows, all matching a student. SELECT * FROM Students JOIN Enrollments ON Students.id = Enrollments.student_id returns how many rows?",
+     "q": "The table `Students(id, name)` has 3 rows. The table `Enrollments(student_id, course)` has 5 rows, and every enrollment matches a student.\n\n```\nSELECT *\nFROM Students\nJOIN Enrollments\n  ON Students.id = Enrollments.student_id\n```\n\nHow many rows does this query return?",
      "choices": [
       "3",
       "8",
