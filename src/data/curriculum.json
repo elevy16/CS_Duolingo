@@ -125,7 +125,7 @@
    "mftCategory": "programming",
    "definition": "An array stores items in order at numbered positions called indexes, so it is great when order matters and you know the position you want. A set is a collection where each item appears at most once, and the main question a set answers is whether an item is present. A hash set is a set implemented with hashing, where a hash function turns each item into a location, so checking whether an item is present, adding it, and removing it are usually about O(1), meaning about the same tiny amount of time no matter how much you have stored. A hash map is the contrast to remember, because a hash map stores a value for each key, so it answers both whether a key is present and what information is attached to that key. The trade-offs are that neither a hash set nor a hash map keeps your items in a meaningful order, a hash set cannot tell you anything about an element beyond whether it is present, and removing an item from the middle of an array forces everything after it to shift over.",
    "story": "Imagine a row of numbered lockers at school. An array is that row of lockers, because every item sits in a numbered spot and you find things by their number. Now picture a guest list at the door of a party. The guest list is a set, because a set is a collection where each item appears at most once and the main question is whether an item is present, so each name is either on the list once or not on it at all. A hash set is that same kind of set implemented with hashing, the trick that lets the person at the door check a name almost instantly instead of reading the whole list. A coat check is different, because there you hand over your coat and get a ticket with your name on it, and a hash map works that way by storing a value, the coat, for each key, which is the name you look it up by.",
-   "example": "Now use those definitions with piano students. If you only need to know whether a student already signed up, with no lesson time attached, that is exactly the question a set answers, because a set holds each item at most once and asks whether an item is present. A hash set is the right tool for that job, because it is a set implemented with hashing, so checking whether her name is present, adding it, and removing it are usually about O(1), and adding her name a second time changes nothing because a set never holds duplicates. If you also need her lesson time, a hash set cannot help, because it stores no values, so you use a hash map instead and store the time as the value under that student's name, then ask for the name and get her time right away. In an array of names, finding that student could mean checking spot zero, then spot one, then spot two, until you bump into her, although the array is the one that keeps everyone in a meaningful order.",
+   "example": "Now use those definitions with a contacts list. If you only need to know whether a name is already in your contacts, with no phone number attached, that is exactly the question a set answers, because a set holds each item at most once and asks whether an item is present. A hash set is the right tool for that job, because it is a set implemented with hashing, so checking whether the name is present, adding it, and removing it are usually about O(1), and adding it a second time changes nothing because a set never holds duplicates. If you also need the phone number, a hash set cannot help, because it stores no values, so you use a hash map instead and store the number as the value under that name, then ask for the name and get the number right away. In an array of names, finding one could mean checking spot zero, then spot one, then spot two, until you bump into it, although the array is the one that keeps everyone in a meaningful order.",
    "why": "Interviewers love this topic because choosing between an array, a hash map, and a hash set is one of the most common real decisions in programming, and interviewers really do ask what a hash set is and when you would reach for one. The MFT also asks about it, usually by testing whether you know that hash lookup is fast because of the key, not because the computer searches harder.",
    "keyPoints": [
     "A set is a collection where each item appears at most once, and the main question it answers is whether an item is present",
@@ -210,7 +210,7 @@
      "q": "A sign-up form collects email addresses, and you only need to reject any address that has already signed up. Nothing else is stored about each person. Which structure fits best?",
      "choices": [
       "A stack of email addresses",
-      "A hash map from each email address to a lesson time",
+      "A hash map from each name to a phone number",
       "A hash set of email addresses",
       "An array searched from the start for every new address"
      ],
@@ -265,20 +265,20 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "First, what each one actually is",
-     "body": "A **set** is a collection where each item appears at most once, and its main question is whether an item is present. Adding Maya again changes nothing, because a set holds no duplicates and promises no order.\n\nA **hash set** is that set implemented with hashing, a trick explained next for jumping straight to an item. It stores no values, so it only tells whether Maya is present.\n\nA **hash map** is like a coat check, because it stores a **value**, or information attached to a name, for each **key**, or the name you look it up by.\n\n```python\ntimes = {\"Maya\": \"4:00\"}\ntimes[\"Maya\"]\n```\n\n**So the difference is:** a hash set only tells whether present, while a hash map stores the lesson time attached to her name."
+     "body": "A **set** is a collection where each item appears at most once, and its main question is whether an item is present. Adding Maya again changes nothing, because a set holds no duplicates and promises no order.\n\nA **hash set** is that set implemented with hashing, a trick explained next for jumping straight to an item. It stores no values, so it only tells whether Maya is present.\n\nA **hash map** is like a coat check, because it stores a **value**, or information attached to a name, for each **key**, or the name you look it up by.\n\n```python\nphones = {\"Maya\": \"555-0100\"}\nphones[\"Maya\"]\n```\n\n**So the difference is:** a hash set only tells whether present, while a hash map stores the phone number attached to her name."
     },
     {
      "id": "learn-2",
      "kind": "learn",
      "title": "Why the lookup stays fast",
-     "body": "Page-by-page flipping through a doubled phone book could take twice as long. Hashing avoids that search. A **hash function** is a rule that turns a key or item into a location, like computing which coat hook to use.\n\nThe computer goes straight to that location instead of checking names one by one, even among ten thousand students. Checking, adding, and removing take about the same tiny amount of time whether ten or ten million items are stored. That is **O(1)**, pronounced oh-one, or **constant time**, meaning the time stays about constant as the collection grows. \n\nHash sets and maps give up meaningful order in exchange.\n\n**So remember:** the hash function turns the key into a location, so lookup goes straight there in about constant time.",
+     "body": "Page-by-page flipping through a doubled phone book could take twice as long. Hashing avoids that search. A **hash function** is a rule that turns a key or item into a location, like computing which coat hook to use.\n\nThe computer goes straight to that location instead of checking names one by one, even among ten thousand names. Checking, adding, and removing take about the same tiny amount of time whether ten or ten million items are stored. That is **O(1)**, pronounced oh-one, or **constant time**, meaning the time stays about constant as the collection grows. \n\nHash sets and maps give up meaningful order in exchange.\n\n**So remember:** the hash function turns the key into a location, so lookup goes straight there in about constant time.",
      "predict": "Before reading: if a phone book doubled in size, would finding a name by flipping page by page take about the same time, or about twice as long?"
     },
     {
      "id": "learn-3",
      "kind": "learn",
      "title": "When the array wins",
-     "body": "Picture piano students in performance order. An **array** keeps items in order at numbered positions, and each position is an **index**, so asking who is third is easy.\n\nRemoving the second student costs time, because items after shift over to close the gap. A hash set gives up meaningful order, so it cannot tell you who is third.\n\n**So remember:** pick an array when order or numbered position matters, and expect later items to shift over after a removal."
+     "body": "Picture runners in finishing order. An **array** keeps items in order at numbered positions, and each position is an **index**, so asking who is third is easy.\n\nRemoving the second runner costs time, because items after shift over to close the gap. A hash set gives up meaningful order, so it cannot tell you who is third.\n\n**So remember:** pick an array when order or numbered position matters, and expect later items to shift over after a removal."
     },
     {
      "id": "learn-4",
@@ -3557,7 +3557,7 @@
      "id": "learn-4",
      "kind": "learn",
      "title": "Blueprints, objects, and promises",
-     "body": "A house blueprint is not a house, because nobody lives in the drawing.\n\nA **class** is the blueprint: `Student` describes what every student has. An **object** is one actual instance, holding Maya's real name and lesson time. Creating one is **instantiation**, and the **constructor** runs then to set up its starting state.\n\nAn **interface** lists methods a class agrees to provide without saying how. An **abstract class** is a partial blueprint supplying some behavior, leaving the rest to subclasses.\n\n**So the difference is:** a class is the blueprint, an object is one actual instance, and an interface lists methods the class agrees to provide without saying how."
+     "body": "A house blueprint is not a house, because nobody lives in the drawing.\n\nA **class** is the blueprint: `Student` describes what every student has. An **object** is one actual instance, holding one student's real name and grade. Creating one is **instantiation**, and the **constructor** runs then to set up its starting state.\n\nAn **interface** lists methods a class agrees to provide without saying how. An **abstract class** is a partial blueprint supplying some behavior, leaving the rest to subclasses.\n\n**So the difference is:** a class is the blueprint, an object is one actual instance, and an interface lists methods the class agrees to provide without saying how."
     },
     {
      "id": "learn-4-2",
@@ -3942,8 +3942,8 @@
    "short": "SQL",
    "mftCategory": "information-management",
    "definition": "A relational database stores data in tables of rows and columns, and SQL is the language for querying and changing that data. A primary key uniquely identifies each row in a table, while a foreign key in one table references the primary key of another, which is how relationships are expressed. A JOIN combines rows from two tables based on matching keys, and an index is an auxiliary structure, usually a balanced tree, that speeds up lookups on a column at the cost of extra storage and slower writes.",
-   "story": "Imagine a school office with filing cabinets, one cabinet for students and one for piano lessons. Each drawer is a table, each folder is a row, and each labeled field on the folder is a column. SQL is the language you use to ask the office questions, like showing you every student whose lesson is on Tuesday.",
-   "example": "Every student folder has a unique student number, which is a primary key, because it identifies that row and no other. A lesson folder carries the student number of whoever the lesson belongs to, which is a foreign key pointing back to the students table. A JOIN is how you combine the cabinets, matching lesson rows to student rows by that number so you can see names next to lesson times, and an index is like the alphabetical tabs in the cabinet, letting the office jump straight to the right folder instead of reading every one.",
+   "story": "Imagine a school office with filing cabinets, one cabinet for customers and one for orders. Each drawer is a table, each folder is a row, and each labeled field on the folder is a column. SQL is the language you use to ask the office questions, like showing you every customer who ordered on Tuesday.",
+   "example": "Every customer folder has a unique customer number, which is a primary key, because it identifies that row and no other. An order folder carries the customer number of whoever placed the order, which is a foreign key pointing back to the customers table. A JOIN is how you combine the cabinets, matching order rows to customer rows by that number so you can see names next to their orders, and an index is like the alphabetical tabs in the cabinet, letting the office jump straight to the right folder instead of reading every one.",
    "why": "Almost every full-stack job touches SQL, and B&H literally listed it in the internship, so this is directly interviewable for you. The MFT asks about keys, joins, and why indexes help, under information management.",
    "keyPoints": [
     "Tables hold rows and columns, and SQL is the language for asking questions of them",
@@ -3952,8 +3952,8 @@
     "An index speeds up lookups like alphabetical tabs, at the cost of storage and slower writes",
     "A query uses SELECT, FROM, and WHERE for rows, GROUP BY with aggregates like COUNT for summaries, HAVING to filter groups, and ORDER BY with LIMIT to shape the result"
    ],
-   "teachBackPrompt": "Teach it back to me in your own words. What are primary keys, foreign keys, JOINs, and indexes, and how would you count lessons per student?",
-   "interviewQuestion": "You have a students table and a lessons table. How would you list each student with how many lessons they have, including students with none?",
+   "teachBackPrompt": "Teach it back to me in your own words. What are primary keys, foreign keys, JOINs, and indexes, and how would you count orders per customer?",
+   "interviewQuestion": "You have a customers table and an orders table. How would you list each customer with how many orders they have, including customers with none?",
    "reviewQuestion": "Quick review, in full sentences. Why does adding an index make reads faster but writes a little slower?",
    "cards": [
     {
@@ -3991,7 +3991,7 @@
       "References the primary key of another table"
      ],
      "answer": 3,
-     "explanation": "A foreign key references the primary key of another table, which is how a lesson row points at the student it belongs to. That link is what a JOIN follows to combine the tables."
+     "explanation": "A foreign key references the primary key of another table, which is how an order row points at the customer it belongs to. That link is what a JOIN follows to combine the tables."
     },
     {
      "q": "Why add an index to a column you search often?",
@@ -4005,15 +4005,15 @@
      "explanation": "An index lets the database jump straight to matching rows, the way alphabetical tabs let you jump to a folder. The trade-off is extra storage and a little more work on every write."
     },
     {
-     "q": "You want the number of lessons per student. Which combination does that?",
+     "q": "You want the number of orders per customer. Which combination does that?",
      "choices": [
       "LIMIT student, so one row per student returns",
-      "GROUP BY student with COUNT, so each group is summarized",
+      "GROUP BY customer with COUNT, so each group is summarized",
       "WHERE COUNT, so rows are filtered by their total",
       "ORDER BY student with DISTINCT, so duplicate students vanish from the result"
      ],
      "answer": 1,
-     "explanation": "Grouping by student collapses each student's lesson rows into one group, and COUNT summarizes how many rows each group holds. WHERE filters individual rows before grouping, which is why HAVING exists for filtering groups afterward."
+     "explanation": "Grouping by customer collapses each customer's order rows into one group, and COUNT summarizes how many rows each group holds. WHERE filters individual rows before grouping, which is why HAVING exists for filtering groups afterward."
     },
     {
      "q": "Tables: Students(id, name) has 3 rows. Enrollments(student_id, course) has 5 rows, all matching a student. SELECT * FROM Students JOIN Enrollments ON Students.id = Enrollments.student_id returns how many rows?",
@@ -4032,7 +4032,7 @@
       "SELECT student_id FROM Enrollments ORDER BY COUNT(*) > 2",
       "SELECT DISTINCT student_id FROM Enrollments",
       "SELECT student_id FROM Enrollments WHERE COUNT(*) > 2",
-      "SELECT student_id FROM Enrollments GROUP BY student_id HAVING COUNT(*) > 2"
+      "SELECT student_id FROM Enrollments GROUP BY customer_id HAVING COUNT(*) > 2"
      ],
      "answer": 3,
      "explanation": "Filtering on an aggregate needs HAVING after GROUP BY. WHERE runs before grouping and cannot see COUNT(*)."
@@ -4052,27 +4052,27 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "Filing cabinets and folders",
-     "body": "Imagine filing cabinets for students and piano lessons. That organized store of data is a **database**, and it is relational because its tables relate through matching values.\n\nEach cabinet is a table. Each folder is a **row**, so one row is one student, and each labeled field is a **column**, like name or lesson day. You use **SQL**, the language for asking questions, called queries.\n\n```sql\nSELECT name FROM students\nWHERE lesson_day = 'Tuesday';\n```\n\nThat asks for Tuesday students by name.\n\n**So remember:** a table holds rows and columns, and SQL is how you ask questions of them.",
+     "body": "Imagine filing cabinets for customers and orders. That organized store of data is a **database**, and it is relational because its tables relate through matching values.\n\nEach cabinet is a table. Each folder is a **row**, so one row is one customer, and each labeled field is a **column**, like name or city. You use **SQL**, the language for asking questions, called queries.\n\n```sql\nSELECT name FROM customers\nWHERE city = 'Seattle';\n```\n\nThat asks for Seattle customers by name.\n\n**So remember:** a table holds rows and columns, and SQL is how you ask questions of them.",
      "predict": "Before reading: a filing cabinet where each folder is one student. What would each labeled field on the folder be?"
     },
     {
      "id": "learn-2",
      "kind": "learn",
      "title": "Primary keys and foreign keys",
-     "body": "Every student folder needs a number belonging to that student alone. That is the **primary key**, which uniquely identifies one row in a table and no other.\n\nA lesson folder carries its student's number, but there it is a **foreign key**, a column referencing the primary key of another table. It points back to the students table, to the one student that number uniquely identifies.\n\n```text\nstudents: id = 7, name = Maya\nlessons:  student_id = 7, day = Tuesday\n```\n\nThat pointing expresses relationships between tables.\n\n**So the difference is:** a primary key identifies its own row, while a foreign key points at another table's row."
+     "body": "Every customer folder needs a number belonging to that customer alone. That is the **primary key**, which uniquely identifies one row in a table and no other.\n\nAn order folder carries its customer's number, but there it is a **foreign key**, a column referencing the primary key of another table. It points back to the customers table, to the one customer that number uniquely identifies.\n\n```text\ncustomers: id = 7, name = Maya\norders:    customer_id = 7, day = Tuesday\n```\n\nThat pointing expresses relationships between tables.\n\n**So the difference is:** a primary key identifies its own row, while a foreign key points at another table's row."
     },
     {
      "id": "learn-3",
      "kind": "learn",
      "title": "JOINs and indexes",
-     "body": "### JOINs\n\nNames and lesson times live apart. A **JOIN** combines rows from two tables by matching keys, so each lesson sits beside its student's name. An inner join gives one row per matching pair, so five matching lessons produce five rows.\n\n### Indexes\n\nAlphabetical tabs speed up a cabinet, and an **index** does the same for a table. It jumps straight to matching rows instead of scanning all of them, speeding up lookups. The cost is extra storage and slower writes, since inserts must update it.\n\n**So remember:** JOINs match keys to combine rows; indexes trade storage and write speed for faster lookups.",
+     "body": "### JOINs\n\nCustomer names and orders live apart. A **JOIN** combines rows from two tables by matching keys, so each order sits beside its customer's name. An inner join gives one row per matching pair, so five matching orders produce five rows.\n\n### Indexes\n\nAlphabetical tabs speed up a cabinet, and an **index** does the same for a table. It jumps straight to matching rows instead of scanning all of them, speeding up lookups. The cost is extra storage and slower writes, since inserts must update it.\n\n**So remember:** JOINs match keys to combine rows; indexes trade storage and write speed for faster lookups.",
      "predict": "Before reading: alphabetical tabs in a filing cabinet, do they make finding a folder faster or slower? What do they cost?"
     },
     {
      "id": "learn-4",
      "kind": "learn",
      "title": "Writing the actual query",
-     "body": "### Query pieces\n\n`SELECT` names the columns, `FROM` the table, and `WHERE` filters single rows before anything else. `GROUP BY` collapses rows into groups, and an **aggregate** like `COUNT`, `SUM`, or `AVG` summarizes each group, so grouping by student lets `COUNT` work per student. `HAVING` filters groups after counting, `ORDER BY` sorts, `LIMIT` caps rows returned, and `DISTINCT` removes duplicates.\n\n### Keeping lessonless students\n\nA **LEFT JOIN** keeps every row from the left table even with no match on the right, filling the missing side with **null**, the marker for a missing value. Without `HAVING`, this lists every student and her lesson count, including none. With it, only groups over two lessons remain.\n\n```sql\nSELECT s.name, COUNT(l.id) AS lesson_count\nFROM students s LEFT JOIN lessons l ON l.student_id = s.id\nGROUP BY s.name\nHAVING COUNT(l.id) > 2\nORDER BY lesson_count DESC LIMIT 10;\n```\n\n**So remember:** `WHERE` filters rows before grouping, while `HAVING` filters groups after counting."
+     "body": "### Query pieces\n\n`SELECT` names the columns, `FROM` the table, and `WHERE` filters single rows before anything else. `GROUP BY` collapses rows into groups, and an **aggregate** like `COUNT`, `SUM`, or `AVG` summarizes each group, so grouping by customer lets `COUNT` work per customer. `HAVING` filters groups after counting, `ORDER BY` sorts, `LIMIT` caps rows returned, and `DISTINCT` removes duplicates.\n\n### Keeping customers with no orders\n\nA **LEFT JOIN** keeps every row from the left table even with no match on the right, filling the missing side with **null**, the marker for a missing value. Without `HAVING`, this lists every customer and their order count, including none. With it, only groups over two orders remain.\n\n```sql\nSELECT c.name, COUNT(o.id) AS order_count\nFROM customers c LEFT JOIN orders o ON o.customer_id = c.id\nGROUP BY c.name\nHAVING COUNT(o.id) > 2\nORDER BY order_count DESC LIMIT 10;\n```\n\n**So remember:** `WHERE` filters rows before grouping, while `HAVING` filters groups after counting."
     },
     {
      "id": "flashcards",
@@ -4120,8 +4120,8 @@
      "GROUP BY with COUNT"
     ],
     "interview": [
-     "LEFT JOIN keeps students with no lessons",
-     "GROUP BY student",
+     "LEFT JOIN keeps customers with no orders",
+     "GROUP BY customer",
      "COUNT per group"
     ],
     "review": [
@@ -4136,7 +4136,7 @@
    "title": "How the Web Works and APIs",
    "short": "Web & APIs",
    "mftCategory": "other",
-   "definition": "The web runs on a client and server model, where the client sends HTTP requests and the server returns HTTP responses with status codes describing what happened. An API, short for application programming interface, is a defined set of requests one program can make of another, and web APIs usually exchange data in JSON format. REST is a popular style for designing those APIs around resources, like users or lessons, addressed by URLs, where a URL is the address text you type or click to name a page or resource, and manipulated with the standard HTTP methods.",
+   "definition": "The web runs on a client and server model, where the client sends HTTP requests and the server returns HTTP responses with status codes describing what happened. An API, short for application programming interface, is a defined set of requests one program can make of another, and web APIs usually exchange data in JSON format. REST is a popular style for designing those APIs around resources, like users or books, addressed by URLs, where a URL is the address text you type or click to name a page or resource, and manipulated with the standard HTTP methods.",
    "story": "Think of a restaurant where you never walk into the kitchen yourself. You tell the waiter what you want, the waiter carries your order to the kitchen, and a little later the waiter brings back your food. The web works the same way, because your browser places an order, called a request, and a server somewhere sends back the response.",
    "example": "When you open a page, your browser sends an HTTP request asking for that page, and the server replies with the page contents plus a status code, where 200 means success and 404 means not found. An API is the menu of orders a program is allowed to place, so a weather app asks a weather API for today's forecast instead of scraping a web page. The common HTTP methods are GET for reading, POST for creating, PUT or PATCH for updating, and DELETE for removing.",
    "why": "Full-stack interviews assume you can explain what happens between typing a URL and seeing a page, and APIs are the daily bread of the React and Node work B&H described. The MFT touches this under systems and networking basics.",
@@ -4247,21 +4247,21 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "The client asks, the server answers",
-     "body": "At a restaurant, you order and the kitchen answers with food. The web splits roles the same way: your browser asks, and a faraway computer answers.\n\nThe asking program is the **client**, so the browser is the client. The answering program is the **server**. They use **HTTP**, the agreed format for the client's request and the server's response.\n\n```text\nBrowser sends:  GET /lessons\nServer replies: 404 Not Found\n```\n\nEach response carries a **status code**: 200 means success and 404 means not found.\n\n**So remember:** the browser is the client, it sends an HTTP request, and the server responds with a status code.",
+     "body": "At a restaurant, you order and the kitchen answers with food. The web splits roles the same way: your browser asks, and a faraway computer answers.\n\nThe asking program is the **client**, so the browser is the client. The answering program is the **server**. They use **HTTP**, the agreed format for the client's request and the server's response.\n\n```text\nBrowser sends:  GET /books\nServer replies: 404 Not Found\n```\n\nEach response carries a **status code**: 200 means success and 404 means not found.\n\n**So remember:** the browser is the client, it sends an HTTP request, and the server responds with a status code.",
      "predict": "Before reading: at a restaurant, who asks and who answers, you or the kitchen? How might a browser and a server split the same roles?"
     },
     {
      "id": "learn-2",
      "kind": "learn",
      "title": "An API is a menu",
-     "body": "A menu lists what you may order without reaching into the kitchen. Programs offer each other the same kind of menu.\n\nThat menu is an **API**, short for application programming interface: a defined menu of requests one program can make of another. A weather app orders a forecast from a weather API instead of scraping a page. Answers usually come back as **JSON**, structured text with named fields.\n\n```json\n{ \"city\": \"Los Angeles\",\n  \"forecast\": \"sunny\" }\n```\n\n**REST** is a popular style organizing APIs around resources like users or lessons. Each resource is addressed by a **URL**, the address text naming it.\n\n**So remember:** an API is a menu of requests between programs, usually exchanging JSON.",
+     "body": "A menu lists what you may order without reaching into the kitchen. Programs offer each other the same kind of menu.\n\nThat menu is an **API**, short for application programming interface: a defined menu of requests one program can make of another. A weather app orders a forecast from a weather API instead of scraping a page. Answers usually come back as **JSON**, structured text with named fields.\n\n```json\n{ \"city\": \"Los Angeles\",\n  \"forecast\": \"sunny\" }\n```\n\n**REST** is a popular style organizing APIs around resources like users or books. Each resource is addressed by a **URL**, the address text naming it.\n\n**So remember:** an API is a menu of requests between programs, usually exchanging JSON.",
      "predict": "Before reading: a restaurant menu lists what you may order. What might a program offer other programs in the same spirit?"
     },
     {
      "id": "learn-3",
      "kind": "learn",
      "title": "The four verbs",
-     "body": "Reading a lesson and canceling one are different orders, so HTTP's menu has four main verbs. **GET** reads without changing data, **POST** creates something new, **PUT or PATCH** updates what exists, and **DELETE** removes it.\n\n```text\nGET    /lessons      read the list\nPOST   /lessons      add a lesson\nPATCH  /lessons/7    change its time\nDELETE /lessons/7    cancel it\n```\n\nRight verbs keep an API predictable, since nobody guesses whether a request changes anything.\n\n**So remember:** GET reads, POST creates, PUT or PATCH updates, and DELETE removes."
+     "body": "Reading a book record and deleting one are different orders, so HTTP's menu has four main verbs. **GET** reads without changing data, **POST** creates something new, **PUT or PATCH** updates what exists, and **DELETE** removes it.\n\n```text\nGET    /books        read the list\nPOST   /books        add a book\nPATCH  /books/7      change its title\nDELETE /books/7      remove it\n```\n\nRight verbs keep an API predictable, since nobody guesses whether a request changes anything.\n\n**So remember:** GET reads, POST creates, PUT or PATCH updates, and DELETE removes."
     },
     {
      "id": "learn-4",
@@ -4814,7 +4814,7 @@
    "short": "Logic & Sets",
    "mftCategory": "discrete",
    "definition": "Boolean logic combines truth values with AND, OR, and NOT, and two more ideas are built from those pieces, because implication means if one thing is true then another must be true, and equivalence means two statements always share the same truth value. A set is an unordered collection of distinct elements, with union, intersection, and difference as the core operations, where difference means the elements in one set but not the other, and the size of a set is called its cardinality. Probability assigns numbers between zero and one to events, and for equally likely outcomes it is the count of favorable outcomes divided by the count of all outcomes.",
-   "story": "Think of logic as the rules for combining true and false statements, the way arithmetic combines numbers. A set is simply a collection of distinct things, like the set of a piano teacher's students, with no duplicates and no order. Probability is the language of chance, describing how likely something is on a scale from impossible to certain.",
+   "story": "Think of logic as the rules for combining true and false statements, the way arithmetic combines numbers. A set is simply a collection of distinct things, like the set of members of a chess club, with no duplicates and no order. Probability is the language of chance, describing how likely something is on a scale from impossible to certain.",
    "example": "If A means it is raining and B means you have an umbrella, then A AND B is true only when both are true, while A OR B is true when at least one is true, and NOT A flips the truth. A truth table lists every combination of inputs and the result, which is how you prove two logic expressions mean the same thing. For sets, the union of two student lists is everyone in either list, the intersection is only the students in both, and a fair coin landing heads has probability one half.",
    "why": "Discrete structures are fifteen to twenty-one percent of the MFT, so logic, sets, and basic probability are some of the highest-value points on the whole test. Interviewers rarely ask these directly, but the thinking underneath shows up in every condition you write.",
    "keyPoints": [
@@ -4824,7 +4824,7 @@
     "Union is everything in either set, intersection is only what is in both, and probability runs from zero to one"
    ],
    "teachBackPrompt": "Teach it back to me in your own words. What do AND, OR, and NOT do, and what are union and intersection for sets?",
-   "interviewQuestion": "How would you use sets to find the students who take both piano and violin?",
+   "interviewQuestion": "How would you use sets to find the people who are in both the chess club and the art club?",
    "reviewQuestion": "Quick review, in full sentences. A is true and B is false. What are A AND B and A OR B, and why?",
    "cards": [
     {
@@ -4916,8 +4916,8 @@
      "id": "learn-3",
      "kind": "learn",
      "title": "Union, intersection, and probability",
-     "body": "Piano and violin students overlap. The **union** of two sets is everything in either set; the **intersection** is only what is in both.\n\n```text\nA = {Maya, Jon}, B = {Jon, Sara}\nUnion: Maya, Jon, and Sara\nIntersection: only Jon\n```\n\n**Probability** runs from zero, impossible, to one, certain. One half, like a fair coin landing heads, means about half the time over many trials. For equally likely outcomes, it is favorable outcomes divided by all outcomes.\n\n**So the difference is:** union collects everyone in either set, while intersection keeps only who is in both.",
-     "predict": "Before reading: students who take piano and students who take violin. Who is in both groups, and who is in at least one?"
+     "body": "Chess club and art club members overlap. The **union** of two sets is everything in either set; the **intersection** is only what is in both.\n\n```text\nA = {Maya, Jon}, B = {Jon, Sara}\nUnion: Maya, Jon, and Sara\nIntersection: only Jon\n```\n\n**Probability** runs from zero, impossible, to one, certain. One half, like a fair coin landing heads, means about half the time over many trials. For equally likely outcomes, it is favorable outcomes divided by all outcomes.\n\n**So the difference is:** union collects everyone in either set, while intersection keeps only who is in both.",
+     "predict": "Before reading: people in the chess club and people in the art club. Who is in both groups, and who is in at least one?"
     },
     {
      "id": "flashcards",
@@ -4966,7 +4966,7 @@
     ],
     "interview": [
      "intersection",
-     "students in both sets"
+     "people in both sets"
     ],
     "review": [
      "A AND B is false",
@@ -5797,8 +5797,8 @@
    "short": "Databases Deep",
    "mftCategory": "information-management",
    "definition": "Normalization organizes tables to eliminate redundant data and the update anomalies redundancy causes, by ensuring each fact depends on the key of its table. A transaction is a unit of work that the database treats as indivisible. ACID stands for atomicity, meaning all or nothing, consistency, meaning rules are preserved, isolation, meaning concurrent transactions do not interfere, and durability, meaning committed work survives crashes.",
-   "story": "Imagine keeping a piano teacher's student information on sticky notes scattered around your room, with the same phone number copied onto five different notes. When a number changes, you have to find and fix all five, and if you miss one, your notes now disagree with each other. Good database design exists to prevent exactly that mess.",
-   "example": "Normalization is the discipline of storing each fact in exactly one place, so a student's phone number lives in the students table and nowhere else, and other tables refer to the student by key. A transaction groups several changes into an all-or-nothing bundle, like moving money between accounts, where either both the subtraction and the addition happen or neither does. The ACID properties are the promises a database makes about those transactions, covering atomicity, consistency, isolation, and durability.",
+   "story": "Imagine keeping a shop's customer information on sticky notes scattered around the counter, with the same phone number copied onto five different notes. When a number changes, you have to find and fix all five, and if you miss one, your notes now disagree with each other. Good database design exists to prevent exactly that mess.",
+   "example": "Normalization is the discipline of storing each fact in exactly one place, so a customer's phone number lives in the customers table and nowhere else, and other tables refer to the customer by key. A transaction groups several changes into an all-or-nothing bundle, like moving money between accounts, where either both the subtraction and the addition happen or neither does. The ACID properties are the promises a database makes about those transactions, covering atomicity, consistency, isolation, and durability.",
    "why": "Information management is a small but very testable slice of the MFT, and normalization plus ACID are its favorite vocabulary. Interviewers also love transaction questions, because money and bookings make the stakes obvious.",
    "keyPoints": [
     "Normalization stores each fact in one place to avoid redundancy and update anomalies",
@@ -5860,15 +5860,15 @@
      "explanation": "Atomicity means a transaction is all or nothing, so a half-finished money transfer can never leave the accounts inconsistent. Either every change lands or none of them do."
     },
     {
-     "q": "In an ER diagram, a student entity connected to many lesson entities shows what?",
+     "q": "In an ER diagram, a customer entity connected to many order entities shows what?",
      "choices": [
       "An index",
-      "That students and lessons are the same table",
+      "That customers and orders are the same table",
       "A transaction",
       "A one-to-many relationship"
      ],
      "answer": 3,
-     "explanation": "That is a one-to-many relationship, because one student has many lessons while each lesson belongs to one student. The many side carries the foreign key, which is how modeling decisions become table design."
+     "explanation": "That is a one-to-many relationship, because one customer has many orders while each order belongs to one customer. The many side carries the foreign key, which is how modeling decisions become table design."
     },
     {
      "q": "A bank transfer debits one account and credits another. Which ACID property ensures both happen or neither does?",
@@ -5896,8 +5896,8 @@
      "id": "learn-1",
      "kind": "learn",
      "title": "Each fact in one place",
-     "body": "Imagine a student's phone number copied onto five sticky notes, then the number changes. Updating only four leaves copies disagreeing, an **update anomaly** caused by copied data.\n\n**Normalization** prevents this by storing each fact in one place instead of copying it across many rows. The copies are **redundancy**, the same fact stored more than once, which invites anomalies. When a fact lives in one place, updating means changing it once and every reader sees the same answer.\n\n**So remember:** normalization stores each fact in one place, so changing it once leaves no copies disagreeing.",
-     "predict": "Before reading: if a student phone number is written in five places and it changes, what goes wrong?"
+     "body": "Imagine a customer's phone number copied onto five sticky notes, then the number changes. Updating only four leaves copies disagreeing, an **update anomaly** caused by copied data.\n\n**Normalization** prevents this by storing each fact in one place instead of copying it across many rows. The copies are **redundancy**, the same fact stored more than once, which invites anomalies. When a fact lives in one place, updating means changing it once and every reader sees the same answer.\n\n**So remember:** normalization stores each fact in one place, so changing it once leaves no copies disagreeing.",
+     "predict": "Before reading: if a customer phone number is written in five places and it changes, what goes wrong?"
     },
     {
      "id": "learn-2",
@@ -5915,7 +5915,7 @@
      "id": "learn-4",
      "kind": "learn",
      "title": "Data modeling comes first",
-     "body": "Like sketching rooms before building a house, data modeling sketches a database first. It asks what kinds of things are tracked and how they relate, where each kind is an **entity**, like a student or lesson, and its properties are **attributes**.\n\nAn **ER diagram**, short for entity-relationship diagram, draws entities, attributes, and relationship counts, such as one student having many lessons. Those counts decide where **foreign keys** go, a foreign key being a column pointing to another table's row, and the many side carries it.\n\n```text\nStudent 1 ---- many Lesson\nLesson.student_id points to Student\n```\n\n**So remember:** model entities, attributes, and counts first, because they decide where foreign keys go."
+     "body": "Like sketching rooms before building a house, data modeling sketches a database first. It asks what kinds of things are tracked and how they relate, where each kind is an **entity**, like a customer or an order, and its properties are **attributes**.\n\nAn **ER diagram**, short for entity-relationship diagram, draws entities, attributes, and relationship counts, such as one customer placing many orders. Those counts decide where **foreign keys** go, a foreign key being a column pointing to another table's row, and the many side carries it.\n\n```text\nCustomer 1 ---- many Order\nOrder.customer_id points to Student\n```\n\n**So remember:** model entities, attributes, and counts first, because they decide where foreign keys go."
     },
     {
      "id": "flashcards",

@@ -7,7 +7,7 @@ describe('LessonText markdown-lite renderer', () => {
     const html = renderToString(
       <LessonText
         text={
-          'A **hash map** stores a value for each key, like `lessons["Maya"]`.\n\n### The contrast\n\n```\nlessons = {"Maya": "4:00"}\n```\n\n**So remember:** a map remembers information attached to a key.'
+          'A **hash map** stores a value for each key, like `phones["Maya"]`.\n\n### The contrast\n\n```\nphones = {"Maya": "555-0100"}\n```\n\n**So remember:** a map remembers information attached to a key.'
         }
       />,
     );

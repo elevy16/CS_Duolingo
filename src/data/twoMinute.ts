@@ -1,12 +1,12 @@
 /**
- * The two-minute version of every topic: the elevator explanation Esther
+ * The two-minute version of every topic: the elevator explanation a learner
  * would give an interviewer, and the morning-of-the-MFT review version.
  * Each one defines the key term, explains the core mechanism, names the
  * complexity or tradeoff that matters, and lands on a concrete example.
  */
 export const twoMinuteVersions: Record<string, string> = {
   "hash-map":
-    "A hash map stores key-value pairs, and a hash function turns each key into a bucket index so you can go almost directly to the entry instead of searching one by one. A hash set is the same idea without values, so it only answers whether something is present and automatically removes duplicates. Lookup, insert, and delete are average O(1), although collisions, where different keys land in the same bucket, can slow things down and resizing occasionally costs O(n). The tradeoff is extra memory and no useful ordering. I would use a map from student name to lesson time, or a set to check whether a name has already signed up.",
+    "A hash map stores key-value pairs, and a hash function turns each key into a bucket index so you can go almost directly to the entry instead of searching one by one. A hash set is the same idea without values, so it only answers whether something is present and automatically removes duplicates. Lookup, insert, and delete are average O(1), although collisions, where different keys land in the same bucket, can slow things down and resizing occasionally costs O(n). The tradeoff is extra memory and no useful ordering. I would use a map from a name to a phone number, or a set to check whether a username is already taken.",
   "linked-list":
     "A linked list is a chain of nodes, where each node stores a value and a reference to the next node, so the nodes can live anywhere in memory instead of side by side. Because you follow pointers, reaching the fifth item means walking from the head, which is O(n), and there is no jumping straight to an index. The payoff is that inserting or deleting is O(1) once you are already standing at the right spot, because you only rewire pointers instead of shifting elements. An array or ArrayList flips that tradeoff, with O(1) index access but shifting on middle inserts. I would choose a list for frequent insertions at known positions, and an array for frequent lookups by position.",
   "stacks-queues":

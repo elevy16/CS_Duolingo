@@ -1813,7 +1813,7 @@ function YourPlan({
   );
 
   const exampleChips = [
-    'Lighter until my biology final on Dec 29, then heavier until my SpaceX interview on Jan 4, then stay heavy before the MFT.',
+    'Lighter until my final next week, then heavier until my interview, then stay heavy before the test.',
     'Light on weekdays, heavier on Sundays.',
     'Almost nothing this week, then 2.5 hours a day until the MFT.',
   ];

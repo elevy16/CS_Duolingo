@@ -30,16 +30,16 @@ export interface MockSpin {
 export const mockSpins: Record<string, MockSpin> = {
   'two-sum': {
     prompt:
-      'You have a list of piano lesson lengths in minutes and a target total. Return the indices of two different lessons that add up to exactly the target, or an empty list if no pair works.',
-    hint: 'For each lesson, ask what partner length you need, and whether you have already seen it.',
+      'You have a list of package weights in kilograms and a target total. Return the indices of two different packages that add up to exactly the target, or an empty list if no pair works.',
+    hint: 'For each package, ask what partner weight you need, and whether you have already seen it.',
     model:
-      'seen = {}\nfor i, x in enumerate(lengths):\n  need = target - x\n  if need in seen: return [seen[need], i]\n  seen[x] = i\nreturn []',
+      'seen = {}\nfor i, x in enumerate(weights):\n  need = target - x\n  if need in seen: return [seen[need], i]\n  seen[x] = i\nreturn []',
     complexity: 'O(n) time, O(n) space.',
     concepts: ['hash map of seen values', 'complement target minus x', 'check before storing', 'O(n) time'],
     twist:
-      'What if the same length appears twice, like two 30 minute lessons and a target of 60, and how does your approach avoid using one lesson twice while still allowing that pair?',
+      'What if the same weight appears twice, like two 30 kilogram packages and a target of 60, and how does your approach avoid using one package twice while still allowing that pair?',
     twistTeach:
-      'Checking the map before storing the current value is what makes duplicates work. The first 30 gets stored, and when the second 30 arrives its partner is already in the map, so the pair uses two different lessons. If you stored first and checked second, a single 30 could match itself, which is the classic trap in this problem.',
+      'Checking the map before storing the current value is what makes duplicates work. The first 30 gets stored, and when the second 30 arrives its partner is already in the map, so the pair uses two different packages. If you stored first and checked second, a single 30 could match itself, which is the classic trap in this problem.',
     twistConcept: 'check before storing, so duplicates pair but nothing matches itself',
   },
   'valid-anagram': {

@@ -205,8 +205,8 @@ describe('AI individualized grading', () => {
   const gradeReq = {
     topicTitle: 'Arrays, Hash Maps, and Hash Sets',
     chunkTitle: 'First, what each one actually is',
-    prompt: 'Would a hash set be enough for Maya and her lesson time, or do you need a hash map, and why?',
-    learnerAnswer: 'A hash set only tells whether Maya is present, but we also want to keep track of the time, so we need a hash map.',
+    prompt: 'Would a hash set be enough for Maya and her phone number, or do you need a hash map, and why?',
+    learnerAnswer: 'A hash set only tells whether Maya is present, but we also want to keep track of the number, so we need a hash map.',
     concepts: ['hash set only tells whether present', 'hash map stores a value for each key'],
   };
   const gradeBody = {
@@ -215,7 +215,7 @@ describe('AI individualized grading', () => {
       verdict: 'correct',
       gotRight: 'You said a hash set only tells whether Maya is present, which is exactly the limit.',
       fix: 'Nothing important to fix. Naming the key and value would sharpen it.',
-      modelAnswer: 'You need a hash map. A hash set only remembers that Maya is present, while a hash map stores her lesson time as the value attached to her name, the key.',
+      modelAnswer: 'You need a hash map. A hash set only remembers that Maya is present, while a hash map stores her phone number as the value attached to her name, the key.',
     },
   };
 

@@ -35,7 +35,7 @@ describe('quick checks', () => {
     expect(check.prompt).toContain('hash set');
     expect(check.prompt).toContain('hash map');
     const good =
-      'A hash set only tells whether Maya is present, so I need a hash map because it stores a value for each key, with her lesson time attached to her name.';
+      'A hash set only tells whether Maya is present, so I need a hash map because it stores a value for each key, with her phone number attached to her name.';
     expect(gradeConcepts(good, check.concepts).passed).toBe(true);
   });
 });

@@ -5,6 +5,9 @@ import { shuffleChoices } from './shuffle';
 import { gradeConcepts, promptConcepts } from './grading';
 import { emptyProgress, gradeReview, maxReviewInterval, recordError, recordErrorRetest, mixedReviewTopics } from './progress';
 import { codingPatterns } from '../data/coding';
+import { QUICK_CHECKS } from '../data/quickChecks';
+import { mockSpins } from '../data/mockSpins';
+import { twoMinuteVersions } from '../data/twoMinute';
 
 describe('audit: answer leakage', () => {
   it('shuffled correct answers have no position bias', () => {
@@ -74,5 +77,13 @@ describe('audit: coverage and new modes', () => {
     expect(topics.flatMap((t) => t.chunks).filter((c) => c.predict).length).toBeGreaterThanOrEqual(30);
     expect(topics.flatMap((t) => t.chunks).filter((c) => c.diagram).length).toBeGreaterThanOrEqual(10);
     for (const t of topics) expect(t.promptConcepts?.teachback.length).toBeGreaterThan(0);
+  });
+});
+
+describe('audit: universal examples', () => {
+  it('examples use the clearest general analogy, not the learner personal life', () => {
+    const text = JSON.stringify({ topics, QUICK_CHECKS, mockSpins, twoMinuteVersions }).toLowerCase();
+    expect(text).not.toContain('piano');
+    expect(text).not.toContain('lesson time');
   });
 });
