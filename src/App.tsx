@@ -34,7 +34,10 @@ import {
   dueFlaggedQuestions,
   answerFlaggedQuestion,
   isFlagged,
-  noteQuestCompleteDay,
+  claimQuestReward,
+  dismissQuestCelebration,
+  QUEST_DAYS_PER_FREEZE,
+  QUEST_XP_BONUS,
   recordQuestActivity,
   saveProgress,
   streak,
@@ -50,7 +53,7 @@ import {
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
-import { questJustCompleted, questStatus } from './lib/quest';
+import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
@@ -304,12 +307,54 @@ export default function App() {
       fireConfetti();
     }
   };
-  // A completed quest day earns toward a streak freeze, recorded once.
+  // Quest complete pays its XP bonus and freeze progress once a day.
   useEffect(() => {
     if (quest.complete) {
-      setProgress((p) => noteQuestCompleteDay(p, questStatus(p, topics).complete));
+      setProgress((p) => claimQuestReward(p, questStatus(p, topics).complete));
     }
   }, [quest.complete]);
+  // The completion popup shows once a day, until dismissed.
+  const questSummary = useMemo(
+    () => (quest.complete ? questCompletionSummary(progress, topics) : null),
+    [progress, quest.complete],
+  );
+  const showQuestPopup =
+    quest.complete &&
+    questSummary !== null &&
+    !(progress.questCelebratedDays ?? []).includes(todayISO());
+  const freezeProgress =
+    (progress.questCompleteDays ?? []).length % QUEST_DAYS_PER_FREEZE;
+  const questPopup = showQuestPopup && questSummary ? (
+    <div className="quest-popup-backdrop" role="presentation">
+      <div className="quest-popup" role="dialog" aria-modal="true" aria-label="Quest complete">
+        <p className="quest-popup-title">🎉 Quest complete</p>
+        <p className="quest-popup-reward">
+          +{QUEST_XP_BONUS} XP bonus · ❄️ freeze progress{' '}
+          {freezeProgress === 0 ? QUEST_DAYS_PER_FREEZE : freezeProgress}/
+          {QUEST_DAYS_PER_FREEZE} quest days ({progress.streakFreezes} held)
+        </p>
+        <p className="quest-popup-line">
+          {questSummary.chunksToday} chunks today
+          {questSummary.extraChunks > 0
+            ? `, ${questSummary.extraChunks} extra`
+            : ''}
+          {' · '}{questSummary.overallGreen} / {questSummary.totalChunks} green overall
+          {progress.interviewDate && progress.interviewDate >= todayISO()
+            ? ', more covered before your interview'
+            : ''}
+          .
+        </p>
+        <p className="quest-popup-line">{questSummary.recalcLine}</p>
+        <button
+          className="primary quest-popup-button"
+          autoFocus
+          onClick={() => setProgress((p) => dismissQuestCelebration(p))}
+        >
+          Keep going
+        </button>
+      </div>
+    </div>
+  ) : null;
   const hearts = heartsToday(progress);
   const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
   const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
@@ -542,6 +587,7 @@ export default function App() {
     return (
       <main className="page">
         <Confetti burst={confettiBurst} />
+        {questPopup}
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
         <h2 className="topic-title">{topic.title}</h2>
         <p className="tag-row">
@@ -663,7 +709,7 @@ export default function App() {
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
-      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. That earns today's Speak bonus.`); setView({ name: 'home' }); }} />;
+      onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. `); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
@@ -799,6 +845,7 @@ export default function App() {
   return (
     <main className="page home-page">
       <Confetti burst={confettiBurst} />
+      {questPopup}
       <header className="app-header">
         <div className="menu-wrap">
           <button
@@ -992,17 +1039,10 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <div className="quest-bonus-row">
-              <span className={quest.speakBonus.earned ? 'quest-bonus earned' : 'quest-bonus'}>
-                {quest.speakBonus.earned
-                  ? '🎤 Speak bonus earned'
-                  : '🎤 Speak bonus: teach-back or voice cards (optional)'}
-              </span>
-            </div>
             {quest.paceLine && (
               <p className={`quest-pace pace-${quest.paceState ?? 'none'}`}>{quest.paceLine}</p>
             )}
-            {quest.complete && <p className="quest-complete">Quest complete. Extra still counts toward your pace.</p>}
+            {quest.complete && <p className="quest-complete">Quest complete ✓</p>}
             {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
             {todayPhase && (
               <p className="quest-phase">
@@ -2136,13 +2176,16 @@ function YourPlan({
           <li>
             <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.chunksPerDay}{' '}
             chunks a day. Learn {plan.todayTarget.questLearnTarget} new chunks and review what is
-            due. Speaking is a bonus, never required.
+            due.
           </li>
           <li>
             <strong>The pace:</strong>{' '}
             {plan.pace
-              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day. Today's quest asks your plan's share for today; extra chunks close the gap.`
+              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day.`
               : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
+          </li>
+          <li>
+            <strong>Tomorrow:</strong> {questCompletionSummary(progress, topics).planLine}
           </li>
           {plan.pace && !plan.pace.onPace && (
             <li>
@@ -2277,11 +2320,9 @@ function YourPlan({
               )}
             </ul>
             <p className="hint">
-              Today&apos;s quest is exactly this plan&apos;s share for today at{' '}
-              {plan.todayTarget.chunksPerDay} chunks a day: Learn {plan.todayTarget.questLearnTarget}{' '}
-              new chunks, review what is due. Speaking is a bonus, never required.
-              Fall behind and the remaining work re-spreads over the days left;
-              get ahead and tomorrow&apos;s share shrinks.
+              Daily targets stay as planned. Extra chunks bank slack and
+              pull the finish earlier; shortfalls spread over heavy days,
+              not tomorrow.
             </p>
             {plan.pace && (
               <p className="hint">

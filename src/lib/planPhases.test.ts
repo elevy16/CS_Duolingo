@@ -91,7 +91,7 @@ describe('phase math and quest target', () => {
     expect(bufferLabel(null)).toContain('Set a date');
   });
 
-  it('today target is the redistributed plan share', () => {
+  it('today target is the planned phase count', () => {
     const pace = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultChunksPerDay: 5,
       today: '2026-12-25', mftDate: '2027-01-14',
@@ -99,18 +99,18 @@ describe('phase math and quest target', () => {
     expect(pace.finishBy).toBe('2027-01-11');
     expect(pace.bufferDays).toBe(3);
     expect(pace.requiredPerDay).toBe(10);
-    // Light today: 5 of 342 planned chunks through the finish-by day.
+    // Light today asks its written 5, whatever the pace math says.
     expect(pace.plannedChunks).toBe(342);
-    expect(pace.todayShare).toBe(3);
-    expect(pace.todayTarget).toBe(3);
+    expect(pace.todayShare).toBe(5);
+    expect(pace.todayTarget).toBe(5);
     expect(pace.onPace).toBe(true);
     const heavy = finishPace({
       remainingChunks: 180, phases: examplePhases, defaultChunksPerDay: 5,
       today: '2027-01-01', mftDate: '2027-01-14',
     })!;
-    // Heavy today owes its full share: well over the old cap of 8.
-    expect(heavy.todayShare).toBe(17);
-    expect(heavy.todayTarget).toBe(17);
+    // Heavy today asks its written 23: well over the old cap of 8.
+    expect(heavy.todayShare).toBe(23);
+    expect(heavy.todayTarget).toBe(23);
     expect(heavy.todayTarget).toBeGreaterThan(8);
     expect(finishPace({ remainingChunks: 10, defaultChunksPerDay: 5, today: '2026-12-25', mftDate: null })).toBeNull();
   });
@@ -123,32 +123,33 @@ describe('quest learn target from an intense plan', () => {
     { label: 'Light', start: '2026-12-25', end: '2026-12-29', chunksPerDay: 5, focus: 'light' as const },
     { label: 'Heavy', start: '2026-12-30', end: '2027-01-13', chunksPerDay: 23, focus: 'mft' as const },
   ];
-  it('light day asks its redistributed share when behind', () => {
+  it('light day keeps its planned target when behind, no spike', () => {
     const q = questLearnTarget({
       remainingChunks: 474, phases: intense, defaultChunksPerDay: 5,
       today: '2026-12-25', mftDate: '2027-01-14',
     });
     expect(q.plannedChunks).toBe(324);
     expect(q.plannedToday).toBe(5);
-    expect(q.share).toBe(8); // ceil(474 x 5 / 324), behind so above 5
-    expect(q.target).toBe(8);
+    expect(q.share).toBe(5);
+    expect(q.target).toBe(5);
+    expect(q.catchUpToday).toBe(0);
   });
-  it('heavy day asks far more than 8 when behind', () => {
+  it('heavy day asks its planned count, far more than 8', () => {
     const q = questLearnTarget({
       remainingChunks: 474, phases: intense, defaultChunksPerDay: 5,
       today: '2026-12-30', mftDate: '2027-01-14',
     });
     expect(q.plannedToday).toBe(23);
-    expect(q.share).toBe(37); // ceil(474 x 23 / 299 planned chunks left)
-    expect(q.target).toBe(37);
+    expect(q.share).toBe(23);
+    expect(q.target).toBe(23);
     expect(q.target).toBeGreaterThan(8);
   });
-  it('a sufficient plan asks less than the phase count when ahead', () => {
+  it('slack never lowers the planned target when ahead', () => {
     const q = questLearnTarget({
       remainingChunks: 180, phases: intense, defaultChunksPerDay: 5,
       today: '2026-12-30', mftDate: '2027-01-14',
     });
-    expect(q.target).toBe(14);
+    expect(q.target).toBe(23);
     expect(q.target).toBe(q.share);
     expect(q.target).toBeGreaterThan(8);
   });
@@ -165,27 +166,32 @@ describe('quest learn target from an intense plan', () => {
   });
 });
 
-describe('catch-up redistribution', () => {
-  const steady = [
-    { label: 'Steady', start: '2026-12-25', end: '2027-01-13', chunksPerDay: 18, focus: 'mft' as const },
+describe('slack bank and heavy-day catch-up', () => {
+  const intense = [
+    { label: 'Light', start: '2026-12-25', end: '2026-12-29', chunksPerDay: 5, focus: 'light' as const },
+    { label: 'Heavy', start: '2026-12-30', end: '2027-01-13', chunksPerDay: 23, focus: 'mft' as const },
   ];
-  it('behind raises the share, ahead lowers it, same plan', () => {
-    const base = questLearnTarget({
-      remainingChunks: 180, phases: steady, defaultChunksPerDay: 5,
-      today: '2027-01-01', mftDate: '2027-01-14',
+  it('shortfall spreads over heavy days, never spikes a light day', () => {
+    const light = questLearnTarget({
+      remainingChunks: 474, phases: intense, defaultChunksPerDay: 5,
+      today: '2026-12-25', mftDate: '2027-01-14', bankBeforeToday: -20,
     });
-    const behind = questLearnTarget({
-      remainingChunks: 180, phases: steady, defaultChunksPerDay: 5,
-      today: '2027-01-05', mftDate: '2027-01-14',
+    expect(light.target).toBe(5); // light day unchanged
+    const heavy = questLearnTarget({
+      remainingChunks: 474, phases: intense, defaultChunksPerDay: 5,
+      today: '2026-12-30', mftDate: '2027-01-14', bankBeforeToday: -20,
     });
-    const ahead = questLearnTarget({
-      remainingChunks: 90, phases: steady, defaultChunksPerDay: 5,
-      today: '2027-01-01', mftDate: '2027-01-14',
+    // 13 heavy days through the finish-by day: +2 each spreads 20.
+    expect(heavy.heavyDays).toBe(13);
+    expect(heavy.catchUpToday).toBe(2);
+    expect(heavy.target).toBe(25);
+  });
+  it('slack banked does not lower a heavy day either', () => {
+    const heavy = questLearnTarget({
+      remainingChunks: 474, phases: intense, defaultChunksPerDay: 5,
+      today: '2026-12-30', mftDate: '2027-01-14', bankBeforeToday: 20,
     });
-    // Same remaining work with fewer planned chunks left re-spreads
-    // into a bigger daily share; half the work left asks about half.
-    expect(behind.share).toBeGreaterThan(base.share);
-    expect(ahead.share).toBeLessThan(base.share);
-    expect(base.target).toBe(base.share);
+    expect(heavy.catchUpToday).toBe(0);
+    expect(heavy.target).toBe(23);
   });
 });

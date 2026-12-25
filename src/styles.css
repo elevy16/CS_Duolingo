@@ -1261,7 +1261,7 @@ body { background: #dbe4f0; }
   .flag-button.flagged { color: #f2c14e; background: #33270e; }
 }
 
-/* Plan-based quest: Learn / Review / Speak bars. The title and stats
+/* Plan-based quest: Learn bar, Review when due. The title and stats
    wrap instead of overlapping on narrow phones. */
 .dashboard-quest { flex-wrap: wrap; row-gap: 4px; }
 .dashboard-quest h2 { flex: none; }
@@ -1349,18 +1349,29 @@ body { background: #dbe4f0; }
   .menu-group-settings { color: #6ee7b7; }
 }
 
-/* Quest: one main bar, felt progress, Speak bonus chip, pace line. */
+/* Quest: one main bar, felt progress, short pace line, popup. */
 .quest-progress-line { margin: 2px 0 8px; font-size: 14.5px; color: var(--muted); }
 .quest-progress-line strong { color: var(--text, inherit); font-size: 16px; }
-.quest-bonus-row { margin-top: 10px; }
-.quest-bonus {
-  display: inline-block; padding: 4px 10px; border-radius: 999px;
-  border: 1.5px dashed var(--border); color: var(--muted);
-  font-size: 13px; font-weight: 700;
-}
-.quest-bonus.earned {
-  border-style: solid; border-color: var(--green-bright, var(--accent));
-  color: var(--green-text, var(--green-bright, inherit));
-}
 .quest-pace { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .quest-pace.pace-on { color: var(--green-text, var(--muted)); font-weight: 700; }
+
+.quest-popup-backdrop {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(10, 25, 45, 0.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.quest-popup {
+  background: var(--surface); color: var(--ink, inherit);
+  border: 2px solid var(--border); border-radius: 20px;
+  box-shadow: var(--card-shadow);
+  max-width: 420px; width: 100%; padding: 22px;
+  text-align: center; animation: celebration-pop 0.35s ease;
+}
+.quest-popup-title { margin: 0 0 8px; font-size: 24px; font-weight: 900; }
+.quest-popup-reward { margin: 0 0 10px; font-weight: 800; color: var(--green-text, inherit); }
+.quest-popup-line { margin: 0 0 10px; line-height: 1.45; color: var(--muted); }
+.quest-popup-button { width: 100%; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .quest-popup { animation: none; }
+}

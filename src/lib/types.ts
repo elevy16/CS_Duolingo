@@ -214,10 +214,14 @@ export interface Progress {
   planExplanation?: string;
   /** ISO day the personalized plan was applied. */
   planCreatedOn?: string;
-  /** Per-day Learn/Review/Speak quest counters not derivable from chunks. */
+  /** Per-day Review quest counter not derivable from chunks. */
   questByDay?: Record<string, QuestActivity>;
-  /** ISO days the plan-based quest (all three parts) was completed. */
+  /** ISO days the plan-based quest was completed. */
   questCompleteDays?: string[];
+  /** ISO days the quest XP bonus was already paid, once per day. */
+  questRewardDays?: string[];
+  /** ISO days the quest-complete popup was already dismissed. */
+  questCelebratedDays?: string[];
   /** Freeze milestones already paid out for questCompleteDays. */
   questFreezeMilestones?: number;
 }

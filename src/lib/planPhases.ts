@@ -152,23 +152,71 @@ function cleanDefaultChunks(value: number): number {
 
 export interface QuestLearnTarget {
   target: number;
-  /** Today's redistributed share of the remaining chunks. */
+  /** Alias of target, kept for pace reporting. */
   share: number;
   /** Chunk count written in today's phase (or the default pace). */
   plannedToday: number;
   /** Total planned chunks from today through the finish-by horizon. */
   plannedChunks: number;
+  /** Extra chunks added today to spread a shortfall over heavy days. */
+  catchUpToday: number;
+  /** Heavy days from today through the horizon, for spreading. */
+  heavyDays: number;
+}
+
+export interface PlanBank {
+  start: string;
+  /** Actual minus planned chunks before today: positive is slack. */
+  bankBeforeToday: number;
+  /** Actual minus planned chunks through today. */
+  bankAfterToday: number;
 }
 
 /**
- * Today's Learn target from the learner's plan.
- *
- * The phase supplies relative intensity in chunks/day. Remaining
- * work is redistributed over the planned chunk total through the
- * finish-by day, so falling behind raises today's share and getting
- * ahead lowers it. When the plan exactly covers the remaining work,
- * today's target is the phase's chunk count. There is no time-based
- * capacity bound.
+ * Slack bank: how far ahead or behind the written plan the learner
+ * is, in chunks. Extra chunks bank slack; missed chunks leave a
+ * shortfall. The bank never lowers tomorrow's planned target: slack
+ * pulls the projected finish earlier and eases the heavy stretch as
+ * a whole, while a shortfall spreads over future heavy days.
+ */
+export function planBank(input: {
+  phases?: PlanPhase[];
+  defaultChunksPerDay: number;
+  planCreatedOn?: string | null;
+  doneDates: string[];
+  today: string;
+}): PlanBank {
+  const { phases, today } = input;
+  const defaultChunks = cleanDefaultChunks(input.defaultChunksPerDay);
+  const hasPlan = Boolean(phases && phases.length > 0);
+  let start = hasPlan && isISODate(input.planCreatedOn) ? input.planCreatedOn : today;
+  if (start > today) start = today;
+  if (diffDaysISO(start, today) > 730) start = addDaysISO(today, -730);
+  const chunksOn = (day: string) => {
+    const phase = phaseForDate(phases, day);
+    return phase ? phase.chunksPerDay : defaultChunks;
+  };
+  let expectedBefore = 0;
+  let expectedThrough = 0;
+  for (let day = start; day <= today; day = addDaysISO(day, 1)) {
+    expectedThrough += chunksOn(day);
+    if (day < today) expectedBefore += chunksOn(day);
+  }
+  const actualBefore = input.doneDates.filter((d) => d >= start && d < today).length;
+  const actualThrough = input.doneDates.filter((d) => d >= start && d <= today).length;
+  return {
+    start,
+    bankBeforeToday: actualBefore - expectedBefore,
+    bankAfterToday: actualThrough - expectedThrough,
+  };
+}
+
+/**
+ * Today's Learn target: the planned phase count, kept as written.
+ * Extra chunks do not lower it and a shortfall does not spike a light
+ * day. Only a heavy day absorbs catch-up, spread evenly over the
+ * heavy days left, so behind-ness is paid down where the plan is
+ * already intense instead of tomorrow morning.
  */
 export function questLearnTarget(input: {
   remainingChunks: number;
@@ -177,6 +225,7 @@ export function questLearnTarget(input: {
   today: string;
   mftDate?: string | null;
   bufferDays?: number;
+  bankBeforeToday?: number;
 }): QuestLearnTarget {
   const { remainingChunks, phases, today } = input;
   const defaultChunks = cleanDefaultChunks(input.defaultChunksPerDay);
@@ -186,11 +235,11 @@ export function questLearnTarget(input: {
   };
   const plannedToday = chunksOn(today);
   if (remainingChunks <= 0 || plannedToday <= 0) {
-    return { target: 0, share: 0, plannedToday, plannedChunks: 0 };
+    return { target: 0, share: 0, plannedToday, plannedChunks: 0, catchUpToday: 0, heavyDays: 0 };
   }
   if (!phases || phases.length === 0) {
     const target = Math.min(defaultChunks, remainingChunks);
-    return { target, share: target, plannedToday, plannedChunks: 0 };
+    return { target, share: target, plannedToday, plannedChunks: 0, catchUpToday: 0, heavyDays: 0 };
   }
   const bufferDays = input.bufferDays ?? BUFFER_TARGET_DAYS;
   const horizon = isISODate(input.mftDate)
@@ -198,18 +247,28 @@ export function questLearnTarget(input: {
     : phases[phases.length - 1].end;
   const lastDay = horizon >= today ? horizon : today;
   let plannedChunks = 0;
+  let maxChunks = 0;
   for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
     plannedChunks += chunksOn(day);
+    maxChunks = Math.max(maxChunks, chunksOn(day));
   }
-  const share = plannedChunks > 0
-    ? Math.ceil((remainingChunks * plannedToday) / plannedChunks)
-    : remainingChunks;
-  const target = Math.min(share, remainingChunks);
+  let heavyDays = 0;
+  for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
+    if (maxChunks > 0 && chunksOn(day) === maxChunks) heavyDays += 1;
+  }
+  const bank = input.bankBeforeToday ?? 0;
+  const catchUpToday =
+    bank < 0 && plannedToday === maxChunks && heavyDays > 0
+      ? Math.ceil(-bank / heavyDays)
+      : 0;
+  const target = Math.min(plannedToday + catchUpToday, remainingChunks);
   return {
     target: Math.max(1, target),
-    share,
+    share: Math.max(1, target),
     plannedToday,
     plannedChunks,
+    catchUpToday,
+    heavyDays,
   };
 }
 
@@ -315,6 +374,7 @@ export interface FinishPace {
 export function finishPace(input: {
   remainingChunks: number;
   remainingAtDayStart?: number;
+  bankBeforeToday?: number;
   phases?: PlanPhase[];
   defaultChunksPerDay: number;
   today: string;
@@ -344,6 +404,7 @@ export function finishPace(input: {
     today,
     mftDate: input.mftDate,
     bufferDays,
+    bankBeforeToday: input.bankBeforeToday,
   });
   return {
     finishBy,

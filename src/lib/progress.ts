@@ -105,6 +105,8 @@ export function skipMftSetup(prev: Progress): Progress {
 /** Streak freezes: earn one per 7 quest-complete days, hold at most 2. */
 export const MAX_STREAK_FREEZES = 2;
 export const QUEST_DAYS_PER_FREEZE = 7;
+/** XP bonus paid once, on the day the quest first completes. */
+export const QUEST_XP_BONUS = 20;
 
 export function todayISO(now = new Date()): string {
   const y = now.getFullYear();
@@ -153,6 +155,8 @@ export function emptyProgress(): Progress {
     planExplanation: '',
     questByDay: {},
     questCompleteDays: [],
+    questRewardDays: [],
+    questCelebratedDays: [],
     questFreezeMilestones: 0,
   };
 }
@@ -280,8 +284,8 @@ export function recordQuestActivity(
 /**
  * Record a completed plan-based quest day and pay out streak freezes:
  * one per 7 quest-complete days, held at most 2. Called by the app when
- * the Learn/Review/Speak status first reads complete, so the freeze
- * follows the real quest instead of a round count.
+ * the quest status first reads complete, so the freeze follows the
+ * real quest instead of a round count.
  */
 export function noteQuestCompleteDay(
   prev: Progress,
@@ -297,6 +301,39 @@ export function noteQuestCompleteDay(
     p.streakFreezes = Math.min(MAX_STREAK_FREEZES, p.streakFreezes + (milestones - paid));
     p.questFreezeMilestones = milestones;
   }
+  return p;
+}
+
+
+/**
+ * Pay the quest-complete reward exactly once per day: the XP bonus,
+ * plus the freeze-milestone bookkeeping in noteQuestCompleteDay.
+ * Safe to call on every render where the quest reads complete; days
+ * already rewarded return the progress untouched, so the bonus can
+ * never be farmed by reloading or doing extra chunks.
+ */
+export function claimQuestReward(
+  prev: Progress,
+  complete: boolean,
+  today = todayISO(),
+): Progress {
+  if (!complete) return prev;
+  let p = noteQuestCompleteDay(prev, true, today);
+  if ((p.questRewardDays ?? []).includes(today)) return p;
+  if (p === prev) p = structuredClone(prev);
+  p.questRewardDays = [...(p.questRewardDays ?? []), today];
+  p.xp += QUEST_XP_BONUS;
+  return p;
+}
+
+/** Remember the quest-complete popup was seen, so it shows once a day. */
+export function dismissQuestCelebration(
+  prev: Progress,
+  today = todayISO(),
+): Progress {
+  if ((prev.questCelebratedDays ?? []).includes(today)) return prev;
+  const p: Progress = structuredClone(prev);
+  p.questCelebratedDays = [...(p.questCelebratedDays ?? []), today];
   return p;
 }
 
@@ -957,6 +994,12 @@ export function migrateProgress(parsed: unknown): Progress {
   }
   migrated.questCompleteDays = Array.isArray(raw.questCompleteDays)
     ? [...new Set(raw.questCompleteDays.filter(isISODate))]
+    : [];
+  migrated.questRewardDays = Array.isArray(raw.questRewardDays)
+    ? [...new Set(raw.questRewardDays.filter(isISODate))]
+    : [];
+  migrated.questCelebratedDays = Array.isArray(raw.questCelebratedDays)
+    ? [...new Set(raw.questCelebratedDays.filter(isISODate))]
     : [];
   migrated.questFreezeMilestones =
     typeof raw.questFreezeMilestones === 'number' && Number.isFinite(raw.questFreezeMilestones)

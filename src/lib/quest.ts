@@ -2,29 +2,26 @@ import type { PlanPhase, Progress, Topic } from './types';
 import {
   finishPace,
   phaseForDate,
+  planBank,
+  projectPhases,
   questLearnTarget,
   REVIEW_QUEST_CAP,
   type FinishPace,
 } from './planPhases';
-import { dueFlaggedQuestions, dueReviews, todayISO } from './progress';
+import { addDays, dueFlaggedQuestions, dueReviews, todayISO } from './progress';
 
 /**
  * The daily quest: one main bar, not three obligations.
  *
- * Learn is today's redistributed share of the remaining chunks under
- * the learner's applied plan: a light phase asks little, an intense
- * heavy phase asks a lot. No plan asks the chosen default pace.
- * Review appears only when something is actually due (spaced reviews
- * plus flagged questions, capped at 3 so the queue never becomes
- * debt). Speak is a bonus chip, earned by a teach-back, interview
- * answer, mock, fake-student round, or voice flashcard set said out
- * loud; it never gates quest completion, because some days speaking
- * is simply not on.
+ * Learn asks the planned phase count, kept as written: a light phase
+ * asks little, an intense heavy phase asks a lot. No plan asks the
+ * chosen default pace. Review appears only when something is due
+ * (spaced reviews plus flagged questions, capped at 3).
  *
- * The finish-everything goal (every chunk done 3 days before the
- * test, buffer spare) drives that share. Falling behind raises it,
- * getting ahead lowers it, and paceLine compares planned chunks
- * with remaining chunks honestly.
+ * Extra chunks bank slack: tomorrow's target stays as planned, the
+ * projected finish pulls earlier, and the heavy stretch has that
+ * many fewer chunks to cover. A shortfall spreads over future heavy
+ * days instead of spiking tomorrow. paceLine is one short line.
  */
 
 export interface QuestPart {
@@ -46,8 +43,6 @@ export interface QuestStatus {
   /** Chunks green overall, and the curriculum total. */
   overallGreen: number;
   totalChunks: number;
-  /** Speak bonus: counted, celebrated, never required. */
-  speakBonus: { done: number; earned: boolean };
   /** Calm finish-everything pace feedback; null without a test date. */
   paceLine: string | null;
   paceState: 'on' | 'behind' | 'done' | null;
@@ -82,19 +77,19 @@ export function questStatus(
   const restDay = chunks <= 0;
 
   let learnDone = 0;
-  let speakChunks = 0;
   let remainingChunks = 0;
   let overallGreen = 0;
   let totalChunks = 0;
+  const doneDates: string[] = [];
   for (const topic of topics) {
     const done = progress.topics[topic.id]?.chunksDone ?? {};
     for (const chunk of topic.chunks) {
       totalChunks += 1;
       if (done[chunk.id]) {
         overallGreen += 1;
+        doneDates.push(done[chunk.id]);
         if (done[chunk.id] === today) {
           learnDone += 1;
-          if (chunk.kind === 'teachback' || chunk.kind === 'interview') speakChunks += 1;
         }
       } else {
         remainingChunks += 1;
@@ -102,11 +97,18 @@ export function questStatus(
     }
   }
 
-  // Today's target is its redistributed share of the remaining work
-  // under the applied plan (start-of-day remaining, so completing
-  // chunks does not shrink it).
+  // Today's target is the planned phase count. Only a heavy day
+  // absorbs catch-up from a shortfall banked before today, spread
+  // over the heavy days left; slack never lowers the target.
   const appliedPhases =
     !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [];
+  const bank = planBank({
+    phases: appliedPhases,
+    defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
+    planCreatedOn: progress.planCreatedOn,
+    doneDates,
+    today,
+  });
   const learnTarget = restDay
     ? 0
     : questLearnTarget({
@@ -115,6 +117,7 @@ export function questStatus(
         defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
         today,
         mftDate: progress.mftDate,
+        bankBeforeToday: bank.bankBeforeToday,
       }).target;
 
   const pace = finishPace({
@@ -124,6 +127,7 @@ export function questStatus(
     defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
     today,
     mftDate: progress.mftDate,
+    bankBeforeToday: bank.bankBeforeToday,
   });
   let paceLine: string | null = null;
   let paceState: QuestStatus['paceState'] = null;
@@ -133,15 +137,10 @@ export function questStatus(
       paceLine = 'Every chunk is done. Reviews and simulations from here.';
     } else if (pace.onPace) {
       paceState = 'on';
-      paceLine = `On pace to finish every chunk by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare.`;
+      paceLine = `On pace to finish by ${shortDate(pace.finishBy)} (${pace.bufferDays} days spare).`;
     } else {
       paceState = 'behind';
-      paceLine =
-        `Behind the finish-everything pace: about ${pace.requiredPerDay} chunks a day ` +
-        `on average finishes by ${shortDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. ` +
-        `Your plan schedules ${pace.plannedChunks} chunks by then, so today's ` +
-        `quest asks ${pace.todayTarget}, its redistributed share. Adding chunks ` +
-        `to a phase, or doing extra today, closes the gap.`;
+      paceLine = `Behind pace: about ${pace.requiredPerDay} chunks/day finishes by ${shortDate(pace.finishBy)} (${pace.bufferDays} days spare).`;
     }
   }
 
@@ -158,11 +157,6 @@ export function questStatus(
   // the target must not shrink out from under the learner mid-quest.
   const reviewTarget = restDay ? 0 : Math.min(dueCount + reviewDone, REVIEW_QUEST_CAP);
 
-  const speakDone =
-    speakChunks +
-    activity.speak +
-    Object.values(progress.fakeStudentDone ?? {}).filter((day) => day === today).length +
-    ((progress.mockInterviewDays ?? []).includes(today) ? 1 : 0);
 
   const learn: QuestPart = {
     id: 'learn',
@@ -185,13 +179,12 @@ export function questStatus(
   const didSomething = learnDone > 0 || reviewDone > 0;
   return {
     parts,
-    // Speak never gates. A rest day owes nothing and never completes;
+    // A rest day owes nothing and never completes;
     // an all-done curriculum completes only on a day with real work.
     complete: !restDay && didSomething && parts.every((part) => part.complete),
     chunksToday: learnDone,
     overallGreen,
     totalChunks,
-    speakBonus: { done: speakDone, earned: speakDone > 0 },
     paceLine,
     paceState,
     pace,
@@ -209,4 +202,157 @@ export function questJustCompleted(
   today = todayISO(),
 ): boolean {
   return !questStatus(before, topics, today).complete && questStatus(after, topics, today).complete;
+}
+
+export interface QuestCompletionSummary {
+  chunksToday: number;
+  learnTarget: number;
+  /** Chunks done past today's Learn target. */
+  extraChunks: number;
+  remainingChunks: number;
+  overallGreen: number;
+  totalChunks: number;
+  /** Slack banked against the plan through today (0 when behind). */
+  slackBanked: number;
+  /** Chunks behind the written plan through today (0 when ahead). */
+  shortfall: number;
+  tomorrow: string;
+  /** Tomorrow's planned Learn target; slack never lowers it. */
+  tomorrowTarget: number;
+  tomorrowRestDay: boolean;
+  /** Heavy days ahead that a shortfall spreads over. */
+  heavyDaysAhead: number;
+  /** Catch-up added to each future heavy day when behind. */
+  catchUpPerHeavyDay: number;
+  /** Projected finish at planned pace, and without today's extra. */
+  projectedFinish: string;
+  projectedFinishWithoutExtra: string;
+  /** Short popup line: slack, finish, tomorrow. */
+  recalcLine: string;
+  /** Short plan-page line explaining the same recalculation. */
+  planLine: string;
+}
+
+/**
+ * What finishing (and any extra) bought. Tomorrow's target stays as
+ * planned: extra chunks bank slack, pull the projected finish
+ * earlier, and leave that many fewer chunks in the heavy stretch,
+ * with more covered before any interview date. A shortfall spreads
+ * over future heavy days, a little each, never a tomorrow spike.
+ */
+export function questCompletionSummary(
+  progress: Progress,
+  topics: Topic[],
+  today = todayISO(),
+): QuestCompletionSummary {
+  const status = questStatus(progress, topics, today);
+  const learn = status.parts[0];
+  const extraChunks = Math.max(0, learn.done - learn.target);
+  const remainingChunks = status.totalChunks - status.overallGreen;
+  const tomorrow = addDays(today, 1);
+  const phases =
+    !progress.planCreatedOn || tomorrow >= progress.planCreatedOn
+      ? progress.planPhases
+      : [];
+  const doneDates = topics.flatMap((topic) =>
+    Object.values(progress.topics[topic.id]?.chunksDone ?? {}),
+  );
+  const bank = planBank({
+    phases: !progress.planCreatedOn || today >= progress.planCreatedOn
+      ? progress.planPhases
+      : [],
+    defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
+    planCreatedOn: progress.planCreatedOn,
+    doneDates,
+    today,
+  });
+  const slackBanked = Math.max(0, bank.bankAfterToday);
+  const shortfall = Math.max(0, -bank.bankAfterToday);
+  const tomorrowQuest = questLearnTarget({
+    remainingChunks,
+    phases,
+    defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
+    today: tomorrow,
+    mftDate: progress.mftDate,
+    bankBeforeToday: bank.bankAfterToday,
+  });
+  const tomorrowTarget = tomorrowQuest.target;
+  const tomorrowPhase = phaseForDate(phases, tomorrow);
+  const tomorrowRestDay = tomorrowPhase !== null && tomorrowPhase.chunksPerDay <= 0;
+  const heavyDaysAhead = tomorrowQuest.heavyDays;
+  const catchUpPerHeavyDay =
+    shortfall > 0 && heavyDaysAhead > 0
+      ? Math.ceil(shortfall / heavyDaysAhead)
+      : 0;
+  const finishFor = (remaining: number) =>
+    remaining <= 0
+      ? today
+      : projectPhases(
+          remaining,
+          phases ?? [],
+          tomorrow,
+          progress.mftDate ?? null,
+          progress.studyChunksPerDay ?? 5,
+        ).finishDate;
+  const projectedFinish = finishFor(remainingChunks);
+  const projectedFinishWithoutExtra = finishFor(remainingChunks + extraChunks);
+  const finishMoved = projectedFinish < projectedFinishWithoutExtra;
+
+  let recalcLine: string;
+  if (remainingChunks === 0) {
+    recalcLine = 'Every chunk is done. Tomorrow is reviews only.';
+  } else if (slackBanked > 0) {
+    recalcLine =
+      `${slackBanked} chunk${slackBanked === 1 ? '' : 's'} banked as slack. ` +
+      (tomorrowRestDay
+        ? 'Tomorrow is a rest day, as planned. '
+        : `Tomorrow still asks ${tomorrowTarget}, as planned. `) +
+      (finishMoved
+        ? `Projected finish moves to ${shortDate(projectedFinish)} instead of ${shortDate(projectedFinishWithoutExtra)}, with ${slackBanked} fewer chunks in the heavy stretch.`
+        : `Projected finish stays ${shortDate(projectedFinish)}, with ${slackBanked} fewer chunks to cover in the heavy stretch.`);
+  } else if (shortfall > 0 && heavyDaysAhead > 0) {
+    recalcLine =
+      `${shortfall} chunk${shortfall === 1 ? '' : 's'} behind plan. ` +
+      (tomorrowRestDay
+        ? 'Tomorrow is a rest day, as planned. '
+        : `Tomorrow asks ${tomorrowTarget}, as planned. `) +
+      `Catch-up spreads over ${heavyDaysAhead} heavy days (+${catchUpPerHeavyDay} each), not a tomorrow spike.`;
+  } else if (shortfall > 0) {
+    recalcLine =
+      `${shortfall} chunk${shortfall === 1 ? '' : 's'} behind plan. ` +
+      `Tomorrow asks ${tomorrowTarget}, as planned; extra chunks close the gap.`;
+  } else {
+    recalcLine =
+      `Right on plan. Tomorrow asks ${tomorrowTarget}, as planned. ` +
+      'Extra chunks bank slack and pull the finish earlier.';
+  }
+
+  const planLine =
+    remainingChunks === 0
+      ? 'Every chunk is done; reviews and simulations from here.'
+      : slackBanked > 0
+        ? `Slack bank: ${slackBanked} chunks. Tomorrow asks ${tomorrowTarget} as planned; the bank pulls the projected finish to ${shortDate(projectedFinish)} and eases the heavy stretch.`
+        : shortfall > 0 && heavyDaysAhead > 0
+          ? `Behind by ${shortfall} chunks. Tomorrow asks ${tomorrowTarget} as planned; catch-up spreads over ${heavyDaysAhead} heavy days (+${catchUpPerHeavyDay} each).`
+          : `Tomorrow asks ${tomorrowTarget} as planned. Extra chunks bank slack and pull the finish earlier; shortfalls spread over heavy days.`;
+
+  return {
+    chunksToday: status.chunksToday,
+    learnTarget: learn.target,
+    extraChunks,
+    remainingChunks,
+    overallGreen: status.overallGreen,
+    totalChunks: status.totalChunks,
+    slackBanked,
+    shortfall,
+    tomorrow,
+    tomorrowTarget,
+    tomorrowRestDay,
+    heavyDaysAhead,
+    catchUpPerHeavyDay,
+    projectedFinish,
+    projectedFinishWithoutExtra,
+    recalcLine,
+    planLine,
+  };
 }

@@ -100,7 +100,7 @@ describe('plan analytics pacing math', () => {
     expect(plan.pace?.onPace).toBe(false);
     expect(plan.todayTarget.questLearnTarget).toBe(5);
     expect(plan.headline).toContain('26');
-    expect(plan.headline).toContain('share');
+    expect(plan.headline).toContain('as planned');
     expect(plan.headline).toContain('finish every chunk');
     // Pace levels: more chunks a day, earlier finish, bigger buffer.
     const [five, , fifteen] = plan.projections;
@@ -152,16 +152,15 @@ describe('personalized phase plan', () => {
     expect(plan.personalized).toBe(true);
     expect(plan.currentPhase?.label).toContain('biology');
     expect(plan.todayTarget.chunksPerDay).toBe(5);
-    // Behind pace, the light phase's redistributed share rises above
-    // its written 5 chunks: ceil(483 x 5 / 342 planned chunks).
-    expect(plan.todayTarget.questLearnTarget).toBe(8);
+    // Behind pace or not, the light phase asks its written 5 chunks.
+    expect(plan.todayTarget.questLearnTarget).toBe(5);
     expect(plan.pace?.requiredPerDay).toBeGreaterThan(20);
     expect(plan.phaseProjection?.finishesByMft).toBe(false);
     expect(plan.framing).toContain('finishing everything');
     expect(plan.framing).not.toMatch(/guilt|behind|debt/i);
 
     const heavy = planAnalytics(p, topics, '2027-01-01');
-    expect(heavy.todayTarget.questLearnTarget).toBe(44); // redistributed heavy share
+    expect(heavy.todayTarget.questLearnTarget).toBe(32); // 23 planned + 9 catch-up spread over 11 heavy days
     expect(heavy.todayTarget.chunksPerDay).toBe(23);
 
     const roundTripped = parseProgressImport(exportProgress(p));

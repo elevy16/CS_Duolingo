@@ -125,22 +125,23 @@ actually open every day.
   biggest gap when most of the path is done or in final-week triage
   within 7 days of the MFT.
 - **A plan-based quest, not random quests.** Today's quest is one main
-  bar: new chunks at today's redistributed share of the remaining
-  work under your applied plan, so a light phase asks little and an
-  intense heavy phase asks a lot. No plan asks the chosen default
-  pace, five chunks a day unless changed. A Review bar appears only when
-  spaced reviews or flagged questions are actually due (capped at 3
-  so the queue never becomes debt). Speaking out loud earns a bonus
-  chip and never gates completion. The finish-everything goal (every
-  chunk done 3 days before your test date) drives the share and
-  shows as a calm pace line, on pace or behind with the average it
-  needs, comparing planned chunks with remaining chunks directly.
-  Extra work still counts past the target, with nothing owed after.
-  Phases are directly editable on the plan page (dates, chunks per day,
-  focus, add or remove), with a confidence check on finishing
-  everything with buffer; fall behind and the remaining work
-  re-spreads over the days left, get ahead and the share shrinks.
-  Hearts refill daily and running out never locks you out of learning.
+  bar asking the planned phase count, kept as written: a light phase
+  asks little, an intense heavy phase asks a lot. No plan asks the
+  chosen default pace, five chunks a day unless changed. A Review bar
+  appears only when spaced reviews or flagged questions are actually
+  due (capped at 3 so the queue never becomes debt). Extra chunks bank
+  slack: tomorrow's target stays as planned, the projected finish
+  pulls earlier, and the heavy stretch has that many fewer chunks to
+  cover, with more covered before any interview date. A shortfall
+  spreads over future heavy days, a little each, never a tomorrow
+  spike. Finishing the quest pops up once a day with a +20 XP bonus,
+  streak-freeze progress, slack banked, and the recalculated finish.
+  The finish-everything goal (every chunk done 3 days before your
+  test date) shows as one short pace line. Phases are directly
+  editable on the plan page (dates, chunks per day, focus, add or
+  remove), with a confidence check on finishing everything with
+  buffer. Hearts refill daily and running out never locks you out
+  of learning.
 - **Checkpoints** at the end of each path stage mix that stage's
   questions, unlocking when every topic in the stage is complete.
   Passes earned under the old level checkpoints still count.
