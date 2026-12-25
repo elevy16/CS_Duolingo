@@ -105,7 +105,8 @@ Checking a free-text answer (quick check, teach-back, interview, review,
 teach-the-student) sends that one answer to the AI tutor endpoint, which
 grades it individually against the prompt and its concepts: a verdict
 (correct, partly, or not yet), what you got right in your own words, the
-one thing to fix, and a short model answer. Correct turns the chunk green;
+one thing to fix, and a short model answer written the way you would say
+it in an interview: direct and technical, with no analogies. Correct turns the chunk green;
 partly turns it green only when the built-in concept check also passed;
 not yet means hide the feedback and retry from memory. Re-checking the
 same answer reuses the cached grade instead of billing again. If the AI

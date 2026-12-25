@@ -29,7 +29,10 @@ the attempt gate, in code before any provider call):
   never graded, and the client shows no reaction at all when this endpoint
   is unreachable.
 - Full sentences, plain words, every term defined before it is used, and
-  an analogy first. The tutor never does graded work for the learner.
+  an analogy first, except the grade mode `modelAnswer`: the short perfect
+  answer is direct, technical, and interview-ready, with no analogies,
+  similes, or everyday pictures. The tutor never does graded work for the
+  learner.
 - Feedback or a level-3 hint with no learner attempt gets a request to
   attempt first, without calling (or paying) the provider.
 

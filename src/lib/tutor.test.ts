@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import tutorApiSource from '../../api/tutor.ts?raw';
 import {
   askTutor,
   clearGradeCache,
@@ -220,6 +221,14 @@ describe('AI individualized grading', () => {
     expect(parseGrade(null)).toBeNull();
     expect(parseGrade({ grade: { verdict: 'not yet', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })?.verdict).toBe('not-yet');
     expect(parseGrade({ grade: { verdict: 'Partially correct', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })?.verdict).toBe('partly');
+  });
+
+  it('keeps model answers analogy-free and interview-ready in the grade prompt', () => {
+    // Esther: the perfect answer should not mention a coat check.
+    expect(tutorApiSource).toContain('No analogies, similes, metaphors, or everyday pictures in modelAnswer');
+    expect(tutorApiSource).toContain('never a coat check, guest list, locker');
+    expect(tutorApiSource).toContain('written the way the learner should say it in an interview');
+    expect(tutorApiSource).toContain('Analogies belong in lessons, hints, and explain-differently, not here');
   });
 
   it('maps verdicts to green honestly', () => {

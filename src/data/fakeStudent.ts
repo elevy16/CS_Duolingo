@@ -26,7 +26,7 @@ export const fakeStudentScripts: Record<string, FakeStudentQuestion[]> = {
     {
       question: 'So when would I use a hash set instead of a hash map? They sound the same.',
       concepts: ['hash set', 'key value', 'only'],
-      model: 'A hash map stores key value pairs, like a name paired with a grade. A hash set stores only the keys themselves, with no value attached, which is exactly right when the only question is whether something is already there, like rejecting a duplicate sign-up email.',
+      model: 'A hash map stores key-value pairs, meaning each key has a value attached to it, such as a name paired with a grade. A hash set stores only the keys themselves with no value attached, so it fits when the only question is whether an item is already present, such as rejecting a duplicate sign-up email.',
     },
   ],
   'linked-list': [
@@ -45,7 +45,7 @@ export const fakeStudentScripts: Record<string, FakeStudentQuestion[]> = {
     {
       question: 'A stack and a queue both hold a line of things. What actually makes them different?',
       concepts: ['stack', 'queue', 'first'],
-      model: 'The difference is who leaves first. A queue is first in first out, like a line at a store, so the earliest arrival leaves first. A stack is last in first out, like a pile of plates, so the most recent arrival leaves first.',
+      model: 'The difference is removal order. A queue is first in, first out, so the earliest arrival is removed first. A stack is last in, first out, so the most recently added item is removed first.',
     },
     {
       question: 'Why does the undo button need a stack and not a queue?',
