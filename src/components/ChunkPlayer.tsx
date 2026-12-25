@@ -5,6 +5,7 @@ import { shuffleChoices, seededShuffle } from '../lib/shuffle';
 import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
+import { quickCheck } from '../data/quickChecks';
 
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
@@ -132,8 +133,15 @@ export function FreeTextCheck({
 }
 
 function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome }) {
-  const concepts = useMemo(() => chunkConcepts(topic, chunk), [topic, chunk]);
-  const keyPoints = useMemo(() => relevantKeyPoints(topic, chunk), [topic, chunk]);
+  const check = quickCheck(topic.id, chunk.id);
+  const concepts = useMemo(
+    () => check?.concepts ?? chunkConcepts(topic, chunk),
+    [check, topic, chunk],
+  );
+  const keyPoints = useMemo(
+    () => (check ? keyPointsForConcepts(topic, check.concepts, 4) : relevantKeyPoints(topic, chunk)),
+    [check, topic, chunk],
+  );
   const [predicted, setPredicted] = useState(!chunk.predict);
   const [guess, setGuess] = useState('');
   if (!predicted) {
@@ -154,13 +162,12 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
     <div>
       {chunk.body && <Paragraphs text={chunk.body} />}
       {chunk.diagram && <Diagram kind={chunk.diagram as DiagramKind} />}
-      <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} context={chunk.body ?? undefined} />
       <hr />
       <h4>Quick check</h4>
       <FreeTextCheck
         topic={topic}
         chunk={chunk}
-        prompt={`In your own words: what is the main idea of “${chunk.title}”, and why does it matter?`}
+        prompt={check?.prompt ?? `What did this chunk teach you about ${topic.title}? Give one concrete example.`}
         concepts={concepts}
         keyPoints={keyPoints}
         onPass={outcome.onComplete}

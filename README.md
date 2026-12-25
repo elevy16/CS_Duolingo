@@ -27,9 +27,11 @@ actually open every day.
 - **Definitions before examples.** Every lesson defines its terms in full
   sentences before using them, because using a word before explaining it is
   where I used to get lost.
-- **Teach-back, not recitation.** Chunks end with one short question you can
-  answer out loud (Web Speech API microphone, with an editable transcript)
-  or by typing. Passing a topic's teach-back banks it.
+- **Teach-back, not recitation.** Chunks end with one short, specific
+  question about exactly what that chunk taught (never a generic "main
+  idea" prompt), which you can answer out loud (Web Speech API
+  microphone, with an editable transcript) or by typing. Passing a
+  topic's teach-back banks it.
 - **Adaptive spaced review with a cap.** Each banked topic has its own
   memory-strength estimate: clean recalls stretch the gap further, shaky
   ones bring it back sooner, the same idea behind Duolingo's half-life
