@@ -265,6 +265,7 @@ function systemPrompt(req: ValidatedRequest): string {
       'fix: one or two full sentences naming the single most important thing to fix, and how. For a correct answer, name only an optional sharpening, or say there is nothing important to fix.',
       'modelAnswer: the short perfect answer to the prompt, written the way the learner should say it in an interview. Two or three full sentences, direct technical explanation in plain words, with any term defined briefly in a clause the first time it appears. No analogies, similes, metaphors, or everyday pictures in modelAnswer: never a coat check, guest list, locker, pile of plates, line at a store, or any wording like like a, imagine, picture, or think of it as. Analogies belong in lessons, hints, and explain-differently, not here. A concrete example from the prompt itself (for example a named student and her lesson time) is fine, stated directly as data, not as a comparison.',
       'Be encouraging and specific, never generic praise. Speech-to-text may garble terms; grade the idea, not spelling or transcription errors.',
+      'When the material includes an Interviewer twist, treat it as a stretch the learner may not have been taught. Never mark not-yet solely for missing the twist when the core problem is right; at most it makes a correct core partly. In fix, teach the twist briefly using what the material says it teaches, framed as one new thing learned from this interview, never as a failure.',
       'Never use double-quote characters inside field values, because they break the JSON. When quoting the learner, use single quotes.',
     );
   } else if (req.mode === 'predict-react') {
@@ -283,7 +284,7 @@ function systemPrompt(req: ValidatedRequest): string {
       'Translate intensity words into hours relative to the default: light is about 0.5 to 0.75 hours a day, normal is the default, heavy is about 2 to 3 hours a day, really heavy is about 3 hours a day. Use hours the learner states explicitly when they state them. Never exceed 6 hours a day, and never schedule a punishing day to make the math work.',
       'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
       'Labels are short and specific, naming the reason, for example Light until biology final, Heavy before SpaceX interview, or Heavy before the MFT. Keep each label under 60 characters.',
-      'explanation: two or three full sentences in plain words saying how the phases follow what the learner asked for and whether the hours honestly cover the remaining work. If they do not cover it, say so plainly and name the trade-off, with no guilt language and no alarm.',
+      'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not compute or claim total hours or whether the plan covers the remaining work: the app computes that math itself and shows it next to your phases, and your arithmetic would only contradict it. Name any trade-off in words only, with no guilt language and no alarm.',
       'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
       'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"2026-12-25","end":"2026-12-28","hoursPerDay":0.5,"focus":"light"},{"label":"Heavy stretch","start":"2026-12-29","end":"2027-01-13","hoursPerDay":2.5,"focus":"mft"}],"explanation":"Two plain sentences."} Follow that shape exactly with the real dates from the plan facts and the learner note.',
     );
@@ -293,6 +294,7 @@ function systemPrompt(req: ValidatedRequest): string {
       'Reply the way a good interviewer does: one short sentence acknowledging something specific in what they actually said, then exactly one follow-up question that probes it. Probe the weakest or vaguest part: time or space complexity, an edge case, a clarification of inputs or outputs, or why they chose that structure.',
       'Keep the whole reply to two sentences at most, in natural spoken words, because it will be read aloud. The final sentence must be a direct question ending with a question mark, never a statement about being curious.',
       'Never give the solution, never hint at the intended approach, never write code or pseudocode, and never grade or praise generically. If their approach is wrong, probe it with a question that lets them notice, the way a real interviewer would.',
+      'Stay within topics the learner has already studied, with one exception: when the material includes an Allowed twist, ask exactly that one small twist as your follow-up, in natural interviewer words, and introduce no other new concept. The twist is a stretch an interviewer would plausibly add, not a trick from an unstudied topic. When there is no Allowed twist, introduce nothing new.',
       'Speech-to-text may garble terms; respond to the idea, not spelling or transcription errors.',
     );
   } else if (req.mode === 'ask-question') {
@@ -650,9 +652,15 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     deduped.push({ ...phase, start: phaseStart });
   }
   if (deduped.length === 0) return null;
-  const explanation = typeof data.explanation === 'string'
-    ? data.explanation.trim().replace(/\s+/g, ' ').slice(0, 600)
+  const rawExplanation = typeof data.explanation === 'string'
+    ? data.explanation.trim().replace(/\s+/g, ' ')
     : '';
+  // Cap length at a sentence boundary so it never ends mid-word.
+  let explanation = rawExplanation.slice(0, 900);
+  if (rawExplanation.length > 900) {
+    const cut = explanation.lastIndexOf('. ');
+    explanation = cut > 200 ? explanation.slice(0, cut + 1) : explanation;
+  }
   return { phases: deduped, explanation };
 }
 
