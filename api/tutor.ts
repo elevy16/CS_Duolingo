@@ -426,7 +426,15 @@ export default async function handler(
       ? await callAnthropic(validated, anthropicKey)
       : await callOpenAI(validated, openaiKey as string);
     if (validated.mode === 'grade') {
-      const grade = parseGrade(answer);
+      let grade = parseGrade(answer);
+      if (!grade) {
+        // Models occasionally answer in prose despite instructions; one
+        // retry turns that flake into a grade instead of an error.
+        const retry = anthropicKey
+          ? await callAnthropic(validated, anthropicKey)
+          : await callOpenAI(validated, openaiKey as string);
+        grade = parseGrade(retry);
+      }
       if (!grade) {
         res.status(502).json({ error: 'The tutor provider could not answer right now.' });
         return;
