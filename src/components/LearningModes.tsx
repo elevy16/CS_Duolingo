@@ -20,6 +20,8 @@ import {
 } from '../lib/learningModes';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
+import { GradeFeedback } from './GradeFeedback';
+import { gradeAnswer, verdictPasses, type AiGrade } from '../lib/tutor';
 
 function useElapsed(running: boolean): number {
   const [seconds, setSeconds] = useState(0);
@@ -356,7 +358,8 @@ export function FakeStudent({
   const [topicId, setTopicId] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
-  const [revealed, setRevealed] = useState<null | { passed: boolean; missed: string[] }>(null);
+  const [revealed, setRevealed] = useState<null | { passed: boolean; missed: string[]; grade: AiGrade | null; conceptPassed: boolean }>(null);
+  const [grading, setGrading] = useState(false);
   const [passedCount, setPassedCount] = useState(0);
 
   const ordered = useMemo(
@@ -439,24 +442,45 @@ export function FakeStudent({
       {!revealed ? (
         <button
           className="primary"
-          disabled={wordCount(answer) < 8}
+          disabled={wordCount(answer) < 8 || grading}
           onClick={() => {
-            const graded = gradeConcepts(answer, current.concepts);
-            if (graded.passed) setPassedCount(passedCount + 1);
-            setRevealed({ passed: graded.passed, missed: graded.missed });
+            const snapshot = answer;
+            const graded = gradeConcepts(snapshot, current.concepts);
+            setGrading(true);
+            void gradeAnswer({
+              topicTitle: topic.title,
+              prompt: current.question,
+              learnerAnswer: snapshot,
+              concepts: current.concepts,
+              context: current.model,
+            }).then(({ grade }) => {
+              const passed = verdictPasses(grade?.verdict ?? null, graded.passed);
+              if (passed) setPassedCount((c) => c + 1);
+              setRevealed({ passed, missed: graded.missed, grade, conceptPassed: graded.passed });
+              setGrading(false);
+            });
           }}
         >
-          Answer your student
+          {grading ? 'Grading your answer…' : 'Answer your student'}
         </button>
       ) : (
         <div className="reveal">
-          <p className="lesson-text">
-            {revealed.passed
-              ? 'That covers it. Your student gets it now.'
-              : `Close. The piece still missing: ${revealed.missed.join(', ')}. Read the model answer, then say it back in your own words before moving on.`}
-          </p>
-          <h4>Model answer</h4>
-          <p className="lesson-text">{current.model}</p>
+          {revealed.grade ? (
+            <GradeFeedback
+              grade={revealed.grade}
+              conceptDisagreed={revealed.conceptPassed !== (revealed.grade.verdict === 'correct')}
+            />
+          ) : (
+            <>
+              <p className="lesson-text">
+                {revealed.passed
+                  ? 'The AI tutor could not be reached, so this is the built-in check: that covers it. Your student gets it now.'
+                  : `The AI tutor could not be reached, so this is the built-in check. Close. The piece still missing: ${revealed.missed.join(', ')}. Read the model answer, then say it back in your own words before moving on.`}
+              </p>
+              <h4>Model answer</h4>
+              <p className="lesson-text">{current.model}</p>
+            </>
+          )}
           <TutorPanel
             topicTitle={topic.title}
             prompt={current.question}

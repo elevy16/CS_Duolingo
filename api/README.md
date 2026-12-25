@@ -1,7 +1,8 @@
 # AI tutor endpoint (`api/tutor.ts`)
 
 This folder holds one optional piece: a small serverless function that lets
-the CS Duolingo app ask an AI tutor for hints, feedback on teach-back /
+the CS Duolingo app ask an AI tutor for hints, individualized grading
+(verdict, what was right, one fix, short model answer), feedback on teach-back /
 mock / teach-the-student answers, and explain-it-differently explanations.
 
 The app itself is a static GitHub Pages PWA and works fully without this.

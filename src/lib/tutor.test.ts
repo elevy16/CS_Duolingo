@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   askTutor,
+  clearGradeCache,
   DEFAULT_TUTOR_ENDPOINT,
+  gradeAnswer,
   isTutorConfigured,
+  parseGrade,
   tutorEndpoint,
+  verdictPasses,
   type TutorRequest,
 } from './tutor';
 
@@ -184,5 +188,66 @@ describe('asking a configured endpoint', () => {
     const res = await askTutor(hintRequest, { endpoint: ENDPOINT, fetchFn, timeoutMs: 10 });
     expect(res.source).toBe('fallback');
     expect(res.answer).toContain('could not reach the AI tutor');
+  });
+});
+
+describe('AI individualized grading', () => {
+  const gradeReq = {
+    topicTitle: 'Arrays, Hash Maps, and Hash Sets',
+    chunkTitle: 'First, what each one actually is',
+    prompt: 'Would a hash set be enough for Maya and her lesson time, or do you need a hash map, and why?',
+    learnerAnswer: 'A hash set only tells whether Maya is present, but we also want to keep track of the time, so we need a hash map.',
+    concepts: ['hash set only tells whether present', 'hash map stores a value for each key'],
+  };
+  const gradeBody = {
+    answer: 'You said a hash set only tells whether Maya is present.',
+    grade: {
+      verdict: 'correct',
+      gotRight: 'You said a hash set only tells whether Maya is present, which is exactly the limit.',
+      fix: 'Nothing important to fix. Naming the key and value would sharpen it.',
+      modelAnswer: 'You need a hash map. A hash set only remembers that Maya is present, while a hash map stores her lesson time as the value attached to her name, the key.',
+    },
+  };
+
+  it('parses a valid grade and rejects malformed ones', () => {
+    expect(parseGrade(gradeBody)?.verdict).toBe('correct');
+    expect(parseGrade({ grade: { verdict: 'great', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })).toBeNull();
+    expect(parseGrade({ grade: { verdict: 'partly', gotRight: '', fix: 'y', modelAnswer: 'z' } })).toBeNull();
+    expect(parseGrade({ answer: 'plain text' })).toBeNull();
+    expect(parseGrade(null)).toBeNull();
+  });
+
+  it('maps verdicts to green honestly', () => {
+    expect(verdictPasses('correct', false)).toBe(true);
+    expect(verdictPasses('partly', true)).toBe(true);
+    expect(verdictPasses('partly', false)).toBe(false);
+    expect(verdictPasses('not-yet', true)).toBe(false);
+    expect(verdictPasses(null, true)).toBe(true);
+    expect(verdictPasses(null, false)).toBe(false);
+  });
+
+  it('grades via endpoint, sends concepts, and caches per answer text', async () => {
+    clearGradeCache();
+    const fetchFn = vi.fn<typeof fetch>(async () => jsonResponse(gradeBody));
+    const first = await gradeAnswer(gradeReq, { endpoint: ENDPOINT, fetchFn });
+    expect(first.source).toBe('ai');
+    expect(first.grade?.modelAnswer).toContain('hash map');
+    const sent = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
+    expect(sent.mode).toBe('grade');
+    expect(sent.concepts).toEqual(gradeReq.concepts);
+    const second = await gradeAnswer(gradeReq, { endpoint: ENDPOINT, fetchFn });
+    expect(second.grade).toEqual(first.grade);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back with null grade when unreachable or malformed, never faking AI', async () => {
+    clearGradeCache();
+    const down = vi.fn<typeof fetch>(async () => { throw new Error('down'); });
+    expect(await gradeAnswer(gradeReq, { endpoint: ENDPOINT, fetchFn: down }))
+      .toEqual({ grade: null, source: 'fallback' });
+    const bad = vi.fn<typeof fetch>(async () => jsonResponse({ answer: 'hi' }));
+    expect((await gradeAnswer({ ...gradeReq, learnerAnswer: 'different answer here' },
+      { endpoint: ENDPOINT, fetchFn: bad })).grade).toBeNull();
+    expect((await gradeAnswer(gradeReq, { endpoint: '' })).source).toBe('fallback');
   });
 });

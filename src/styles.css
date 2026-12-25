@@ -951,3 +951,12 @@ body { background: #dbe4f0; }
 .topic-reference { margin-top: 24px; }
 .topic-reference .reference { margin: 10px 0; }
 .topic-reference .connections { margin: 8px 0 2px; }
+
+/* AI individualized grade */
+.verdict-chip { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 800; color: #fff; }
+.verdict-correct { background: #12805c; }
+.verdict-partly { background: #b45309; }
+.verdict-not-yet { background: #b91c1c; }
+.ai-grade h4 { margin: 14px 0 4px; }
+.model-answer { border: 2px solid var(--border); border-radius: 14px; padding: 10px 14px; margin: 12px 0; background: var(--surface); }
+.model-answer summary { font-weight: 700; cursor: pointer; }

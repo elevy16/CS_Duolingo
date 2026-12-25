@@ -18,7 +18,7 @@
  * through this module.
  */
 
-export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question';
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade';
 
 export interface TutorRequest {
   mode: TutorMode;
@@ -38,6 +38,8 @@ export interface TutorRequest {
   hintLevel?: 1 | 2 | 3;
   /** Lesson text the tutor may ground its answer in (story, recap, ...). */
   context?: string;
+  /** Concepts the prompt tests; used to ground AI grading. */
+  concepts?: string[];
 }
 
 export interface TutorResponse {
@@ -190,6 +192,12 @@ function fallbackResponse(
       };
     }
 
+    case 'grade': {
+      return {
+        source: 'fallback',
+        answer: `${opening} Your answer was checked with the built-in concept check instead.`,
+      };
+    }
     case 'feedback': {
       if (!attempt) {
         return {
@@ -262,6 +270,7 @@ function buildPayload(req: TutorRequest): Record<string, unknown> {
   if (req.question !== undefined) payload.question = req.question;
   if (req.hintLevel !== undefined) payload.hintLevel = req.hintLevel;
   if (req.context !== undefined) payload.context = req.context;
+  if (req.concepts !== undefined) payload.concepts = req.concepts;
   return payload;
 }
 
@@ -311,6 +320,100 @@ export async function askTutor(
   } catch {
     // Network failure, timeout abort, or a fetch implementation error.
     return fallbackResponse(req, 'unreachable');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// AI individualized grading. The verdict comes from the tutor endpoint;
+// when it cannot be reached, grade is null and the caller falls back to the
+// built-in concept grader, labeled honestly. Never fakes an AI verdict.
+// ---------------------------------------------------------------------------
+export type GradeVerdict = 'correct' | 'partly' | 'not-yet';
+
+export interface AiGrade {
+  verdict: GradeVerdict;
+  gotRight: string;
+  fix: string;
+  modelAnswer: string;
+}
+
+export interface GradeResponse {
+  grade: AiGrade | null;
+  source: 'ai' | 'fallback';
+}
+
+/** Parse and validate a grade payload from the endpoint. */
+export function parseGrade(data: unknown): AiGrade | null {
+  if (!data || typeof data !== 'object') return null;
+  const raw = (data as { grade?: unknown }).grade;
+  if (!raw || typeof raw !== 'object') return null;
+  const g = raw as Record<string, unknown>;
+  if (g.verdict !== 'correct' && g.verdict !== 'partly' && g.verdict !== 'not-yet') return null;
+  const gotRight = typeof g.gotRight === 'string' ? g.gotRight.trim() : '';
+  const fix = typeof g.fix === 'string' ? g.fix.trim() : '';
+  const modelAnswer = typeof g.modelAnswer === 'string' ? g.modelAnswer.trim() : '';
+  if (!gotRight || !fix || !modelAnswer) return null;
+  return { verdict: g.verdict, gotRight, fix, modelAnswer };
+}
+
+/**
+ * Whether an answer earns green. AI verdict is primary: correct passes;
+ * partly passes only when the built-in concept check also passed (the core
+ * is demonstrably there); not-yet retries. With no AI grade, the concept
+ * check decides, as before.
+ */
+export function verdictPasses(verdict: GradeVerdict | null, conceptPassed: boolean): boolean {
+  if (verdict === 'correct') return true;
+  if (verdict === 'partly') return conceptPassed;
+  if (verdict === 'not-yet') return false;
+  return conceptPassed;
+}
+
+const gradeCache = new Map<string, AiGrade>();
+
+export function gradeCacheKey(req: TutorRequest): string {
+  return [req.topicTitle, req.chunkTitle ?? '', req.prompt ?? '',
+    (req.concepts ?? []).join('|'), (req.learnerAnswer ?? '').trim().toLowerCase()]
+    .join('\n');
+}
+
+/** Test hook: forget cached grades. */
+export function clearGradeCache(): void { gradeCache.clear(); }
+
+/**
+ * Grade one free-text answer with the AI tutor. One call per distinct
+ * answer text: re-checking the same answer reuses the cached grade instead
+ * of billing again. Always resolves; fallback means grade is null.
+ */
+export async function gradeAnswer(
+  req: Omit<TutorRequest, 'mode'>,
+  options: AskTutorOptions = {},
+): Promise<GradeResponse> {
+  const full: TutorRequest = { ...req, mode: 'grade' };
+  const key = gradeCacheKey(full);
+  const cached = gradeCache.get(key);
+  if (cached) return { grade: cached, source: 'ai' };
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint || !(req.learnerAnswer ?? '').trim()) return { grade: null, source: 'fallback' };
+  const fetchFn = options.fetchFn ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(full)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return { grade: null, source: 'fallback' };
+    const grade = parseGrade(await res.json().catch(() => null));
+    if (!grade) return { grade: null, source: 'fallback' };
+    gradeCache.set(key, grade);
+    return { grade, source: 'ai' };
+  } catch {
+    return { grade: null, source: 'fallback' };
   } finally {
     clearTimeout(timer);
   }

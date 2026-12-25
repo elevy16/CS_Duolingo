@@ -101,13 +101,17 @@ actually open every day.
 
 ## How free-text answers are graded
 
-There is no server, so teach-backs and quick checks are graded in the
-browser by looking for the topic's own key terms (its flashcard vocabulary)
-inside your answer. Using most of the concepts a chunk taught, in your own
-words, passes. Anything less is never auto-passed and never auto-failed:
-the app reveals the key points and asks you to judge honestly — "I got it"
-or "Not yet." Choosing "Not yet" keeps the topic in your review queue,
-which is the point.
+Checking a free-text answer (quick check, teach-back, interview, review,
+teach-the-student) sends that one answer to the AI tutor endpoint, which
+grades it individually against the prompt and its concepts: a verdict
+(correct, partly, or not yet), what you got right in your own words, the
+one thing to fix, and a short model answer. Correct turns the chunk green;
+partly turns it green only when the built-in concept check also passed;
+not yet means hide the feedback and retry from memory. Re-checking the
+same answer reuses the cached grade instead of billing again. If the AI
+cannot be reached, the built-in concept check (key terms used in real
+sentences, keyword soup earns nothing) decides instead, labeled honestly
+as built-in, with the key points revealed for comparison.
 
 ## Tech stack
 

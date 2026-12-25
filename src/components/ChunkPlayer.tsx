@@ -5,6 +5,8 @@ import { shuffleChoices, seededShuffle } from '../lib/shuffle';
 import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
+import { GradeFeedback } from './GradeFeedback';
+import { gradeAnswer, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 
@@ -17,8 +19,9 @@ export interface ChunkOutcome {
 
 /**
  * Free-text check used at the end of learn chunks and for teach-back,
- * interview, and review prompts. Concept matching can pass an answer;
- * otherwise the key points are revealed and the learner judges honestly.
+ * interview, and review prompts. The AI tutor grades her actual answer
+ * (verdict, what she got right, one fix, short model answer); the built-in
+ * concept check is the honest fallback when AI is unreachable.
  * Nothing here marks progress on its own.
  */
 export function FreeTextCheck({
@@ -39,29 +42,43 @@ export function FreeTextCheck({
   passLabel?: string;
 }) {
   const [answer, setAnswer] = useState('');
-  const [phase, setPhase] = useState<'answering' | 'revealed'>('answering');
+  const [phase, setPhase] = useState<'answering' | 'grading' | 'revealed'>('answering');
   const [attempts, setAttempts] = useState(0);
+  const [grade, setGrade] = useState<AiGrade | null>(null);
+  const [conceptPassed, setConceptPassed] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  function check() {
+  async function check() {
+    const snapshot = answer;
     setAttempts((a) => a + 1);
-    const result = gradeConcepts(answer, concepts);
-    if (result.passed) {
+    setPhase('grading');
+    const concept = gradeConcepts(snapshot, concepts);
+    setConceptPassed(concept.passed);
+    const { grade: aiGrade } = await gradeAnswer({
+      topicTitle: topic.title,
+      chunkTitle: chunk.title,
+      prompt,
+      learnerAnswer: snapshot,
+      concepts,
+      context: keyPoints.join(' '),
+    });
+    setGrade(aiGrade);
+    if (!aiGrade) {
+      // Honest fallback: AI unreachable, built-in concept check decides.
       setFeedback(
-        `Yes — you used ${result.matched.join(', ').toLowerCase()} in your own words. That is the idea, not just the vocabulary.`,
+        concept.passed
+          ? `The AI tutor could not be reached, so this is the built-in check: you used ${concept.matched.join(', ').toLowerCase()} in your own words. That is the idea, not just the vocabulary.`
+          : concept.matched.length > 0
+            ? `The AI tutor could not be reached, so this is the built-in check: you have part of it (${concept.matched.join(', ').toLowerCase()}). Compare with the key points below, then hide them and retry from memory.`
+            : 'The AI tutor could not be reached, so this is the built-in check. Compare your answer with the key points below, then hide them and retry from memory. That second attempt is where the learning happens.',
       );
-      setPhase('revealed');
-      return;
     }
-    setFeedback(
-      result.matched.length > 0
-        ? `You have part of it (${result.matched.join(', ').toLowerCase()}). Compare with the key points below, then hide them and retry from memory.`
-        : 'Compare your answer with the key points below, then hide them and retry from memory. That second attempt is where the learning happens.',
-    );
     setPhase('revealed');
   }
 
-  const autoPassed = phase === 'revealed' && gradeConcepts(answer, concepts).passed;
+  const passed = verdictPasses(grade?.verdict ?? null, conceptPassed);
+  const conceptDisagreed =
+    grade !== null && conceptPassed !== (grade.verdict === 'correct');
 
   return (
     <div>
@@ -71,20 +88,30 @@ export function FreeTextCheck({
         onChange={setAnswer}
         placeholder="Answer out loud or type it here…"
       />
-      {phase === 'answering' ? (
-        <button className="primary" disabled={answer.trim().length < 3} onClick={check}>
-          Check my answer
+      {phase !== 'revealed' ? (
+        <button
+          className="primary"
+          disabled={answer.trim().length < 3 || phase === 'grading'}
+          onClick={() => void check()}
+        >
+          {phase === 'grading' ? 'Grading your answer…' : 'Check my answer'}
         </button>
       ) : (
         <div className="reveal">
-          <p className="lesson-text">{feedback}</p>
-          <h4>Key points to compare against</h4>
-          <ul>
-            {keyPoints.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-          {autoPassed ? (
+          {grade ? (
+            <GradeFeedback grade={grade} conceptDisagreed={conceptDisagreed} />
+          ) : (
+            <>
+              <p className="lesson-text">{feedback}</p>
+              <h4>Key points to compare against</h4>
+              <ul>
+                {keyPoints.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {passed ? (
             <button className="primary" onClick={onPass}>
               {passLabel}
             </button>
@@ -94,11 +121,12 @@ export function FreeTextCheck({
                 className="primary"
                 onClick={() => {
                   setPhase('answering');
+                  setGrade(null);
                   setFeedback('');
                   setAnswer('');
                 }}
               >
-                Hide key points and retry
+                Hide feedback and retry
               </button>
               {attempts >= 2 && (
                 <button className="secondary" onClick={onPass}>

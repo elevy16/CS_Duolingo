@@ -43,7 +43,9 @@ interface TutorApiResponse {
 // Avoids needing @types/node just to read environment variables.
 declare const process: { env: Record<string, string | undefined> };
 
-type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question';
+type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade';
+type GradeVerdict = 'correct' | 'partly' | 'not-yet';
+interface GradeResult { verdict: GradeVerdict; gotRight: string; fix: string; modelAnswer: string; }
 
 interface ValidatedRequest {
   mode: TutorMode;
@@ -54,9 +56,10 @@ interface ValidatedRequest {
   question?: string;
   hintLevel?: 1 | 2 | 3;
   context?: string;
+  concepts?: string[];
 }
 
-const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question'];
+const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade'];
 const MAX_TITLE_CHARS = 200;
 const MAX_TEXT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 700;
@@ -149,6 +152,13 @@ function validateBody(body: unknown): ValidatedRequest | null {
     return null;
   }
 
+  let concepts: string[] | undefined;
+  if (raw.concepts !== undefined && raw.concepts !== null) {
+    if (!Array.isArray(raw.concepts) || raw.concepts.length > 12 ||
+        raw.concepts.some((c) => typeof c !== 'string' || c.length > 100)) return null;
+    concepts = raw.concepts as string[];
+  }
+
   let hintLevel: 1 | 2 | 3 | undefined;
   if (raw.hintLevel !== undefined && raw.hintLevel !== null) {
     if (raw.hintLevel !== 1 && raw.hintLevel !== 2 && raw.hintLevel !== 3) return null;
@@ -164,6 +174,7 @@ function validateBody(body: unknown): ValidatedRequest | null {
     question: question.value,
     hintLevel,
     context: context.value,
+    concepts,
   };
 }
 
@@ -200,6 +211,16 @@ function systemPrompt(req: ValidatedRequest): string {
         'Explain the concept fully and clearly, and connect the explanation back to their attempt: name what they had right and where their thinking differed.',
       );
     }
+  } else if (req.mode === 'grade') {
+    lines.push(
+      'Grade the learner answer individually against ONLY the prompt, the listed concepts, and the lesson material. Do not grade on anything the prompt did not ask for.',
+      'Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"verdict": "correct" | "partly" | "not-yet", "gotRight": string, "fix": string, "modelAnswer": string}.',
+      'Verdict meanings: "correct" means the core idea is right and complete enough for this prompt, even if wording is informal or a minor detail is missing. "partly" means part of the core idea is right but one important piece is missing, vague, or wrong. "not-yet" means the core idea is missing or wrong.',
+      'gotRight: one or two full sentences naming specifically what THIS learner got right, quoting or closely paraphrasing their own words. If nothing is right yet, say so kindly and name any useful starting word or idea they used.',
+      'fix: one or two full sentences naming the single most important thing to fix, and how. For a correct answer, name only an optional sharpening, or say there is nothing important to fix.',
+      'modelAnswer: a short model answer to the prompt in two or three full sentences, in plain tutor voice, defining terms before using them. This is shown after grading as the perfect short version.',
+      'Be encouraging and specific, never generic praise. Speech-to-text may garble terms; grade the idea, not spelling or transcription errors.',
+    );
   } else if (req.mode === 'feedback') {
     lines.push(
       'The learner gave a teach-back, mock-interview, or teach-the-student answer and wants feedback on it.',
@@ -229,6 +250,7 @@ function userPrompt(req: ValidatedRequest): string {
   if (req.chunkTitle) parts.push(`Lesson chunk: ${req.chunkTitle}`);
   if (req.context) parts.push(`Lesson material:\n${req.context}`);
   if (req.prompt) parts.push(`Prompt the learner is working on:\n${req.prompt}`);
+  if (req.concepts?.length) parts.push(`Concepts this prompt tests:\n${req.concepts.join(', ')}`);
   if (req.question) parts.push(`Learner's question:\n${req.question}`);
   if (req.learnerAnswer) parts.push(`Learner's attempt:\n${req.learnerAnswer}`);
   if (req.mode === 'hint') parts.push(`Hint level requested: ${req.hintLevel ?? 1} of 3.`);
@@ -243,6 +265,9 @@ function userPrompt(req: ValidatedRequest): string {
 function attemptGate(req: ValidatedRequest): string | null {
   const hasAttempt = (req.learnerAnswer ?? '').trim().length > 0;
   if (hasAttempt) return null;
+  if (req.mode === 'grade') {
+    return 'I need your answer first before I can grade it. Say or write it in your own words, even roughly, and then I will tell you what is right, what to fix, and show a short model answer.';
+  }
   if (req.mode === 'feedback') {
     return 'Before I can give feedback, I need to hear your attempt first, because feedback is about the gap between what you said and the full idea. Say or write your explanation in your own words, without looking, even if it feels rough. Then send it and I will name one specific gap and ask you one follow-up question about it.';
   }
@@ -327,6 +352,22 @@ async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string
   }
 }
 
+function parseGrade(text: string): GradeResult | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    const verdict = data.verdict;
+    if (verdict !== 'correct' && verdict !== 'partly' && verdict !== 'not-yet') return null;
+    const gotRight = typeof data.gotRight === 'string' ? data.gotRight.trim() : '';
+    const fix = typeof data.fix === 'string' ? data.fix.trim() : '';
+    const modelAnswer = typeof data.modelAnswer === 'string' ? data.modelAnswer.trim() : '';
+    if (!gotRight || !fix || !modelAnswer) return null;
+    return { verdict, gotRight: gotRight.slice(0, 1200), fix: fix.slice(0, 1200), modelAnswer: modelAnswer.slice(0, 1200) };
+  } catch { return null; }
+}
+
 // ---------------------------------------------------------------------------
 // Handler.
 // ---------------------------------------------------------------------------
@@ -357,7 +398,7 @@ export default async function handler(
   if (!validated) {
     res.status(400).json({
       error:
-        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, or question), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
+        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, or grade), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
     });
     return;
   }
@@ -384,6 +425,15 @@ export default async function handler(
     const answer = anthropicKey
       ? await callAnthropic(validated, anthropicKey)
       : await callOpenAI(validated, openaiKey as string);
+    if (validated.mode === 'grade') {
+      const grade = parseGrade(answer);
+      if (!grade) {
+        res.status(502).json({ error: 'The tutor provider could not answer right now.' });
+        return;
+      }
+      res.status(200).json({ answer: grade.gotRight, grade });
+      return;
+    }
     res.status(200).json({ answer });
   } catch {
     // Deliberately no error details and no request logging: provider errors
