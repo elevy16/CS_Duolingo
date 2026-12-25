@@ -19,6 +19,8 @@ import {
   recordErrorRetest,
   recordSimulation,
   recordCoding,
+  dueCodingReviews,
+  gradeCodingReview,
   recordMockInterview,
   recordBoss,
   recordFakeStudent,
@@ -41,6 +43,8 @@ import { countdownLabel, formatMftDate, mftOnlyRemaining, planAnalytics, shouldS
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
+import { twoMinuteVersions } from './data/twoMinute';
+import { topicConnections } from './data/connections';
 import { ChunkPlayer, FreeTextCheck } from './components/ChunkPlayer';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
@@ -62,7 +66,8 @@ type View =
   | { name: 'glossary' }
   | { name: 'mft-curriculum' }
   | { name: 'traps' }
-  | { name: 'plan' };
+  | { name: 'plan' }
+  | { name: 'two-minute' };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -452,6 +457,12 @@ export default function App() {
         </p>
         {celebration && <p className="banner celebration">{celebration}</p>}
         <p className="lesson-text">{topic.why}</p>
+        <details className="reference two-minute">
+          <summary>The two-minute version</summary>
+          <p className="hint">The elevator explanation: what you would say to an interviewer, or read the morning of the MFT.</p>
+          <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
+        </details>
+        <TopicConnections topic={topic} progress={progress} onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />
         <details className="reference">
           <summary>Recap: story, definition, and example</summary>
           <p className="hint">This material is taught inside the learn chunks below. This is only a recap.</p>
@@ -505,7 +516,8 @@ export default function App() {
   }
   if (view.name === 'coding') {
     return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
-      onDone={(id) => setProgress((p) => recordCoding(p, id))} />;
+      onDone={(id) => setProgress((p) => recordCoding(p, id))}
+      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); if (roundsToday(progress) < DAILY_ROUND_GOAL && roundsToday(next) >= DAILY_ROUND_GOAL) fireConfetti(); }} />;
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
@@ -559,6 +571,10 @@ export default function App() {
         onSetEffort={(hours) => setProgress((p) => setStudyHours(p, hours))}
       />
     );
+  }
+  if (view.name === 'two-minute') {
+    return <TwoMinuteSheet progress={progress} onExit={() => setView({ name: 'home' })}
+      onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />;
   }
   if (view.name === 'simulation') {
     return <Simulation onExit={() => setView({ name: 'home' })}
@@ -677,7 +693,7 @@ export default function App() {
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
                   <span className="menu-item-main">Coding patterns</span>
-                  <span className="menu-item-sub">Write pseudocode, then compare</span>
+                  <span className="menu-item-sub">{dueCodingReviews(progress).length > 0 ? `${dueCodingReviews(progress).length} due for review` : 'Write pseudocode, then compare'}</span>
                 </button>
                 <button
                   role="menuitem"
@@ -687,6 +703,10 @@ export default function App() {
                 >
                   <span className="menu-item-main">Review deck</span>
                   <span className="menu-item-sub">{banked === 0 ? 'Learn a topic first' : 'Flashcards from banked topics'}</span>
+                </button>
+                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'two-minute' })}>
+                  <span className="menu-item-main">Two-minute versions</span>
+                  <span className="menu-item-sub">Morning-of review sheet, every topic</span>
                 </button>
                 <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
                   <span className="menu-item-main">Glossary</span>
@@ -803,12 +823,18 @@ export default function App() {
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            {(reviews.length > 0 || mixed) && (
+            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0) && (
             <div className="dashboard-secondary-grid">
               {reviews.length > 0 && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
                   <span className="button-main">Review due</span>
                   <span className="button-sub">{reviews[0].topic.short}</span>
+                </button>
+              )}
+              {dueCodingReviews(progress).length > 0 && (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
+                  <span className="button-main">Coding review</span>
+                  <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
                 </button>
               )}
               {mixed && (
@@ -1363,32 +1389,62 @@ function ErrorReview({ progress, onExit, onRetest }: {
   );
 }
 
-function CodingPatterns({ progress, onExit, onDone }: {
+function CodingPatterns({ progress, onExit, onDone, onGrade }: {
   progress: Progress; onExit: () => void; onDone: (id: string) => void;
+  onGrade: (id: string, passed: boolean) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [revealed, setRevealed] = useState(false);
   const pattern = codingPatterns.find((p) => p.id === selected);
+  const due = dueCodingReviews(progress, todayISO(), codingPatterns.length);
+  const dueIds = new Set(due.map((d) => d.patternId));
   if (!pattern) return (
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Coding patterns</h2>
-      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough.</p>
+      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough. Once you have written a pattern, it enters spaced review and resurfaces here and on your dashboard, because writing two-sum once does not mean you can write it in January.</p>
+      {due.length > 0 && (
+        <>
+          <h3>Due for review</h3>
+          <div className="chunk-list">
+            {due.map(({ patternId, shaky }) => {
+              const cp = codingPatterns.find((x) => x.id === patternId);
+              if (!cp) return null;
+              return (
+                <button key={patternId} className="chunk-row coding-due"
+                  onClick={() => { setSelected(patternId); setDraft(''); setRevealed(false); }}>
+                  <span className="chunk-check">↻</span><span>{cp.title}</span>
+                  <span className="chunk-kind">{shaky ? 'shaky · due' : 'due'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <h3>All patterns</h3>
       <div className="chunk-list">
-        {codingPatterns.map((p) => (
-          <button key={p.id} className={progress.codingDone?.[p.id] ? 'chunk-row done' : 'chunk-row'}
-            onClick={() => { setSelected(p.id); setDraft(''); setRevealed(false); }}>
-            <span className="chunk-check">{progress.codingDone?.[p.id] ? '✓' : '○'}</span><span>{p.title}</span>
-          </button>
-        ))}
+        {codingPatterns.map((cp) => {
+          const review = progress.codingReviews?.[cp.id];
+          return (
+            <button key={cp.id} className={progress.codingDone?.[cp.id] ? 'chunk-row done' : 'chunk-row'}
+              onClick={() => { setSelected(cp.id); setDraft(''); setRevealed(false); }}>
+              <span className="chunk-check">{progress.codingDone?.[cp.id] ? '✓' : '○'}</span><span>{cp.title}</span>
+              <span className="chunk-kind">
+                {dueIds.has(cp.id) ? 'review due' : review ? `review ${review.due}` : ''}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </main>
   );
+  const isReview = Boolean(progress.codingDone?.[pattern.id]);
   return (
     <main className="page">
       <button className="link-button" onClick={() => setSelected(null)}>← Patterns</button>
       <h2>{pattern.title}</h2>
+      {isReview && <p className="hint">Spaced review: rewrite it from memory before you look. Clean recall stretches the next review further out; shaky brings it back tomorrow.</p>}
       <p className="lesson-text prompt">{pattern.prompt}</p>
       <p className="hint">Hint: {pattern.hint}</p>
       <div className="answer-box">
@@ -1404,11 +1460,104 @@ function CodingPatterns({ progress, onExit, onDone }: {
           <h4>Model solution</h4>
           <pre className="code-block">{pattern.model}</pre>
           <p className="lesson-text">{pattern.complexity}</p>
-          <p className="hint">Compare honestly: same idea, same edge cases? Marking done is your judgment after a real attempt.</p>
-          <button className="primary" onClick={() => { onDone(pattern.id); setSelected(null); }}>I wrote it and compared — done</button>
+          <p className="hint">Compare honestly: same idea, same edge cases? Your judgment after a real attempt sets the next review date.</p>
+          {isReview ? (
+            <div className="button-row">
+              <button className="primary" onClick={() => { onGrade(pattern.id, true); setSelected(null); }}>I had it — stretch the review</button>
+              <button className="secondary" onClick={() => { onGrade(pattern.id, false); setSelected(null); }}>Still shaky — back tomorrow</button>
+            </div>
+          ) : (
+            <button className="primary" onClick={() => { onDone(pattern.id); setSelected(null); }}>I wrote it and compared — done</button>
+          )}
           <button className="secondary" onClick={() => setRevealed(false)}>Hide model and rewrite</button>
         </div>
       )}
+    </main>
+  );
+}
+
+/**
+ * Topic connections: fluency is seeing how the pieces relate. Builds-on
+ * links name the prerequisites this topic rests on; leads-to links name
+ * what it unlocks. Tappable, with banked state, so the map is honest.
+ */
+function TopicConnections({ topic, progress, onTopic }: {
+  topic: Topic; progress: Progress; onTopic: (topicId: string) => void;
+}) {
+  const conn = topicConnections[topic.id];
+  if (!conn || (conn.buildsOn.length === 0 && conn.leadsTo.length === 0)) return null;
+  const row = (label: string, ids: string[]) => ids.length === 0 ? null : (
+    <div className="connections-row">
+      <span className="connections-label">{label}</span>
+      <span className="connections-links">
+        {ids.map((id) => {
+          const linked = topicById.get(id);
+          if (!linked) return null;
+          const bankedTopic = Boolean(progress.topics[id]?.bankedOn);
+          return (
+            <button key={id} className={bankedTopic ? 'connection-chip banked' : 'connection-chip'}
+              onClick={() => onTopic(id)}>
+              {bankedTopic ? '✓ ' : ''}{linked.short}
+            </button>
+          );
+        })}
+      </span>
+    </div>
+  );
+  return (
+    <section className="connections" aria-label="How this topic connects">
+      {row('Builds on', conn.buildsOn)}
+      {row('Leads to', conn.leadsTo)}
+    </section>
+  );
+}
+
+/**
+ * The morning-of review sheet: every topic's two-minute version in path
+ * order, banked topics first-class and unbanked ones honestly marked, so
+ * the final skim shows both what you own and what is still ahead.
+ */
+function TwoMinuteSheet({ progress, onExit, onTopic }: {
+  progress: Progress; onExit: () => void; onTopic: (topicId: string) => void;
+}) {
+  const [onlyBanked, setOnlyBanked] = useState(false);
+  const shown = topics.filter((t) => !onlyBanked || progress.topics[t.id]?.bankedOn);
+  return (
+    <main className="page">
+      <button className="link-button" onClick={onExit}>← Home</button>
+      <h2>Two-minute versions</h2>
+      <p className="lesson-text">
+        Every topic as the explanation you would give an interviewer, in path
+        order. Read the banked ones the morning of an interview or the MFT;
+        anything not banked yet is honestly marked, because a skim is not
+        the same as knowing it.
+      </p>
+      <div className="button-row">
+        <button className={onlyBanked ? 'secondary' : 'primary'} onClick={() => setOnlyBanked(false)}>All topics</button>
+        <button className={onlyBanked ? 'primary' : 'secondary'} onClick={() => setOnlyBanked(true)}>Banked only</button>
+      </div>
+      {units.map((unit) => {
+        const unitTopics = shown.filter((t) => t.unit === unit.id);
+        if (unitTopics.length === 0) return null;
+        return (
+          <section key={unit.id}>
+            <h3>Level {unit.level}: {unit.title}</h3>
+            {unitTopics.map((topic) => {
+              const bankedTopic = Boolean(progress.topics[topic.id]?.bankedOn);
+              return (
+                <article key={topic.id} className="two-minute-entry">
+                  <button className="link-button two-minute-title" onClick={() => onTopic(topic.id)}>
+                    {bankedTopic ? '✓ ' : '○ '}{topic.title}
+                  </button>
+                  <span className="chunk-kind">{bankedTopic ? 'banked' : 'not banked yet'}</span>
+                  <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
+                </article>
+              );
+            })}
+          </section>
+        );
+      })}
+      {shown.length === 0 && <p className="lesson-text">Nothing banked yet. Pass a teach-back and its two-minute version joins this sheet.</p>}
     </main>
   );
 }

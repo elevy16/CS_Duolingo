@@ -97,6 +97,15 @@ export interface TopicProgress {
   reviewStreak: number;
 }
 
+export interface CodingReview {
+  due: string;
+  intervalDays: number;
+  ease: number;
+  timesReviewed: number;
+  shaky: boolean;
+  lastDone: string;
+}
+
 export interface Progress {
   version: 2;
   xp: number;
@@ -122,6 +131,8 @@ export interface Progress {
   simulationDays?: string[];
   /** Coding-pattern ids completed via write-then-compare. */
   codingDone?: Record<string, string>;
+  /** Spaced-review schedule per coding pattern, set on first completion. */
+  codingReviews?: Record<string, CodingReview>;
   /** Mock-interview pattern id -> last ISO day completed, for rotation. */
   mockInterviewDone?: Record<string, string>;
   /** ISO days a mock interview counted as a quest round. */

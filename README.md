@@ -77,7 +77,9 @@ actually open every day.
   so a rest day does not break the chain.
 - **Installable PWA.** Add it to your iPhone Home Screen and it opens like
   an app, works offline, and saves progress in your browser's localStorage.
-  Nothing is uploaded anywhere; there is no account and no backend.
+  Nothing is uploaded anywhere; there is no account and no backend
+  required. The optional AI tutor below is the only exception, and only
+  when you deploy it and tap a tutor button.
   Progress can be exported to a JSON file and imported in another browser,
   with a confirmation step before anything is overwritten.
 
@@ -117,11 +119,12 @@ Screen.
 
 ## Roadmap
 
-- **Ask-a-tutor backend.** `src/config.ts` has a clearly marked
-  `ASK_TUTOR_ENDPOINT` stub. Point it at a small serverless function that
-  answers questions about the current chunk (API key kept server-side) and
-  the in-app "Ask a question about this chunk" box lights up. The app is
-  fully playable without it.
+- **Generated practice questions, deliberately deferred.** An AI can
+  generate fresh questions forever, but a generated question with a wrong
+  answer key teaches a falsehood confidently, which is poison in a study
+  app. The bank stays human-verified until generation can be constrained
+  to variations of verified templates with a flag-suspicious path. The AI
+  tutor below is where AI helps safely: feedback and hints, not answer keys.
 - Cross-device progress sync (today progress lives in one browser).
 - More practice questions per topic, especially ETS-style pseudocode items.
 
@@ -174,3 +177,53 @@ Five modes train performance and retention, not just recognition:
   met in a completed chunk or a topic's flashcards, in plain words,
   searchable, grouped by level and topic. It grows with the learner
   instead of overwhelming her.
+
+
+## Fluency round: coding review, two-minute versions, connections, AI tutor
+
+- **Spaced review of coding patterns.** Writing two-sum once does not mean
+  you can write it in January, so each of the 15 patterns enters the same
+  adaptive review schedule as topics after its first completion. Due
+  patterns resurface on the dashboard and at the top of Coding patterns;
+  you rewrite the pseudocode from memory, compare with the model, and
+  judge honestly: clean recall stretches the interval, shaky returns
+  tomorrow. Legacy completions migrate into the schedule automatically.
+- **Two-minute versions.** Every one of the 43 topics has an elevator
+  explanation, the version you would give an interviewer. Each topic page
+  carries its own, and the menu collects all of them into a morning-of
+  review sheet in path order, banked topics marked and unbanked ones
+  honestly labeled, because a skim is not the same as knowing it.
+- **Topic connections.** Fluency is seeing how the pieces relate, so each
+  topic page shows what it builds on and what it leads to, as tappable
+  chips with banked state. Hash maps lead to two-sum and sliding window;
+  recursion leads to trees, traversals, and dynamic programming.
+- **AI tutor, hint ladder always.** A tutor panel on learn chunks,
+  teach-backs, mock interviews, and fake-student answers offers a small
+  hint, then a bigger hint, then the full explanation only after a
+  genuine attempt, because the struggle is where retention happens. It can
+  give feedback on your actual answer (one specific gap, one follow-up
+  question) and explain a chunk differently, with a new analogy at a
+  simpler level.
+
+### AI tutor architecture, cost, and deploy
+
+The app is a static GitHub Pages site, and a static site cannot hold an
+API key: anything shipped to the browser is public. So the tutor is split
+in two. The frontend (`src/lib/tutor.ts`, `src/components/TutorPanel.tsx`)
+POSTs to a configurable endpoint, and `api/tutor.ts` is a ready-to-deploy
+serverless function that holds the provider key in its environment
+variables, validates and rate-limits requests, and enforces the hint
+ladder in its system prompt. With no endpoint configured, the panel still
+works and labels its built-in guidance honestly; the app never pretends
+an AI answered, and everything else works offline exactly as before.
+
+To turn the real AI on, follow `api/README.md`: deploy `api/tutor.ts` on
+Vercel, set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the hosting
+dashboard (never in code, never in chat), set `ALLOWED_ORIGIN` to the
+GitHub Pages origin, then build the app with `VITE_AI_ENDPOINT` set to the
+function URL. Cost at personal scale is pennies: a small model answering
+in roughly one to two thousand tokens per tap, a few dozen taps a day at
+most, is well under a dollar a month at current small-model prices (an
+estimate; check your provider's pricing). Privacy: your answer is sent to
+your endpoint, and from there to the model provider, only when you tap a
+tutor button. Progress and identity never leave the device.

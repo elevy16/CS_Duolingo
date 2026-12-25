@@ -841,3 +841,18 @@ body { background: #dbe4f0; }
 @media (min-width: 900px) {
   .menu-panel { left: 24px; right: auto; top: 84px; width: 340px; }
 }
+
+/* Connections, two-minute sheet, coding review, AI tutor */
+.connections { margin: 14px 0; display: grid; gap: 8px; }
+.connections-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.connections-label { font-weight: 700; font-size: 13px; color: var(--muted); min-width: 76px; }
+.connections-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.connection-chip { border: 2px solid var(--border); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.connection-chip.banked { border-color: #0aa06e; }
+.two-minute-entry { border: 2px solid var(--border); border-radius: 14px; padding: 12px 16px; margin: 10px 0; background: var(--surface); }
+.two-minute-title { font-weight: 800; font-size: 16px; text-align: left; }
+.chunk-row.coding-due { border-color: #c2187a; }
+.tutor-panel { border: 2px dashed var(--border); border-radius: 14px; padding: 12px 14px; margin: 14px 0; }
+.tutor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.tutor-answer { background: var(--soft); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.tutor-source { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

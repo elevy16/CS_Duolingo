@@ -19,6 +19,7 @@ import {
   searchGlossary,
 } from '../lib/learningModes';
 import { AnswerBox } from './AnswerBox';
+import { TutorPanel } from './TutorPanel';
 
 function useElapsed(running: boolean): number {
   const [seconds, setSeconds] = useState(0);
@@ -153,6 +154,13 @@ export function MockInterview({
             You checked {Object.values(rubric).filter(Boolean).length} of {MOCK_RUBRIC.length}.
             Tomorrow&apos;s mock rotates to a different problem, preferring topics you have banked.
           </p>
+          <TutorPanel
+            topicTitle={pattern.title}
+            prompt={pattern.prompt}
+            learnerAnswer={`Approach: ${approach}\n\nPseudocode:\n${code}`}
+            context={`Model solution:\n${pattern.model}\n${pattern.complexity}`}
+            attempted
+          />
           <button
             className="primary"
             onClick={() => onFinish(pattern.id, Object.values(rubric).filter(Boolean).length)}
@@ -449,6 +457,13 @@ export function FakeStudent({
           </p>
           <h4>Model answer</h4>
           <p className="lesson-text">{current.model}</p>
+          <TutorPanel
+            topicTitle={topic.title}
+            prompt={current.question}
+            learnerAnswer={answer}
+            context={current.model}
+            attempted
+          />
           <button
             className="primary"
             onClick={() => {

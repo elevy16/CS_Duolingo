@@ -4,7 +4,7 @@ import { chunkConcepts, gradeConcepts, relevantKeyPoints, keyPointsForConcepts }
 import { shuffleChoices, seededShuffle } from '../lib/shuffle';
 import { Diagram, type DiagramKind } from './Diagram';
 import { AnswerBox } from './AnswerBox';
-import { ASK_TUTOR_ENDPOINT } from '../config';
+import { TutorPanel } from './TutorPanel';
 
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
@@ -119,71 +119,14 @@ export function FreeTextCheck({
           )}
         </div>
       )}
-      <AskTutor topic={topic} chunk={chunk} />
-    </div>
-  );
-}
-
-function AskTutor({ topic, chunk }: { topic: Topic; chunk: Chunk }) {
-  const [open, setOpen] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  if (!open) {
-    return (
-      <button className="link-button" onClick={() => setOpen(true)}>
-        Ask a question about this chunk
-      </button>
-    );
-  }
-  if (!ASK_TUTOR_ENDPOINT) {
-    return (
-      <div className="tutor-note">
-        <p>
-          The standalone app has no tutor backend connected, so questions
-          cannot be answered here yet. The chunk text and key points above
-          are the full lesson. See the README roadmap for wiring up an
-          endpoint.
-        </p>
-        <button className="link-button" onClick={() => setOpen(false)}>
-          Close
-        </button>
-      </div>
-    );
-  }
-  async function ask() {
-    setBusy(true);
-    try {
-      const res = await fetch(ASK_TUTOR_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          topicTitle: topic.title,
-          chunkTitle: chunk.title,
-          question,
-        }),
-      });
-      const data = (await res.json()) as { answer?: string };
-      setAnswer(data.answer ?? 'No answer came back. Try again in a moment.');
-    } catch {
-      setAnswer('That request failed. Check your connection and try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="tutor-note">
-      <textarea
-        value={question}
-        onChange={(e) => setQuestion(e.target.value)}
-        placeholder={`Ask about “${chunk.title}”…`}
-        rows={2}
+      <TutorPanel
+        topicTitle={topic.title}
+        chunkTitle={chunk.title}
+        prompt={prompt}
+        learnerAnswer={answer}
+        context={keyPoints.join(' ')}
+        attempted={attempts > 0}
       />
-      <button className="secondary" disabled={busy || !question.trim()} onClick={ask}>
-        {busy ? 'Asking…' : 'Ask'}
-      </button>
-      {answer && <p className="lesson-text">{answer}</p>}
     </div>
   );
 }
@@ -203,7 +146,7 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
         <button className="primary" disabled={guess.trim().length < 2} onClick={() => setPredicted(true)}>
           Show me the lesson
         </button>
-        <AskTutor topic={topic} chunk={chunk} />
+        <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} prompt={chunk.predict} learnerAnswer={guess} context={chunk.body ?? undefined} />
       </div>
     );
   }
@@ -211,6 +154,7 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
     <div>
       {chunk.body && <Paragraphs text={chunk.body} />}
       {chunk.diagram && <Diagram kind={chunk.diagram as DiagramKind} />}
+      <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} context={chunk.body ?? undefined} />
       <hr />
       <h4>Quick check</h4>
       <FreeTextCheck

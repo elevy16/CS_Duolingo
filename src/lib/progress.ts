@@ -92,6 +92,7 @@ export function emptyProgress(): Progress {
     freezeMilestonesAwarded: 0,
     simulationDays: [],
     codingDone: {},
+    codingReviews: {},
     mockInterviewDone: {},
     mockInterviewDays: [],
     bossDays: [],
@@ -503,7 +504,75 @@ export function recordSimulation(prev: Progress, today = todayISO()): Progress {
 export function recordCoding(prev: Progress, patternId: string, today = todayISO()): Progress {
   const p: Progress = structuredClone(prev);
   p.codingDone = p.codingDone ?? {};
-  if (!p.codingDone[patternId]) { p.codingDone[patternId] = today; p.xp += 15; recordRound(p, today); }
+  p.codingReviews = p.codingReviews ?? {};
+  if (!p.codingDone[patternId]) {
+    p.codingDone[patternId] = today;
+    p.xp += 15;
+    recordRound(p, today);
+    // First completion starts the spaced-review clock, like banking a
+    // topic: writing two-sum once does not mean you can write it in January.
+    p.codingReviews[patternId] = {
+      due: addDays(today, 1),
+      intervalDays: 1,
+      ease: INITIAL_EASE,
+      timesReviewed: 0,
+      shaky: false,
+      lastDone: today,
+    };
+  }
+  return p;
+}
+
+/** Coding patterns due for spaced review, shakiest and oldest first. */
+export function dueCodingReviews(
+  p: Progress,
+  today = todayISO(),
+  cap = REVIEW_CAP,
+): { patternId: string; shaky: boolean; due: string }[] {
+  return Object.entries(p.codingReviews ?? {})
+    .filter(([, r]) => r.due <= today)
+    .map(([patternId, r]) => ({ patternId, shaky: r.shaky, due: r.due }))
+    .sort((a, b) => Number(b.shaky) - Number(a.shaky) || a.due.localeCompare(b.due))
+    .slice(0, cap);
+}
+
+/**
+ * Grade a coding-pattern review after re-writing the pseudocode and
+ * comparing with the model. Same adaptive logic as topic reviews: clean
+ * recall stretches by ease (capped weekly before the MFT), a shaky rewrite
+ * returns tomorrow. XP and the quest round land once per pattern per day,
+ * so reviews cannot be farmed.
+ */
+export function gradeCodingReview(
+  prev: Progress,
+  patternId: string,
+  passed: boolean,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  p.codingReviews = p.codingReviews ?? {};
+  const existing = p.codingReviews[patternId];
+  if (!existing) return recordCoding(p, patternId, today);
+  const firstToday = existing.lastDone !== today;
+  existing.timesReviewed += 1;
+  existing.lastDone = today;
+  if (passed) {
+    const overdue = existing.due < today;
+    const growth = existing.ease * (overdue ? 1.2 : 1);
+    existing.intervalDays = Math.min(
+      maxReviewInterval(today, p.mftDate),
+      Math.max(existing.intervalDays + 1, Math.round(existing.intervalDays * growth)),
+    );
+    existing.ease = Math.min(MAX_EASE, existing.ease + 0.15);
+    existing.shaky = false;
+    if (firstToday) p.xp += 10;
+  } else {
+    existing.intervalDays = 1;
+    existing.ease = Math.max(MIN_EASE, existing.ease - 0.3);
+    existing.shaky = true;
+  }
+  existing.due = addDays(today, existing.intervalDays);
+  if (firstToday) recordRound(p, today);
   return p;
 }
 
@@ -618,6 +687,22 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.freezeMilestonesAwarded = raw.freezeMilestonesAwarded ?? 0;
   migrated.simulationDays = raw.simulationDays ?? [];
   migrated.codingDone = raw.codingDone ?? {};
+  migrated.codingReviews = raw.codingReviews ?? {};
+  // Legacy progress: patterns done before spaced coding review existed
+  // enter the schedule due the day after they were first written, which
+  // for old completions honestly means due now.
+  for (const [patternId, doneDay] of Object.entries(migrated.codingDone)) {
+    if (!migrated.codingReviews[patternId] && isISODate(doneDay)) {
+      migrated.codingReviews[patternId] = {
+        due: addDays(doneDay, 1),
+        intervalDays: 1,
+        ease: INITIAL_EASE,
+        timesReviewed: 0,
+        shaky: false,
+        lastDone: doneDay,
+      };
+    }
+  }
   migrated.mockInterviewDone = raw.mockInterviewDone ?? {};
   migrated.mockInterviewDays = raw.mockInterviewDays ?? [];
   migrated.bossDays = raw.bossDays ?? [];

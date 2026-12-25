@@ -1,0 +1,306 @@
+/**
+ * AI tutor client.
+ *
+ * The app is a static GitHub Pages PWA with no backend, and it must stay
+ * fully playable without AI. So this module has two paths:
+ *
+ *   1. No endpoint configured (the default): return honest, built-in
+ *      guidance with `source: 'fallback'`. It never pretends an AI answered.
+ *   2. Endpoint configured: POST the request to a small serverless function
+ *      (see `api/tutor.ts` and `api/README.md`) that holds the provider API
+ *      key server-side. The key must never ship to the browser, so nothing
+ *      in this file reads or sends a key.
+ *
+ * Privacy: only the fields explicitly listed in {@link TutorRequest} are
+ * sent, and only when an endpoint is configured and the learner asks.
+ * Progress, identity, and anything else in the app never leave the device
+ * through this module.
+ */
+
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question';
+
+export interface TutorRequest {
+  mode: TutorMode;
+  topicTitle: string;
+  chunkTitle?: string;
+  /** The question or teach-back prompt the learner is working on. */
+  prompt?: string;
+  /** What the learner wrote or said. Required for real feedback. */
+  learnerAnswer?: string;
+  /** A free-form question, mainly for mode 'question'. */
+  question?: string;
+  /**
+   * Hint ladder position for mode 'hint':
+   * 1 = small nudge, 2 = bigger hint, 3 = full explanation, which is only
+   * appropriate after a genuine attempt.
+   */
+  hintLevel?: 1 | 2 | 3;
+  /** Lesson text the tutor may ground its answer in (story, recap, ...). */
+  context?: string;
+}
+
+export interface TutorResponse {
+  answer: string;
+  /** One follow-up question for the learner, when the tutor asks one. */
+  followUp?: string;
+  /** 'ai' only when a configured endpoint actually answered. */
+  source: 'ai' | 'fallback';
+}
+
+export interface AskTutorOptions {
+  /** Override the configured endpoint. Mainly for tests. */
+  endpoint?: string;
+  /** Override fetch. Mainly for tests. */
+  fetchFn?: typeof fetch;
+  /** Abort the request after this many milliseconds. Default 20 seconds. */
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 20_000;
+
+/**
+ * The configured tutor endpoint, or '' when none is configured.
+ *
+ * Read from the build-time `VITE_AI_ENDPOINT` environment variable. This is
+ * a public URL, not a secret: it points at the serverless function that
+ * holds the real API key. An explicit override wins, which keeps tests and
+ * any future settings screen simple.
+ */
+export function tutorEndpoint(override?: string): string {
+  if (typeof override === 'string') return override.trim();
+  try {
+    const env = import.meta.env as Record<string, unknown> | undefined;
+    const value = env?.VITE_AI_ENDPOINT;
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    // import.meta.env is unavailable in some non-Vite runtimes.
+    return '';
+  }
+}
+
+/** True when an AI tutor endpoint is configured. */
+export function isTutorConfigured(override?: string): boolean {
+  return tutorEndpoint(override).length > 0;
+}
+
+/**
+ * Whether the AI tutor was configured at build time. Prefer
+ * {@link isTutorConfigured} when an override might apply.
+ */
+export const AI_TUTOR_ENABLED: boolean = isTutorConfigured();
+
+function clean(value: string | undefined): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+/** The thing the learner is working on, named as specifically as we can. */
+function subjectOf(req: TutorRequest): string {
+  const chunk = clean(req.chunkTitle);
+  const topic = clean(req.topicTitle);
+  if (chunk && topic) return `“${chunk}” in ${topic}`;
+  if (chunk) return `“${chunk}”`;
+  if (topic) return topic;
+  return 'this chunk';
+}
+
+/** A bounded excerpt of lesson context, so fallback guidance can point at it. */
+function contextExcerpt(req: TutorRequest, maxChars = 1200): string {
+  const context = clean(req.context);
+  if (!context) return '';
+  return context.length > maxChars ? `${context.slice(0, maxChars)}…` : context;
+}
+
+/**
+ * Built-in guidance used when no AI tutor is available. It is deliberately
+ * honest about what it is, and it still walks the same hint ladder the AI
+ * tutor would: small hint, then bigger hint, then a full explanation only
+ * after a genuine attempt.
+ */
+function fallbackResponse(
+  req: TutorRequest,
+  reason: 'not-configured' | 'unreachable',
+): TutorResponse {
+  const opening =
+    reason === 'unreachable'
+      ? 'I could not reach the AI tutor just now, so here is built-in guidance instead of an AI answer.'
+      : 'The AI tutor is not connected right now, so here is built-in guidance instead of an AI answer.';
+  const subject = subjectOf(req);
+  const prompt = clean(req.prompt);
+  const question = clean(req.question);
+  const attempt = clean(req.learnerAnswer);
+  const excerpt = contextExcerpt(req);
+  const promptLine = prompt ? ` The prompt you are working on is: “${prompt}”` : '';
+
+  switch (req.mode) {
+    case 'hint': {
+      const level = req.hintLevel ?? 1;
+      if (level === 1) {
+        return {
+          source: 'fallback',
+          answer:
+            `${opening} Here is a small hint for ${subject}.${promptLine} ` +
+            'First, find the key term in the prompt, meaning the word or phrase the question is really about, and say its definition out loud in one plain sentence. ' +
+            'Then ask yourself what the prompt wants you to do with that term: define it, explain how it works, or give an example. ' +
+            'Write or say one sentence that starts with the definition, even if you are not sure it is right, because a rough first sentence is much easier to improve than a blank page.',
+          followUp: 'What is your one-sentence definition of the key term?',
+        };
+      }
+      if (level === 2) {
+        return {
+          source: 'fallback',
+          answer:
+            `${opening} Here is a bigger hint for ${subject}.${promptLine} ` +
+            'Break your answer into three parts, in this order: what the thing is, how it works step by step, and one concrete example of it. ' +
+            'Think back to the story or analogy in the lesson, because the story was chosen to mirror how the real thing behaves, so each part of the story usually maps to one part of your answer. ' +
+            'If one part feels blank, that blank is the exact thing to reread in the chunk before you try again, and noticing it is real progress, not failure.',
+          followUp: 'Which of the three parts — what it is, how it works, or an example — feels shakiest?',
+        };
+      }
+      // Level 3 is the full explanation, and it is earned by attempting first.
+      if (!attempt) {
+        return {
+          source: 'fallback',
+          answer:
+            `${opening} A full explanation works best after you have made a genuine attempt, because then you can see exactly where your thinking and the explanation differ. ` +
+            `So before reading any explanation of ${subject}, write or say your best try first, even if it is only two or three rough sentences.${promptLine} ` +
+            'Once your attempt exists, ask again and compare it part by part: the definition, the mechanism, and the example.',
+          followUp: 'What is your best attempt, in your own words?',
+        };
+      }
+      return {
+        source: 'fallback',
+        answer:
+          `${opening} You have made an attempt, so now compare it against the lesson material for ${subject} part by part: first the definition, then how it works, then the example. ` +
+          (excerpt
+            ? `Here is the lesson material to compare against:\n\n${excerpt}\n\n`
+            : 'Reread the chunk recap and check each part of your attempt against it. ') +
+          'Where your words match the material, you know that part. Where they differ or go vague, that is the specific gap to fix, so rewrite just that part in your own words rather than starting over.',
+        followUp: 'Which part of your attempt changed the most after comparing?',
+      };
+    }
+
+    case 'feedback': {
+      if (!attempt) {
+        return {
+          source: 'fallback',
+          answer:
+            `${opening} Feedback needs something to give feedback on, so make a genuine attempt first: say or write your explanation of ${subject} in your own words, without looking.${promptLine} ` +
+            'A rough attempt is fine and expected. Once it exists, you can compare it against the chunk and find the one gap worth fixing.',
+          followUp: 'What is your attempt, in your own words?',
+        };
+      }
+      return {
+        source: 'fallback',
+        answer:
+          `${opening} You made an attempt at ${subject}, and that attempt is the useful part, so now check it against three key points. ` +
+          'First, did you define the key term in plain words before using it? ' +
+          'Second, did you explain how it works, meaning the steps or cause and effect, and not just what it is called? ' +
+          'Third, did you give one concrete example? ' +
+          (excerpt
+            ? `Compare against the lesson material here:\n\n${excerpt}\n\n`
+            : 'Compare against the chunk recap to check each point. ') +
+          'Pick the weakest of the three points and rewrite only that part, because fixing one specific gap teaches more than redoing everything.',
+        followUp: 'Which key point — definition, how it works, or example — was weakest in your attempt?',
+      };
+    }
+
+    case 'explain-differently': {
+      return {
+        source: 'fallback',
+        answer:
+          `${opening} To get a different angle on ${subject}, reread the story at the start of the chunk and the recap at the end, and this time map the story onto the real thing piece by piece: each character or object in the story stands for something real, and each event in the story mirrors a step in how it works. ` +
+          (excerpt
+            ? `Here is the lesson material to reread with that mapping in mind:\n\n${excerpt}\n\n`
+            : '') +
+          'Then close the lesson and explain it out loud as if teaching a friend who has never heard the term, defining every new word before you use it. ' +
+          'The exact spot where you get stuck while teaching is the spot to reread, and it is usually one small piece, not the whole topic.',
+        followUp: 'Where exactly do you get stuck when you try to teach it out loud?',
+      };
+    }
+
+    case 'question':
+    default: {
+      return {
+        source: 'fallback',
+        answer:
+          `${opening} ` +
+          (question
+            ? `For your question about ${subject} — “${question}” — start by finding the key term inside it and defining that term in one plain sentence, because most confusion hides in one undefined word. `
+            : `For ${subject}, start by naming the key term you are unsure about and defining it in one plain sentence, because most confusion hides in one undefined word. `) +
+          'Then reread the part of the chunk that introduces that term, including its story or analogy, and try answering your question out loud in two or three sentences. ' +
+          'If it still does not click, the hint ladder is there: ask for a small hint first, then a bigger one, and a full explanation after you have attempted it.',
+        followUp: 'What is the key term in your question, defined in your own words?',
+      };
+    }
+  }
+}
+
+/**
+ * Build the exact JSON payload sent to the endpoint. Only whitelisted
+ * TutorRequest fields are included, and undefined fields are omitted, so a
+ * caller can never accidentally send extra app state.
+ */
+function buildPayload(req: TutorRequest): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    mode: req.mode,
+    topicTitle: req.topicTitle,
+  };
+  if (req.chunkTitle !== undefined) payload.chunkTitle = req.chunkTitle;
+  if (req.prompt !== undefined) payload.prompt = req.prompt;
+  if (req.learnerAnswer !== undefined) payload.learnerAnswer = req.learnerAnswer;
+  if (req.question !== undefined) payload.question = req.question;
+  if (req.hintLevel !== undefined) payload.hintLevel = req.hintLevel;
+  if (req.context !== undefined) payload.context = req.context;
+  return payload;
+}
+
+/**
+ * Ask the tutor. Always resolves: with no endpoint, or on any network,
+ * timeout, or malformed-response error, it resolves to honest fallback
+ * guidance instead of throwing, so the UI never has to handle a rejection
+ * just to keep the lesson going.
+ *
+ * The second argument is either an options object or, for convenience, a
+ * bare fetch function.
+ */
+export async function askTutor(
+  req: TutorRequest,
+  optionsOrFetch: AskTutorOptions | typeof fetch = {},
+): Promise<TutorResponse> {
+  const options: AskTutorOptions =
+    typeof optionsOrFetch === 'function' ? { fetchFn: optionsOrFetch } : optionsOrFetch;
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint) return fallbackResponse(req, 'not-configured');
+
+  const fetchFn = options.fetchFn ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(req)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return fallbackResponse(req, 'unreachable');
+
+    const data: unknown = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') return fallbackResponse(req, 'unreachable');
+    const { answer, followUp } = data as { answer?: unknown; followUp?: unknown };
+    if (typeof answer !== 'string' || !answer.trim()) {
+      return fallbackResponse(req, 'unreachable');
+    }
+    const response: TutorResponse = { answer: answer.trim(), source: 'ai' };
+    if (typeof followUp === 'string' && followUp.trim()) {
+      response.followUp = followUp.trim();
+    }
+    return response;
+  } catch {
+    // Network failure, timeout abort, or a fetch implementation error.
+    return fallbackResponse(req, 'unreachable');
+  } finally {
+    clearTimeout(timer);
+  }
+}
