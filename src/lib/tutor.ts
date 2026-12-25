@@ -18,7 +18,7 @@
  * through this module.
  */
 
-export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade';
+export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react';
 
 export interface TutorRequest {
   mode: TutorMode;
@@ -198,6 +198,11 @@ function fallbackResponse(
         answer: `${opening} Your answer was checked with the built-in concept check instead.`,
       };
     }
+    case 'predict-react': {
+      // No fake reaction: the caller treats fallback as "skip silently
+      // and just show the lesson".
+      return { source: 'fallback', answer: '' };
+    }
     case 'feedback': {
       if (!attempt) {
         return {
@@ -350,12 +355,21 @@ export function parseGrade(data: unknown): AiGrade | null {
   const raw = (data as { grade?: unknown }).grade;
   if (!raw || typeof raw !== 'object') return null;
   const g = raw as Record<string, unknown>;
-  if (g.verdict !== 'correct' && g.verdict !== 'partly' && g.verdict !== 'not-yet') return null;
+  const rawVerdict = typeof g.verdict === 'string'
+    ? g.verdict.trim().toLowerCase().replace(/[\s_]+/g, '-')
+    : '';
+  const verdict: GradeVerdict | null =
+    rawVerdict === 'correct' ? 'correct'
+    : rawVerdict.startsWith('part') ? 'partly'
+    : rawVerdict === 'not-yet' || rawVerdict === 'incorrect' || rawVerdict === 'wrong'
+      ? 'not-yet'
+      : null;
+  if (!verdict) return null;
   const gotRight = typeof g.gotRight === 'string' ? g.gotRight.trim() : '';
   const fix = typeof g.fix === 'string' ? g.fix.trim() : '';
   const modelAnswer = typeof g.modelAnswer === 'string' ? g.modelAnswer.trim() : '';
   if (!gotRight || !fix || !modelAnswer) return null;
-  return { verdict: g.verdict, gotRight, fix, modelAnswer };
+  return { verdict, gotRight, fix, modelAnswer };
 }
 
 /**
@@ -414,6 +428,71 @@ export async function gradeAnswer(
     return { grade, source: 'ai' };
   } catch {
     return { grade: null, source: 'fallback' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Predict-first reaction. The guess is NEVER graded: no verdict, no hearts,
+// no XP, no progress effect. The AI just acknowledges the specific guess
+// and teases the lesson contrast. Offline or unreachable means null, and
+// the caller silently shows the lesson with no reaction card and no fake
+// reaction text.
+// ---------------------------------------------------------------------------
+const predictCache = new Map<string, string>();
+
+export function predictCacheKey(req: TutorRequest): string {
+  return [req.topicTitle, req.chunkTitle ?? '', req.prompt ?? '',
+    (req.learnerAnswer ?? '').trim().toLowerCase()].join('\n');
+}
+
+/** Test hook: forget cached reactions. */
+export function clearPredictCache(): void { predictCache.clear(); }
+
+/** Validate a reaction: non-empty plain text, kept to a card-sized length. */
+export function parseReaction(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const answer = (data as { answer?: unknown }).answer;
+  if (typeof answer !== 'string') return null;
+  const text = answer.trim().replace(/\s+/g, ' ');
+  if (text.length < 10) return null;
+  return text.length > 600 ? `${text.slice(0, 597).trimEnd()}…` : text;
+}
+
+/**
+ * React to one predict-first guess. One call per distinct guess text:
+ * re-showing the same lesson reuses the cached reaction instead of
+ * billing again. Always resolves; null means show no reaction.
+ */
+export async function reactToPrediction(
+  req: Omit<TutorRequest, 'mode'>,
+  options: AskTutorOptions = {},
+): Promise<string | null> {
+  const full: TutorRequest = { ...req, mode: 'predict-react' };
+  if (!(req.learnerAnswer ?? '').trim()) return null;
+  const key = predictCacheKey(full);
+  const cached = predictCache.get(key);
+  if (cached) return cached;
+  const endpoint = tutorEndpoint(options.endpoint);
+  if (!endpoint) return null;
+  const fetchFn = options.fetchFn ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildPayload(full)),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const reaction = parseReaction(await res.json().catch(() => null));
+    if (!reaction) return null;
+    predictCache.set(key, reaction);
+    return reaction;
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }

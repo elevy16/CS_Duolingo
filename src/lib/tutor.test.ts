@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   askTutor,
   clearGradeCache,
+  clearPredictCache,
+  parseReaction,
+  reactToPrediction,
   DEFAULT_TUTOR_ENDPOINT,
   gradeAnswer,
   isTutorConfigured,
@@ -215,6 +218,8 @@ describe('AI individualized grading', () => {
     expect(parseGrade({ grade: { verdict: 'partly', gotRight: '', fix: 'y', modelAnswer: 'z' } })).toBeNull();
     expect(parseGrade({ answer: 'plain text' })).toBeNull();
     expect(parseGrade(null)).toBeNull();
+    expect(parseGrade({ grade: { verdict: 'not yet', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })?.verdict).toBe('not-yet');
+    expect(parseGrade({ grade: { verdict: 'Partially correct', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })?.verdict).toBe('partly');
   });
 
   it('maps verdicts to green honestly', () => {
@@ -249,5 +254,59 @@ describe('AI individualized grading', () => {
     expect((await gradeAnswer({ ...gradeReq, learnerAnswer: 'different answer here' },
       { endpoint: ENDPOINT, fetchFn: bad })).grade).toBeNull();
     expect((await gradeAnswer(gradeReq, { endpoint: '' })).source).toBe('fallback');
+  });
+});
+
+describe('predict-first reaction (never graded)', () => {
+  const predictReq = {
+    topicTitle: 'Arrays, Hash Maps, and Hash Sets',
+    chunkTitle: 'Why the lookup stays fast',
+    prompt: 'Before reading: if a phone book doubled in size, would finding a name by flipping page by page take about the same time, or about twice as long?',
+    learnerAnswer: 'It would take twice as long.',
+    context: 'Hash lookup stays fast because the key computes the location.',
+  };
+  const reaction = 'Right, flipping page by page would take about twice as long, because you might have to check twice as many pages. Now watch for the twist: a hash map skips the flipping entirely.';
+
+  it('parses a reaction and rejects empty or malformed payloads', () => {
+    expect(parseReaction({ answer: reaction })).toBe(reaction);
+    expect(parseReaction({ answer: '  ' })).toBeNull();
+    expect(parseReaction({ answer: 'ok' })).toBeNull();
+    expect(parseReaction({ grade: { verdict: 'correct' } })).toBeNull();
+    expect(parseReaction(null)).toBeNull();
+    const long = parseReaction({ answer: 'word '.repeat(300) });
+    expect(long!.length).toBeLessThanOrEqual(601);
+  });
+
+  it('reacts via endpoint in predict-react mode and caches per guess', async () => {
+    clearPredictCache();
+    const fetchFn = vi.fn<typeof fetch>(async () => jsonResponse({ answer: reaction }));
+    const first = await reactToPrediction(predictReq, { endpoint: ENDPOINT, fetchFn });
+    expect(first).toBe(reaction);
+    const sent = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
+    expect(sent.mode).toBe('predict-react');
+    expect(sent.learnerAnswer).toBe(predictReq.learnerAnswer);
+    const second = await reactToPrediction(predictReq, { endpoint: ENDPOINT, fetchFn });
+    expect(second).toBe(reaction);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('silently returns null offline, unconfigured, malformed, or no guess — no fake reaction', async () => {
+    clearPredictCache();
+    const down = vi.fn<typeof fetch>(async () => { throw new Error('down'); });
+    expect(await reactToPrediction(predictReq, { endpoint: ENDPOINT, fetchFn: down })).toBeNull();
+    expect(await reactToPrediction(predictReq, { endpoint: '' })).toBeNull();
+    const bad = vi.fn<typeof fetch>(async () => jsonResponse({ answer: '' }));
+    expect(await reactToPrediction({ ...predictReq, learnerAnswer: 'same time' },
+      { endpoint: ENDPOINT, fetchFn: bad })).toBeNull();
+    const never = vi.fn<typeof fetch>(async () => jsonResponse({ answer: reaction }));
+    expect(await reactToPrediction({ ...predictReq, learnerAnswer: '  ' },
+      { endpoint: ENDPOINT, fetchFn: never })).toBeNull();
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it('askTutor fallback for predict-react is empty, never a pretend reaction', async () => {
+    const res = await askTutor({ ...predictReq, mode: 'predict-react' }, { endpoint: '' });
+    expect(res.source).toBe('fallback');
+    expect(res.answer).toBe('');
   });
 });

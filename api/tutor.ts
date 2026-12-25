@@ -43,7 +43,7 @@ interface TutorApiResponse {
 // Avoids needing @types/node just to read environment variables.
 declare const process: { env: Record<string, string | undefined> };
 
-type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade';
+type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react';
 type GradeVerdict = 'correct' | 'partly' | 'not-yet';
 interface GradeResult { verdict: GradeVerdict; gotRight: string; fix: string; modelAnswer: string; }
 
@@ -59,7 +59,7 @@ interface ValidatedRequest {
   concepts?: string[];
 }
 
-const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade'];
+const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react'];
 const MAX_TITLE_CHARS = 200;
 const MAX_TEXT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 700;
@@ -221,6 +221,14 @@ function systemPrompt(req: ValidatedRequest): string {
       'modelAnswer: a short model answer to the prompt in two or three full sentences, in plain tutor voice, defining terms before using them. This is shown after grading as the perfect short version.',
       'Be encouraging and specific, never generic praise. Speech-to-text may garble terms; grade the idea, not spelling or transcription errors.',
     );
+  } else if (req.mode === 'predict-react') {
+    lines.push(
+      'The learner just made a predict-first guess before reading the lesson. React to that specific guess in one or two full sentences, no more.',
+      'Acknowledge what they actually guessed, quoting or closely paraphrasing their words, and say plainly whether it is right, close, or whether a twist is coming in the lesson.',
+      'Tease the contrast the lesson is about to draw, so they read it looking for the resolution. Do not teach the whole lesson, do not define the new terms yet, and do not give the full explanation.',
+      'This guess is never graded. Never mention scores, verdicts, correctness marks, hearts, or XP, and never sound like a judge: a wrong guess is a good guess here, because it gives the lesson something to resolve.',
+      'Speech-to-text may garble terms; react to the idea, not spelling or transcription errors.',
+    );
   } else if (req.mode === 'feedback') {
     lines.push(
       'The learner gave a teach-back, mock-interview, or teach-the-student answer and wants feedback on it.',
@@ -252,7 +260,11 @@ function userPrompt(req: ValidatedRequest): string {
   if (req.prompt) parts.push(`Prompt the learner is working on:\n${req.prompt}`);
   if (req.concepts?.length) parts.push(`Concepts this prompt tests:\n${req.concepts.join(', ')}`);
   if (req.question) parts.push(`Learner's question:\n${req.question}`);
-  if (req.learnerAnswer) parts.push(`Learner's attempt:\n${req.learnerAnswer}`);
+  if (req.learnerAnswer) {
+    parts.push(req.mode === 'predict-react'
+      ? `Learner's predict-first guess (never graded):\n${req.learnerAnswer}`
+      : `Learner's attempt:\n${req.learnerAnswer}`);
+  }
   if (req.mode === 'hint') parts.push(`Hint level requested: ${req.hintLevel ?? 1} of 3.`);
   return parts.join('\n\n');
 }
@@ -265,6 +277,9 @@ function userPrompt(req: ValidatedRequest): string {
 function attemptGate(req: ValidatedRequest): string | null {
   const hasAttempt = (req.learnerAnswer ?? '').trim().length > 0;
   if (hasAttempt) return null;
+  if (req.mode === 'predict-react') {
+    return 'No guess yet, and that is fine: take a genuine guess first, even a wrong one, and the lesson will have something to resolve.';
+  }
   if (req.mode === 'grade') {
     return 'I need your answer first before I can grade it. Say or write it in your own words, even roughly, and then I will tell you what is right, what to fix, and show a short model answer.';
   }
@@ -282,6 +297,7 @@ function attemptGate(req: ValidatedRequest): string | null {
 // to the provider for this request and is never logged.
 // ---------------------------------------------------------------------------
 async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<string> {
+  const maxTokens = req.mode === 'predict-react' ? 200 : MAX_OUTPUT_TOKENS;
   // Verify the current model name in the Anthropic dashboard; override with
   // ANTHROPIC_MODEL if this default is ever retired.
   const model = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
@@ -297,7 +313,7 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
       },
       body: JSON.stringify({
         model,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: maxTokens,
         system: systemPrompt(req),
         messages: [{ role: 'user', content: userPrompt(req) }],
       }),
@@ -320,6 +336,7 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
 }
 
 async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string> {
+  const maxTokens = req.mode === 'predict-react' ? 200 : MAX_OUTPUT_TOKENS;
   const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -332,7 +349,7 @@ async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string
       },
       body: JSON.stringify({
         model,
-        max_tokens: MAX_OUTPUT_TOKENS,
+        max_tokens: maxTokens,
         messages: [
           { role: 'system', content: systemPrompt(req) },
           { role: 'user', content: userPrompt(req) },
@@ -358,8 +375,16 @@ function parseGrade(text: string): GradeResult | null {
   if (start < 0 || end <= start) return null;
   try {
     const data = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
-    const verdict = data.verdict;
-    if (verdict !== 'correct' && verdict !== 'partly' && verdict !== 'not-yet') return null;
+    const rawVerdict = typeof data.verdict === 'string'
+      ? data.verdict.trim().toLowerCase().replace(/[\s_]+/g, '-')
+      : '';
+    const verdict: GradeVerdict | null =
+      rawVerdict === 'correct' ? 'correct'
+      : rawVerdict.startsWith('part') ? 'partly'
+      : rawVerdict === 'not-yet' || rawVerdict === 'incorrect' || rawVerdict === 'wrong'
+        ? 'not-yet'
+        : null;
+    if (!verdict) return null;
     const gotRight = typeof data.gotRight === 'string' ? data.gotRight.trim() : '';
     const fix = typeof data.fix === 'string' ? data.fix.trim() : '';
     const modelAnswer = typeof data.modelAnswer === 'string' ? data.modelAnswer.trim() : '';
@@ -398,7 +423,7 @@ export default async function handler(
   if (!validated) {
     res.status(400).json({
       error:
-        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, or grade), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
+        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, or predict-react), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
     });
     return;
   }
