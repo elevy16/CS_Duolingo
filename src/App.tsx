@@ -302,12 +302,11 @@ export default function App() {
     ) {
       fireConfetti();
     }
+    // No banner for an ordinary chunk: the green row and count already say it.
     setCelebration(
-      wasDone
-        ? 'Reviewed. Your green segment stays green.'
-        : chunk.kind === 'teachback'
-          ? `Topic banked. ${topic.short} joins your spaced-review queue tomorrow.`
-          : 'Segment green. That chunk is genuinely done.',
+      !wasDone && chunk.kind === 'teachback'
+        ? `Topic banked. ${topic.short} joins your spaced-review queue tomorrow.`
+        : '',
     );
     setView({ name: 'topic', topicId: topic.id });
   }
@@ -501,7 +500,7 @@ export default function App() {
           <h3>Chunks</h3>
           <span className="hint">{topic.chunks.filter((c) => done[c.id]).length} of {topic.chunks.length} done</span>
         </div>
-        <p className="hint">Green means you actually did that chunk. Tap any chunk to play or reread it.</p>
+        <p className="hint">Tap any chunk to play or reread it.</p>
         <div className="chunk-list">
           {topic.chunks.map((chunk) => (
             <button
