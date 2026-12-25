@@ -237,6 +237,14 @@ describe('AI individualized grading', () => {
     expect(tutorApiSource).toContain('Analogies belong in lessons, hints, and explain-differently, not here');
   });
 
+  it('forces structured grade output so twist grades parse reliably', () => {
+    // Raw-JSON grade replies failed parsing consistently for
+    // mock-interview twist answers, even with corrective retries.
+    expect(tutorApiSource).toContain("name: 'submit_grade'");
+    expect(tutorApiSource).toContain("tool_choice: { type: 'tool', name: 'submit_grade' }");
+    expect(tutorApiSource).toContain("enum: ['correct', 'partly', 'not-yet']");
+  });
+
   it('maps verdicts to green honestly', () => {
     expect(verdictPasses('correct', false)).toBe(true);
     expect(verdictPasses('partly', true)).toBe(true);

@@ -420,10 +420,30 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
         max_tokens: maxTokens,
         system: systemPrompt(req),
         messages: [{ role: 'user', content: userPrompt(req) }],
-        // Plan proposals must be machine-readable. Forcing a tool call
-        // with a schema is far more reliable than asking a small model
-        // for raw JSON in prose, which it often truncates or mangles.
-        ...(req.mode === 'plan-personalize'
+        // Plan proposals and grades must be machine-readable. Forcing a
+        // tool call with a schema is far more reliable than asking a
+        // small model for raw JSON in prose, which it often truncates
+        // or mangles (mock-interview twist grades failed this way
+        // consistently, even with corrective retries).
+        ...(req.mode === 'grade'
+          ? {
+              tools: [{
+                name: 'submit_grade',
+                description: 'Submit the individualized grade for the learner answer.',
+                input_schema: {
+                  type: 'object',
+                  properties: {
+                    verdict: { type: 'string', enum: ['correct', 'partly', 'not-yet'] },
+                    gotRight: { type: 'string' },
+                    fix: { type: 'string' },
+                    modelAnswer: { type: 'string' },
+                  },
+                  required: ['verdict', 'gotRight', 'fix', 'modelAnswer'],
+                },
+              }],
+              tool_choice: { type: 'tool', name: 'submit_grade' },
+            }
+          : req.mode === 'plan-personalize'
           ? {
               tools: [{
                 name: 'propose_plan',
@@ -495,6 +515,11 @@ async function callOpenAI(req: ValidatedRequest, apiKey: string): Promise<string
           { role: 'system', content: systemPrompt(req) },
           { role: 'user', content: userPrompt(req) },
         ],
+        // Grades and plans are parsed as JSON; ask for JSON mode so the
+        // shape survives, mirroring the Anthropic tool schema above.
+        ...(req.mode === 'grade' || req.mode === 'plan-personalize'
+          ? { response_format: { type: 'json_object' } }
+          : {}),
       }),
       signal: controller.signal,
     });
