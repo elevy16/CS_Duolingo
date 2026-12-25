@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { askTutor, isTutorConfigured, tutorEndpoint, type TutorRequest } from './tutor';
+import {
+  askTutor,
+  DEFAULT_TUTOR_ENDPOINT,
+  isTutorConfigured,
+  tutorEndpoint,
+  type TutorRequest,
+} from './tutor';
 
 const ENDPOINT = 'https://example.vercel.app/api/tutor';
 
@@ -24,6 +30,12 @@ describe('tutor configuration', () => {
     expect(tutorEndpoint('  ')).toBe('');
     expect(isTutorConfigured('')).toBe(false);
     expect(isTutorConfigured(ENDPOINT)).toBe(true);
+  });
+
+  it('defaults to the deployed tutor endpoint (a public URL, not a secret)', () => {
+    expect(DEFAULT_TUTOR_ENDPOINT).toBe('https://cs-duolingo.vercel.app/api/tutor');
+    expect(tutorEndpoint()).toBe(DEFAULT_TUTOR_ENDPOINT);
+    expect(isTutorConfigured()).toBe(true);
   });
 });
 

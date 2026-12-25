@@ -50,7 +50,7 @@ an API key from Anthropic or OpenAI.
      browser. (The code defaults to `*` if unset, which is fine for a
      first test but should not be the final state.)
    - Optional: `ANTHROPIC_MODEL` or `OPENAI_MODEL` to override the model.
-     The defaults are `claude-3-5-haiku-latest` and `gpt-4o-mini`.
+     The defaults are `claude-haiku-5-5` (Claude Haiku 5.5, Anthropic's current fast model; Haiku 3.5 is retired) and `gpt-4o-mini`.
      **Verify the current model name** in the provider's dashboard/docs
      before relying on the default, since providers retire model names.
 4. Deploy (or redeploy, if you added the variables after the first deploy —
@@ -58,21 +58,20 @@ an API key from Anthropic or OpenAI.
    set). Note your function URL; it looks like
    `https://<your-project>.vercel.app/api/tutor`.
 5. Point the app at it. The endpoint URL is public information, not a
-   secret, and the client reads it at build time from `VITE_AI_ENDPOINT`:
-   - Locally: `VITE_AI_ENDPOINT=https://<your-project>.vercel.app/api/tutor npm run dev`
-   - On GitHub Pages: add `VITE_AI_ENDPOINT` with that URL to the `env:`
-     of the build step in `.github/workflows/deploy.yml` (next to
-     `VITE_BASE`), or store it as a GitHub Actions repository variable and
-     reference it there. Then push / re-run the workflow so the app
-     rebuilds with the endpoint baked in.
+   secret. The deployed function for this app lives at
+   `https://cs-duolingo.vercel.app/api/tutor`, and that URL is baked into
+   the client as the default endpoint (`DEFAULT_TUTOR_ENDPOINT` in
+   `src/lib/tutor.ts`), so the GitHub Pages build works with no workflow
+   changes. To point at a different deployment, build with
+   `VITE_AI_ENDPOINT=https://<your-project>.vercel.app/api/tutor`, which
+   overrides the default; set it to an empty string to disable the AI
+   tutor and use built-in guidance only.
 6. Also set a spend limit in the provider's dashboard (Anthropic and
    OpenAI both offer monthly limits). That is the real backstop; the
    in-function rate limit below is only a speed bump.
 
-> Note: `src/config.ts` also has an `ASK_TUTOR_ENDPOINT` constant from an
-> earlier design. The tutor client in `src/lib/tutor.ts` reads
-> `VITE_AI_ENDPOINT` instead. Wiring the UI buttons to `askTutor(...)` is a
-> separate step; these files alone do not change what the app shows.
+> Note: `src/config.ts` re-exports the same resolved endpoint as
+> `ASK_TUTOR_ENDPOINT`; `src/lib/tutor.ts` is the source of truth.
 
 ## Testing it with curl
 

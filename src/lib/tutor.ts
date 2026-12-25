@@ -4,9 +4,10 @@
  * The app is a static GitHub Pages PWA with no backend, and it must stay
  * fully playable without AI. So this module has two paths:
  *
- *   1. No endpoint configured (the default): return honest, built-in
+ *   1. Endpoint unreachable or disabled: return honest, built-in
  *      guidance with `source: 'fallback'`. It never pretends an AI answered.
- *   2. Endpoint configured: POST the request to a small serverless function
+ *   2. Endpoint configured (the deployed function is the default): POST
+ *      the request to a small serverless function
  *      (see `api/tutor.ts` and `api/README.md`) that holds the provider API
  *      key server-side. The key must never ship to the browser, so nothing
  *      in this file reads or sends a key.
@@ -59,23 +60,33 @@ export interface AskTutorOptions {
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 /**
- * The configured tutor endpoint, or '' when none is configured.
+ * The deployed tutor function for this app. This is a public URL, not a
+ * secret: the provider API key lives only in that function's environment
+ * variables on Vercel. Baking the default in means the GitHub Pages build
+ * reaches the real AI tutor with no workflow or build-time configuration.
+ * `VITE_AI_ENDPOINT` overrides it (set it empty to disable the AI tutor).
+ */
+export const DEFAULT_TUTOR_ENDPOINT = 'https://cs-duolingo.vercel.app/api/tutor';
+
+/**
+ * The configured tutor endpoint.
  *
- * Read from the build-time `VITE_AI_ENDPOINT` environment variable. This is
- * a public URL, not a secret: it points at the serverless function that
- * holds the real API key. An explicit override wins, which keeps tests and
- * any future settings screen simple.
+ * Resolution order: an explicit override argument (tests, settings), then
+ * the build-time `VITE_AI_ENDPOINT` environment variable (an empty string
+ * disables the AI tutor), then {@link DEFAULT_TUTOR_ENDPOINT}, the deployed
+ * function for this app. The endpoint is a public URL, not a secret: it
+ * points at the serverless function that holds the real API key.
  */
 export function tutorEndpoint(override?: string): string {
   if (typeof override === 'string') return override.trim();
   try {
     const env = import.meta.env as Record<string, unknown> | undefined;
     const value = env?.VITE_AI_ENDPOINT;
-    return typeof value === 'string' ? value.trim() : '';
+    if (typeof value === 'string') return value.trim();
   } catch {
     // import.meta.env is unavailable in some non-Vite runtimes.
-    return '';
   }
+  return DEFAULT_TUTOR_ENDPOINT;
 }
 
 /** True when an AI tutor endpoint is configured. */

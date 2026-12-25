@@ -219,11 +219,14 @@ ladder in its system prompt. With no endpoint configured, the panel still
 works and labels its built-in guidance honestly; the app never pretends
 an AI answered, and everything else works offline exactly as before.
 
-To turn the real AI on, follow `api/README.md`: deploy `api/tutor.ts` on
-Vercel, set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the hosting
-dashboard (never in code, never in chat), set `ALLOWED_ORIGIN` to the
-GitHub Pages origin, then build the app with `VITE_AI_ENDPOINT` set to the
-function URL. Cost at personal scale is pennies: a small model answering
+The real AI is on: `api/tutor.ts` is deployed on Vercel at
+`https://cs-duolingo.vercel.app/api/tutor` (default model
+`claude-haiku-5-5`), with the provider key held only in Vercel's
+environment variables (never in code, never in chat) and `ALLOWED_ORIGIN`
+set to the GitHub Pages origin. That public endpoint URL is the client's
+default, so the Pages build needs no extra configuration; building with
+`VITE_AI_ENDPOINT` set overrides it. See `api/README.md` to deploy your
+own copy. Cost at personal scale is pennies: a small model answering
 in roughly one to two thousand tokens per tap, a few dozen taps a day at
 most, is well under a dollar a month at current small-model prices (an
 estimate; check your provider's pricing). Privacy: your answer is sent to

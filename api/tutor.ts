@@ -259,7 +259,7 @@ function attemptGate(req: ValidatedRequest): string | null {
 async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<string> {
   // Verify the current model name in the Anthropic dashboard; override with
   // ANTHROPIC_MODEL if this default is ever retired.
-  const model = process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest';
+  const model = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   try {
