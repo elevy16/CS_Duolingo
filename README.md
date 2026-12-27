@@ -111,8 +111,13 @@ actually open every day.
   sized by that day's planned chunks with the count inside, so light
   days are pebbles and heavy days are glowing boulders. Past days are
   green with a check, today pulses under a little character with a
-  Today bubble, future days stay muted, and a phase banner heads each
-  stretch with its dates and daily count. Briefcase, finish-flag, and
+  Today bubble, future days stay muted, and a slim date-forward pill
+  heads each stretch with its dates and daily count, deliberately
+  unlike the level headers on the topic path. Side notations project
+  cumulative planned chunks against each level's remaining work, so
+  the map says where a level finishes, where you will be by the
+  interview, and whether every level is done at the finish flag.
+  Briefcase, finish-flag, and
   trophy landmarks are the biggest nodes, with tiny date pills, and
   trees and stars decorate the bends. A plan that falls short shows
   cracked amber gap nodes before the finish flag, scaled to the

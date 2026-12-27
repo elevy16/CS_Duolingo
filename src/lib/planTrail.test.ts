@@ -210,3 +210,67 @@ describe('proportional gap and curved trail', () => {
     expect(trailLinkPath(points, 1)).toContain('55 78');
   });
 });
+
+describe('saga level markers', () => {
+  const phases = [
+    { label: 'Light until final', start: '2026-12-26', end: '2026-12-28', chunksPerDay: 4, focus: 'light' as const },
+    { label: 'Heavy before interview', start: '2026-12-29', end: '2027-01-03', chunksPerDay: 35, focus: 'interview' as const },
+    { label: 'Interview day', start: '2027-01-04', end: '2027-01-04', chunksPerDay: 5, focus: 'interview' as const },
+    { label: 'Heavy until the MFT', start: '2027-01-05', end: '2027-01-11', chunksPerDay: 35, focus: 'mft' as const },
+  ];
+  const levels = [
+    { label: 'Level 1', title: 'Core Structures', remainingChunks: 60 },
+    { label: 'Level 2', title: 'Algorithms That Come Up', remainingChunks: 64 },
+    { label: 'Level 3', title: 'Patterns in Practice', remainingChunks: 56 },
+    { label: 'Level 4', title: 'Talking Like an Engineer', remainingChunks: 67 },
+    { label: 'Level 5', title: 'Systems You Will Be Asked About', remainingChunks: 103 },
+    { label: 'MFT-only', title: 'the rest of the ETS map', remainingChunks: 115 },
+  ];
+
+  it('projects level crossings from cumulative planned chunks', () => {
+    const trail = buildPlanTrail({ ...base, phases, plannedChunks: 472, remainingChunks: 465 });
+    const saga = buildSagaLayout(trail, '2026-12-26', levels);
+    const texts = saga.levelMarkers.map((m) => m.text);
+    // 12 light + 35/day: Level 1 (60) falls Dec 30, Level 2 (124) Jan 1,
+    // Level 3 (180) Jan 3, so by the Jan 4 interview she is into Level 4.
+    expect(texts).toContain('Level 1 done · Level 2 starts');
+    expect(texts).toContain('Level 2 done · Level 3 starts');
+    expect(texts.some((t) => t.startsWith('By interview: into Level 4'))).toBe(true);
+    // 472 planned against 465 remaining: flag says all levels done.
+    expect(texts.some((t) => t.includes('At the flag: all levels done'))).toBe(true);
+    // Markers sit on the side opposite their node.
+    for (const marker of saga.levelMarkers) {
+      const node = saga.nodes.find((n) => n.id === marker.nodeId)!;
+      expect(marker.y).toBe(node.y);
+      if (node.xPct > 50) expect(marker.side).toBe('left');
+      if (node.xPct < 50) expect(marker.side).toBe('right');
+    }
+    // One notation per node, never stacked duplicates.
+    expect(new Set(saga.levelMarkers.map((m) => m.nodeId)).size)
+      .toBe(saga.levelMarkers.length);
+  });
+
+  it('a short plan honestly says how far it gets and the shortfall', () => {
+    const trail = buildPlanTrail({
+      ...base,
+      phases: phases.map((p) => ({ ...p, chunksPerDay: p.chunksPerDay === 35 ? 20 : p.chunksPerDay })),
+      plannedChunks: 277,
+      remainingChunks: 465,
+    });
+    const saga = buildSagaLayout(trail, '2026-12-26', levels);
+    const finish = saga.levelMarkers.find((m) => m.kind === 'finish');
+    expect(finish?.text).toContain('At the flag: into Level 5');
+    expect(finish?.text).toContain('188 short');
+    const interview = saga.levelMarkers.find((m) => m.kind === 'interview');
+    expect(interview?.text).toContain('By interview: into Level 3');
+  });
+
+  it('no level groups means no markers; banners stay slim in layout', () => {
+    const trail = buildPlanTrail({ ...base, phases, plannedChunks: 472, remainingChunks: 465 });
+    const saga = buildSagaLayout(trail, '2026-12-26');
+    expect(saga.levelMarkers).toEqual([]);
+    // Banner to first node gap is the slim pill height, not the old
+    // big level-header block.
+    expect(saga.nodes[0].y - saga.banners[0].y).toBeLessThan(120);
+  });
+});

@@ -200,7 +200,18 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('saga-check');
     expect(appSource).toContain('saga-count-badge');
     expect(appSource).toContain('saga-date-pill');
-    expect(appSource).toContain('Bigger node, more chunks that day. Green is done.');
+    expect(appSource).toContain('Side notes');
+    expect(appSource).toContain('saga-level-marker');
+    expect(appSource).toContain('levelGroups');
+    expect(styles).toContain('.saga-level-marker');
+    expect(styles).toContain('.marker-interview');
+    expect(styles).toContain('.marker-finish');
+    // Phase banners are slim date-forward pills, not level headers:
+    // date first in the markup, pill radius and accent edge in CSS.
+    expect(appSource.indexOf('shortDate(banner.start)'))
+      .toBeLessThan(appSource.indexOf('{banner.label}'));
+    expect(styles).toMatch(/\.saga-banner \{[^}]*border-radius: 999px;/);
+    expect(styles).toContain('border-left: 6px solid var(--banner-accent)');
     expect(appSource).not.toContain('snake-path');
     expect(appSource).not.toContain('trail-stone');
     expect(styles).toContain('.saga-node.node-kind-gap');

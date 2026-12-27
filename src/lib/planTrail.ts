@@ -327,7 +327,35 @@ export interface SagaBanner {
 export interface SagaLayout {
   nodes: SagaNode[];
   banners: SagaBanner[];
+  levelMarkers: SagaLevelMarker[];
   height: number;
+}
+
+/**
+ * One stretch of the learning path, in study order, with the chunks
+ * still remaining in it. The saga map projects cumulative planned
+ * chunks against these thresholds, so side notations can say which
+ * level the learner reaches, and where they will be by the interview
+ * and at the finish flag. Honest projection, not decoration: it uses
+ * the plan's own daily counts and each level's actual remaining work.
+ */
+export interface SagaLevelGroup {
+  /** Short name, e.g. "Level 1" or "MFT-only". */
+  label: string;
+  /** What the level covers, e.g. "Core Structures". */
+  title: string;
+  remainingChunks: number;
+}
+
+export interface SagaLevelMarker {
+  key: string;
+  kind: 'level' | 'interview' | 'finish';
+  text: string;
+  /** Center y in px, aligned with its node. */
+  y: number;
+  /** Which side of the trail the notation sits on. */
+  side: 'left' | 'right';
+  nodeId: string;
 }
 
 /** Left-right swing of the trail, as x percentages, repeating. */
@@ -339,10 +367,51 @@ const SAGA_WAVE = [50, 63, 71, 63, 50, 37, 29, 37];
  * above for its character and bubble, landmarks get room below for
  * their date pill, and trees and stars sit in the empty bends.
  */
-export function buildSagaLayout(trail: PlanTrail, today: string): SagaLayout {
+export function buildSagaLayout(
+  trail: PlanTrail,
+  today: string,
+  levelGroups: SagaLevelGroup[] = [],
+  doneToday = 0,
+): SagaLayout {
   const stones = buildTrailStones(trail, today);
   const nodes: SagaNode[] = [];
   const banners: SagaBanner[] = [];
+  const levelMarkers: SagaLevelMarker[] = [];
+  // Level projection: cumulative planned new chunks from today onward
+  // (today's already-done chunks are not counted twice) against each
+  // level's remaining-chunk threshold, in study order.
+  const levelThresholds: number[] = [];
+  let levelTotal = 0;
+  for (const group of levelGroups) {
+    levelTotal += Math.max(0, group.remainingChunks);
+    levelThresholds.push(levelTotal);
+  }
+  const plannedThrough = (date: string, inclusive: boolean): number => {
+    if (date < today) return 0;
+    const last = inclusive ? date : addDaysISO(date, -1);
+    if (last < today) return 0;
+    let planned = 0;
+    for (let day = today; day <= last; day = addDaysISO(day, 1)) {
+      const segment = trail.segments.find(
+        (seg) => seg.kind === 'phase' && day >= seg.start && day <= seg.end,
+      );
+      planned += segment?.chunksPerDay ?? 0;
+    }
+    return Math.max(0, planned - doneToday);
+  };
+  const describeLevel = (cumulative: number, prefix: string): string => {
+    if (levelTotal === 0 || cumulative >= levelTotal) {
+      return `${prefix}: all levels done`;
+    }
+    const index = levelThresholds.findIndex((thr) => cumulative < thr);
+    const group = levelGroups[index];
+    const previous = index > 0 ? levelGroups[index - 1] : null;
+    if (previous && cumulative === levelThresholds[index - 1] && cumulative > 0) {
+      return `${prefix}: through ${previous.label} · ${previous.title}`;
+    }
+    if (cumulative === 0) return `${prefix}: in ${group.label} · ${group.title}`;
+    return `${prefix}: into ${group.label} · ${group.title}`;
+  };
   let cursor = 10;
   let previousSegmentKey: string | null = null;
   stones.forEach((stone, index) => {
@@ -357,7 +426,8 @@ export function buildSagaLayout(trail: PlanTrail, today: string): SagaLayout {
         kind: stone.kind,
         y: cursor,
       });
-      cursor += 64;
+      // Slim date-forward banner: a time marker, not a level header.
+      cursor += 44;
       previousSegmentKey = stone.segmentKey;
     }
     // Room for the character and Today bubble standing on the node.
@@ -383,8 +453,57 @@ export function buildSagaLayout(trail: PlanTrail, today: string): SagaLayout {
         : null,
       decorationXPct: xPct > 50 ? 13 : xPct < 50 ? 87 : (index % 2 === 0 ? 13 : 87),
     });
+    if (levelGroups.length > 0 && stone.state !== 'past' && stone.kind !== 'gap') {
+      const before = plannedThrough(stone.date, false);
+      const after = plannedThrough(stone.date, true);
+      const side: 'left' | 'right' = xPct > 50 ? 'left' : xPct < 50 ? 'right'
+        : (index % 2 === 0 ? 'left' : 'right');
+      const texts: { kind: SagaLevelMarker['kind']; text: string }[] = [];
+      const crossed = levelThresholds
+        .map((thr, i) => ({ thr, i }))
+        .filter(({ thr }) => thr > 0 && before < thr && thr <= after);
+      if (crossed.length > 0) {
+        const lastCrossed = crossed[crossed.length - 1].i;
+        const next = levelGroups[lastCrossed + 1];
+        const doneLabel = crossed.length === 1
+          ? `${levelGroups[crossed[0].i].label} done`
+          : `${levelGroups[crossed[0].i].label}–${levelGroups[lastCrossed].label} done`;
+        texts.push({
+          kind: 'level',
+          text: next ? `${doneLabel} · ${next.label} starts` : 'All levels done',
+        });
+      }
+      if (stone.milestones.includes('interview')) {
+        // By the interview means work planned before that day, not
+        // chunks squeezed into interview day itself.
+        texts.push({ kind: 'interview', text: describeLevel(before, 'By interview') });
+      }
+      if (stone.milestones.includes('finish-by')) {
+        const short = levelTotal - after;
+        texts.push({
+          kind: 'finish',
+          text: short > 0
+            ? `${describeLevel(after, 'At the flag')} · ${short} short`
+            : describeLevel(after, 'At the flag'),
+        });
+      }
+      if (texts.length > 0) {
+        // One notation per node: a level crossing on a landmark day
+        // joins the landmark note instead of colliding with it. The
+        // landmark kind wins so interview/flag notes stay distinct.
+        const kind = texts.find((t) => t.kind !== 'level')?.kind ?? 'level';
+        levelMarkers.push({
+          key: `level-marker-${stone.id}`,
+          kind,
+          text: texts.map((t) => t.text).join(' · '),
+          y,
+          side,
+          nodeId: stone.id,
+        });
+      }
+    }
   });
-  return { nodes, banners, height: cursor + 6 };
+  return { nodes, banners, levelMarkers, height: cursor + 6 };
 }
 
 export interface TrailPoint {

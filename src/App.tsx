@@ -2522,7 +2522,40 @@ function PlanTrailView({
     mft: 'MFT',
   };
   const shortDate = (iso: string) => formatMftDate(iso).replace(/, \d{4}$/, '');
-  const saga = buildSagaLayout(trail, today);
+  // Level projection in study order: Interview Path levels first,
+  // then the MFT-only topics that finish the map. Remaining chunks
+  // per level are actual undone work, so the side notations say
+  // where the plan really gets to, by the interview and at the flag.
+  const remainingInTopics = (list: Topic[]) => list.reduce(
+    (n, t) => n + (t.chunks.length - chunksDoneCount(progress, t)),
+    0,
+  );
+  const interviewTopicIds = new Set(PATH_STAGES.interview.flatMap((stage) => stage.topicIds));
+  const levelGroups = [
+    ...PATH_STAGES.interview.map((stage, i) => ({
+      label: `Level ${i + 1}`,
+      title: stage.title,
+      remainingChunks: remainingInTopics(
+        stage.topicIds
+          .map((id) => topicById.get(id))
+          .filter((t): t is Topic => Boolean(t)),
+      ),
+    })),
+    {
+      label: 'MFT-only',
+      title: 'the rest of the ETS map',
+      remainingChunks: remainingInTopics(
+        topics.filter((t) => !interviewTopicIds.has(t.id)),
+      ),
+    },
+  ];
+  const doneToday = topics.reduce(
+    (n, t) => n + Object.values(progress.topics[t.id]?.chunksDone ?? {})
+      .filter((d) => d === today).length,
+    0,
+  );
+  const saga = buildSagaLayout(trail, today, levelGroups, doneToday);
+  const levelMarkerNodeIds = new Set(saga.levelMarkers.map((m) => m.nodeId));
   const points = saga.nodes.map((node) => ({ xPct: node.xPct, y: node.y }));
   const effortClass = (chunks: number | null) =>
     chunks === null ? 'none' : chunks <= 7 ? 'light' : chunks <= 18 ? 'balanced' : 'heavy';
@@ -2532,7 +2565,7 @@ function PlanTrailView({
         className="saga-map"
         role="img"
         style={{ height: saga.height }}
-        aria-label={`Plan map from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. One node per day, bigger nodes mean more chunks that day. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
+        aria-label={`Plan map from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. One node per day, bigger nodes mean more chunks that day. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${saga.levelMarkers.map((m) => m.text).join('. ')}. ${paceLine}`}
       >
         <svg
           className="saga-connector"
@@ -2561,18 +2594,30 @@ function PlanTrailView({
             style={{ top: banner.y }}
             aria-hidden="true"
           >
-            <strong>{banner.label}</strong>
-            <span>
+            <strong>
               {banner.start === banner.end
                 ? shortDate(banner.start)
                 : `${shortDate(banner.start)}–${shortDate(banner.end)}`}
+            </strong>
+            <span>
+              {banner.label}
               {banner.chunksPerDay !== null
-                ? ` · ${banner.chunksPerDay} chunks a day`
+                ? ` · ${banner.chunksPerDay} a day`
                 : banner.kind === 'buffer'
                   ? ' · rest and review'
-                  : ' · work not scheduled'}
+                  : ''}
             </span>
           </div>
+        ))}
+        {saga.levelMarkers.map((marker) => (
+          <span
+            key={marker.key}
+            className={`saga-level-marker marker-${marker.kind} marker-side-${marker.side}`}
+            style={{ top: marker.y }}
+            aria-hidden="true"
+          >
+            {marker.text}
+          </span>
         ))}
         {saga.nodes.map((node) => {
           const landmarks = node.milestones.filter((key) => key !== 'start');
@@ -2581,7 +2626,7 @@ function PlanTrailView({
             : `${formatMftDate(node.date)}${node.chunksPerDay !== null ? ` · ${node.chunksPerDay} chunks` : node.kind === 'buffer' ? ' · buffer' : ''}${landmarks.length ? ` · ${landmarks.map((key) => milestoneName[key]).join(' and ')}` : ''}`;
           return (
             <span key={node.id}>
-              {node.decoration && (
+              {node.decoration && !levelMarkerNodeIds.has(node.id) && (
                 <span
                   className={`saga-decoration decoration-${node.decoration}`}
                   style={{ left: `${node.decorationXPct}%`, top: node.y }}
@@ -2658,7 +2703,8 @@ function PlanTrailView({
         })}
       </div>
       <p className="saga-key">
-        Bigger node, more chunks that day. Green is done.
+        Bigger node, more chunks that day. Green is done. Side notes
+        show which level you reach.
         {!progress.interviewDate && ' Interview date: set it below.'}
       </p>
       <p className="plan-pace-line">{paceLine}</p>

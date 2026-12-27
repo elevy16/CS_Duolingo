@@ -1449,7 +1449,10 @@ body { background: #dbe4f0; }
 .study-tools .ask-tutor { margin-top: 8px; }
 
 /* Vertical saga map: chunky nodes wind down the plan page. Size is
-   effort, green is done, future is muted, landmarks are big. */
+   effort, green is done, future is muted, landmarks are big. Phase
+   banners are slim date-forward pills, deliberately unlike the big
+   level headers on the topic path; level progress lives in the side
+   notations instead. */
 .saga-map { position: relative; margin: 2px 0 4px; }
 .saga-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
 .saga-link {
@@ -1459,20 +1462,40 @@ body { background: #dbe4f0; }
 .saga-link.done { stroke: #22c55e; }
 .saga-link.broken { stroke: #f59e0b; stroke-dasharray: 0.1 12; }
 .saga-banner {
-  position: absolute; left: 4px; right: 4px; z-index: 4;
-  display: flex; flex-direction: column; gap: 1px;
-  padding: 8px 14px 9px; border-radius: 14px;
-  color: #fff; line-height: 1.3;
-  box-shadow: 0 3px 0 rgba(15, 27, 45, 0.22);
+  --banner-accent: #7c3aed;
+  position: absolute; left: 14px; right: 14px; z-index: 4;
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  align-items: baseline; justify-content: center; gap: 2px 8px;
+  padding: 4px 14px 5px; border-radius: 999px;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--border);
+  border-left: 6px solid var(--banner-accent);
+  line-height: 1.35; text-align: center;
 }
-.saga-banner strong { font-size: 15px; font-weight: 900; }
-.saga-banner span { font-size: 12.5px; font-weight: 700; opacity: 0.92; }
-.banner-focus-light { background: #1273b8; }
-.banner-focus-balanced { background: #7c3aed; }
-.banner-focus-interview { background: #c2187a; }
-.banner-focus-mft { background: #12805c; }
-.banner-buffer { background: #d9f2e2; color: #14532d; }
-.banner-gap { background: #92400e; }
+.saga-banner strong {
+  font-size: 13px; font-weight: 900; color: var(--banner-accent);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.saga-banner span { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.banner-focus-light { --banner-accent: #1273b8; }
+.banner-focus-balanced { --banner-accent: #7c3aed; }
+.banner-focus-interview { --banner-accent: #c2187a; }
+.banner-focus-mft { --banner-accent: #12805c; }
+.banner-buffer { --banner-accent: #22c55e; }
+.banner-gap { --banner-accent: #b45309; }
+.saga-level-marker {
+  position: absolute; z-index: 3; max-width: 36%;
+  transform: translateY(-50%);
+  padding: 4px 9px 5px; border-radius: 12px;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px dashed var(--border);
+  font-size: 11.5px; font-weight: 800; line-height: 1.35;
+  box-shadow: 0 2px 0 rgba(15, 27, 45, 0.10);
+}
+.marker-side-left { left: 2px; text-align: left; }
+.marker-side-right { right: 2px; text-align: right; }
+.marker-interview { border-style: solid; border-color: #c2187a; }
+.marker-finish { border-style: solid; border-color: #12805c; }
 .saga-decoration {
   position: absolute; z-index: 1; opacity: 0.6; pointer-events: none;
   transform: translate(-50%, -50%);
@@ -1616,8 +1639,7 @@ body { background: #dbe4f0; }
     background: #1d3a2a; color: #a7d8b8;
     border-color: #2f6b45; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
   }
-  .banner-buffer { background: #1d3a2a; color: #bbf7d0; }
-  .saga-banner { box-shadow: 0 3px 0 rgba(0,0,0,0.4); }
+  .saga-level-marker { box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
 }
 
 .plan-math-total { line-height: 1.45; }
