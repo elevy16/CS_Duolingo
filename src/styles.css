@@ -1423,16 +1423,33 @@ body { background: #dbe4f0; }
   .plan-done-fill { background: #22c55e; }
 }
 
-/* Home tidy: mini trail with countdown chips, balanced action row,
+/* Home tidy: slim journey strip, balanced action row,
    aligned quest stats. No truncated button text. */
-.countdown-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.countdown-chip {
-  font-size: 12.5px; font-weight: 800; line-height: 1.35;
-  border-radius: 999px; padding: 4px 10px 5px;
-  border: 1.5px solid var(--border); background: var(--soft); color: var(--ink);
+.journey-strip-wrap { margin: 8px 0 2px; }
+.journey-strip {
+  display: flex; align-items: flex-start; gap: 6px; width: 100%;
+  background: none; border: none; padding: 2px 2px 0; color: inherit;
+  cursor: pointer; font: inherit;
 }
-.chip-interview { border-color: #f9a8d4; }
-.chip-mft { border-color: #6ee7b7; }
+.journey-stop {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 34px; line-height: 1.2;
+}
+.journey-stop .plan-landmark-icon { width: 27px; height: 27px; }
+.journey-stop small { font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.journey-today small { color: var(--green-text, inherit); }
+.journey-dots {
+  flex-basis: 24px; min-width: 24px; height: 0; margin-top: 13px;
+  border-top: 4px dotted var(--border); border-radius: 999px;
+}
+.journey-gap {
+  display: block; width: 100%; text-align: left; background: none;
+  border: none; padding: 3px 2px 0; font: inherit; cursor: pointer;
+  font-size: 12.5px; font-weight: 800; line-height: 1.35; color: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  .journey-gap { color: #fbbf24; }
+}
 .dashboard .stats-row {
   display: grid; grid-template-columns: repeat(4, auto);
   gap: 12px; align-items: center; font-variant-numeric: tabular-nums;
@@ -1490,7 +1507,7 @@ body { background: #dbe4f0; }
 .study-tools { margin: 10px 0 14px; }
 .study-tools .ask-tutor { margin-top: 8px; }
 
-/* Mini trail labels: every icon named, legend explains colors/gap. */
+/* Plan trail labels: every icon named, legend explains colors/gap. */
 .plan-trail-axis { position: relative; height: 34px; margin-top: 5px; }
 .plan-trail-axis-label {
   position: absolute; top: 0; transform: translateX(-50%);
@@ -1508,8 +1525,6 @@ body { background: #dbe4f0; }
   display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px;
   font-size: 12.5px;
 }
-button.countdown-chip.chip-prompt { cursor: pointer; font: inherit; }
-button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
 
 /* Winding S snake path: one stepping stone per day. */
 .snake-path { position: relative; margin: 2px 0 4px; }
@@ -1524,7 +1539,6 @@ button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
   border: 2px solid rgba(15, 27, 45, 0.18);
   box-shadow: 0 2px 0 rgba(15, 27, 45, 0.18);
 }
-.plan-trail-wrap.compact .trail-stone { width: 26px; height: 26px; }
 .trail-stone.stone-past { background: #22c55e; }
 .trail-stone.stone-today {
   background: #4ade80; border-color: #16a34a;
@@ -1565,11 +1579,7 @@ button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 999px; padding: 0 5px 1px; margin-top: -3px;
 }
-.snake-gap-note {
-  margin: 2px 0 6px; font-size: 12.5px; font-weight: 800; color: #b45309;
-}
 @media (prefers-color-scheme: dark) {
-  .snake-gap-note { color: #fbbf24; }
   .trail-stone { border-color: rgba(255,255,255,0.16); box-shadow: 0 3px 0 rgba(0,0,0,0.4); }
   .trail-stone.stone-past { background: #16a34a; }
 }

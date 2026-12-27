@@ -58,7 +58,7 @@ import {
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
-import { buildPlanTrail, buildTrailStones, layoutTrailStones, trailLinkPath, zoomTrailStones } from './lib/planTrail';
+import { buildPlanTrail, buildTrailStones, layoutTrailStones, trailLinkPath } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -385,15 +385,23 @@ export default function App() {
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
+    // Start hidden until measured, so the pill never flashes over a
+    // current topic that is already on screen.
+    setCurrentVisible(true);
     update();
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(schedule, { threshold: 0 })
+      : null;
+    observer?.observe(el);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [view, current]);
+  }, [view, current, pathMode]);
 
   function finishChunk(topic: Topic, chunk: Chunk) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
@@ -1107,28 +1115,28 @@ export default function App() {
             )}
             <div className="dashboard-secondary-grid">
               {reviews.length > 0 ? (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
-                  <span className="button-main">Review due</span>
+                <button className="secondary dashboard-chip" aria-label={`Review due: ${reviews[0].topic.short}`} onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
+                  <span className="button-main">Review</span>
                   <span className="button-sub">{reviews[0].topic.short}</span>
                 </button>
               ) : dueStillLearning.length > 0 ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
-                  <span className="button-main">Still learning</span>
-                  <span className="button-sub">{dueStillLearning.length} card{dueStillLearning.length === 1 ? '' : 's'} due</span>
+                  <span className="button-main">Review</span>
+                  <span className="button-sub">Still learning · {dueStillLearning.length} due</span>
                 </button>
               ) : dueFlagged.length > 0 ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'flagged' })}>
-                  <span className="button-main">Come back</span>
-                  <span className="button-sub">{dueFlagged.length} flagged due</span>
+                  <span className="button-main">Review</span>
+                  <span className="button-sub">Come back · {dueFlagged.length} due</span>
                 </button>
               ) : dueCodingReviews(progress).length > 0 ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
-                  <span className="button-main">Coding review</span>
+                  <span className="button-main">Review</span>
                   <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
                 </button>
               ) : (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
-                  <span className="button-main">Review deck</span>
+                  <span className="button-main">Review</span>
                   <span className="button-sub">Flashcards</span>
                 </button>
               )}
@@ -1143,8 +1151,8 @@ export default function App() {
                   <span className="button-sub">Bank a topic first</span>
                 </button>
               )}
-              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mock' })}>
-                <span className="button-main">Mock interview</span>
+              <button className="secondary dashboard-chip" aria-label="Mock interview" onClick={() => setView({ name: 'mock' })}>
+                <span className="button-main">Mock</span>
                 <span className="button-sub">Say it out loud</span>
               </button>
             </div>
@@ -2394,6 +2402,79 @@ function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
   );
 }
 
+/**
+ * Home journey strip: one slim line instead of the mini path.
+ * Character today, dotted road, briefcase with days to interview,
+ * dotted road, trophy with days to the MFT. The whole strip opens
+ * Your plan; a gap warning is its own tappable fix entry.
+ */
+function JourneyStrip({
+  progress,
+  onOpenPlan,
+}: {
+  progress: Progress;
+  onOpenPlan?: () => void;
+}) {
+  const plan = planAnalytics(progress, topics);
+  const today = todayISO();
+  const interviewDays = progress.interviewDate
+    ? Math.max(0, diffDaysISO(today, progress.interviewDate))
+    : null;
+  const mftDays = plan.mftDate
+    ? Math.max(0, diffDaysISO(today, plan.mftDate))
+    : null;
+  const gapChunks = plan.pace && !plan.pace.onPace
+    ? plan.remainingChunks - plan.pace.plannedChunks
+    : 0;
+  const firstLeg = Math.max(1, interviewDays ?? mftDays ?? 1);
+  const secondLeg = Math.max(
+    1,
+    interviewDays !== null && mftDays !== null
+      ? mftDays - interviewDays
+      : (mftDays ?? 1),
+  );
+  const label = [
+    'Your plan journey.',
+    interviewDays !== null
+      ? `${interviewDays} days to interview.`
+      : 'Interview date not set.',
+    mftDays !== null ? `${mftDays} days to MFT.` : 'MFT date not set.',
+    gapChunks > 0 ? `Plan is ${gapChunks} chunks short.` : '',
+    'Tap to open your plan.',
+  ].filter(Boolean).join(' ');
+  return (
+    <div className="journey-strip-wrap">
+      <button
+        type="button"
+        className="journey-strip"
+        onClick={onOpenPlan}
+        aria-label={label}
+        title={label}
+      >
+        <span className="journey-stop journey-today">
+          <LandmarkIcon kind="character" />
+          <small>Today</small>
+        </span>
+        <span className="journey-dots" style={{ flexGrow: firstLeg }} aria-hidden="true" />
+        <span className="journey-stop journey-interview">
+          <LandmarkIcon kind="briefcase" />
+          <small>{interviewDays !== null ? `${interviewDays}d` : 'Set'}</small>
+        </span>
+        <span className="journey-dots" style={{ flexGrow: secondLeg }} aria-hidden="true" />
+        <span className="journey-stop journey-mft">
+          <LandmarkIcon kind="trophy" />
+          <small>{mftDays !== null ? `${mftDays}d` : 'Set'}</small>
+        </span>
+      </button>
+      {gapChunks > 0 && (
+        <button type="button" className="journey-gap" onClick={onOpenPlan}>
+          ⚠ Gap: {gapChunks} chunks short · Tap to fix
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PlanTrailView({
   progress,
   compact = false,
@@ -2403,6 +2484,7 @@ function PlanTrailView({
   compact?: boolean;
   onOpenPlan?: () => void;
 }) {
+  if (compact) return <JourneyStrip progress={progress} onOpenPlan={onOpenPlan} />;
   const plan = planAnalytics(progress, topics);
   const today = todayISO();
   const trail = buildPlanTrail({
@@ -2433,19 +2515,14 @@ function PlanTrailView({
     mft: 'trophy',
   };
   const shortDate = (iso: string) => formatMftDate(iso).replace(/, \d{4}$/, '');
-  const allStones = buildTrailStones(trail, today);
-  // Home shows a zoomed window around today; the plan page shows all.
-  const stones = layoutTrailStones(
-    compact ? zoomTrailStones(allStones, 12) : allStones,
-    compact ? 6 : 7,
-  );
+  const stones = layoutTrailStones(buildTrailStones(trail, today), 7);
   const rows = stones.length ? stones[stones.length - 1].row + 1 : 1;
-  const rowH = compact ? 52 : 48;
+  const rowH = 48;
   const height = rows * rowH + 14;
   const yFor = (row: number) => row * rowH + 30;
   const gapSegment = trail.segments.find((seg) => seg.kind === 'gap');
   return (
-    <div className={compact ? 'plan-trail-wrap compact' : 'plan-trail-wrap'}>
+    <div className="plan-trail-wrap">
       <div
         className="snake-path"
         role="img"
@@ -2495,34 +2572,7 @@ function PlanTrailView({
           </span>
         ))}
       </div>
-      {compact ? (
-        <>
-          {gapSegment && (
-            <p className="snake-gap-note">⚠ {gapSegment.label}</p>
-          )}
-          <div className="countdown-chips">
-            {progress.interviewDate ? (
-              <span className="countdown-chip chip-interview">
-                💼 {Math.max(0, diffDaysISO(today, progress.interviewDate))} days to interview
-              </span>
-            ) : (
-              <button type="button" className="countdown-chip chip-interview chip-prompt" onClick={onOpenPlan}>
-                💼 Set interview date
-              </button>
-            )}
-            {plan.mftDate ? (
-              <span className="countdown-chip chip-mft">
-                🏆 {Math.max(0, diffDaysISO(today, plan.mftDate))} days to MFT
-              </span>
-            ) : (
-              <button type="button" className="countdown-chip chip-mft chip-prompt" onClick={onOpenPlan}>
-                🏆 Set MFT date
-              </button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
+      <>
           <ul className="plan-trail-legend compact-legend">
             {trail.segments.map((segment) => (
               <li key={segment.key}>
@@ -2545,7 +2595,6 @@ function PlanTrailView({
           </ul>
           <p className="plan-pace-line">{paceLine}</p>
         </>
-      )}
     </div>
   );
 }

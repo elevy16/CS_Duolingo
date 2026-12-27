@@ -191,7 +191,6 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('snake-path');
     expect(appSource).toContain('trail-stone');
     expect(appSource).toContain('stone-crack');
-    expect(appSource).toContain('zoomTrailStones');
     expect(styles).toContain('.trail-gap');
     // Cute landmarks along the trail, decorative SVG only.
     for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'tree', 'star', 'character']) {
@@ -203,24 +202,34 @@ describe('topic tags and two paths', () => {
     expect(appSource.indexOf('<PlanTrailView')).toBeLessThan(
       appSource.indexOf('Where you stand:'),
     );
-    // Home: mini trail + countdown chips instead of plan paragraphs,
-    // balanced action row, short review explanation.
+    // Home: slim journey strip instead of the mini path or plan
+    // paragraphs, balanced action row, short review explanation.
     expect(appSource).toContain('<PlanTrailView progress={progress} compact onOpenPlan=');
-    // Mini trail is labeled: axis names, compact legend incl. gap,
-    // interview chip or a prompt to set the date.
-    expect(appSource).toContain('stone-landmark');
-    expect(appSource).toContain('snake-gap-note');
-    expect(appSource).toContain('Set interview date');
+    expect(appSource).toContain('JourneyStrip');
+    expect(appSource).toContain('journey-strip');
+    expect(appSource).toContain('journey-dots');
+    expect(appSource).toContain('Tap to fix');
+    expect(appSource).not.toContain('countdown-chip');
+    expect(appSource).not.toContain('zoomTrailStones');
+    expect(styles).toContain('.journey-strip');
+    expect(styles).toContain('.journey-dots');
+    expect(styles).toContain('.journey-gap');
     expect(styles).toContain('.snake-link.broken');
-    // Action row always has three even buttons, Mock included.
-    expect(appSource).toContain('Mock interview');
+    // Action row always has three even one-word buttons.
+    expect(appSource).toContain('<span className="button-main">Review</span>');
+    expect(appSource).toContain('<span className="button-main">Mixed</span>');
+    expect(appSource).toContain('<span className="button-main">Mock</span>');
+    expect(appSource).not.toContain('<span className="button-main">Mock interview</span>');
+    expect(appSource).not.toContain('<span className="button-main">Review deck</span>');
     expect(appSource).toContain('Say it out loud');
     expect(appSource).toContain('days to interview');
     expect(appSource).toContain('days to MFT');
+    // Jump pill only while the current topic is offscreen.
+    expect(appSource).toContain('current && !currentVisible');
+    expect(appSource).toContain('IntersectionObserver');
     expect(appSource).not.toContain('quest-pace pace-');
     expect(appSource).toContain('Shakiest first, up to three.');
     expect(styles).toMatch(/\.dashboard-chip \.button-main,\s*\.dashboard-chip \.button-sub \{\s*white-space: normal; overflow: visible;/);
-    expect(styles).toContain('.countdown-chip');
     expect(appSource).toContain('proposalEditing');
     expect(appSource).toContain('Total by');
     expect(appSource).toContain('days ×');
@@ -272,7 +281,10 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
     // Action row: three even buttons, Mock included.
-    expect(html).toContain('Review deck');
+    expect(html).toContain('>Review<');
+    expect(html).toContain('>Mixed<');
+    expect(html).toContain('>Mock<');
+    expect(html).toContain('journey-strip');
     expect(html).toContain('Mock interview');
     expect(html).toContain('aria-label="Open menu"');
   });
@@ -339,7 +351,10 @@ describe('desktop layout fixes', () => {
     expect(html).not.toContain('>Glossary<');
     expect(html).not.toContain('>Coding<');
     expect(html).not.toContain('>MFT sim<');
-    expect(html).toContain('Review deck');
+    expect(html).toContain('>Review<');
+    expect(html).toContain('>Mixed<');
+    expect(html).toContain('>Mock<');
+    expect(html).toContain('journey-strip');
     // No confidence ranking anywhere on the home screen.
     expect(html.toLowerCase()).not.toContain('confident');
     // Long labels that overflowed narrow phone columns are gone.

@@ -116,9 +116,12 @@ actually open every day.
   the finish flag, scaled to the missing share of the remaining work,
   while the buffer days after the flag stay buffer. MFT and interview
   dates share one Dates card. The home
-  screen shows a zoomed window of the same path around today, with
-  interview and MFT countdown chips (or a prompt to set each date),
-  one pace line, and the full math collapsed one tap down.
+  screen keeps it slim: one journey strip, character today, a dotted
+  road to a briefcase labeled with days to the interview, then a
+  dotted road to a trophy labeled with days to the MFT. The strip
+  opens Your plan, and a short plan shows a tappable gap warning
+  that leads straight to the fix. The three home actions are one
+  word each: Review, Mixed, Mock.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then
