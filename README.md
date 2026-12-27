@@ -107,24 +107,26 @@ actually open every day.
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
   menu shows the plan under one short goal line as a vertical saga
-  map: chunky round nodes wind down the page, one node per day, each
-  sized by that day's planned chunks with the count inside, so light
-  days are pebbles and heavy days are glowing boulders. Past days are
-  green with a check, today pulses under a little character with a
-  Today bubble, future days stay muted, and a slim date-forward pill
-  heads each stretch with its dates and daily count, deliberately
-  unlike the level headers on the topic path. Side notations project
+  map: a few history days sit behind today as green checks with the
+  chunks actually done, then chunky round nodes wind down the page,
+  one node per planned day, each sized by that day's chunks with the
+  count inside, so light days are cool pebbles and heavy days are
+  warm glowing boulders. Today pulses under a pin with a Today
+  bubble, and a slim left-aligned date label heads each stretch with
+  its dates and daily count, deliberately unlike the level headers
+  on the topic path. Side flag notations project
   cumulative planned chunks against each level's remaining work, so
   the map says where a level finishes, where you will be by the
   interview, and whether every level is done at the finish flag.
   Briefcase, finish-flag, and
-  trophy landmarks are the biggest nodes, with tiny date pills, and
-  trees and stars decorate the bends. A plan that falls short shows
+  trophy landmarks are the biggest nodes, with tiny date pills; a
+  coffee marks where a heavy stretch begins and a moon where the
+  buffer begins, nothing random. A plan that falls short shows
   cracked amber gap nodes before the finish flag, scaled to the
   missing share of the remaining work, while the buffer days after
   the flag stay small and pale. MFT and interview
   dates share one Dates card. The home
-  screen keeps it slim: one journey strip, character today, a dotted
+  screen keeps it slim: one journey strip, pin today, a dotted
   road to a briefcase labeled with days to the interview, then a
   dotted road to a trophy labeled with days to the MFT. The strip
   opens Your plan, and a short plan shows a tappable gap warning

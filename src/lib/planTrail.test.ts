@@ -113,7 +113,8 @@ describe('vertical saga map', () => {
 
   it('node size grows with effort; landmarks big, buffer small', () => {
     const node = (chunksPerDay: number | null, extra = {}) => ({
-      chunksPerDay, kind: 'phase' as const, milestones: [], state: 'future' as const, ...extra,
+      chunksPerDay, kind: 'phase' as const, milestones: [], state: 'future' as const,
+      actualChunks: null, ...extra,
     });
     expect(sagaNodeSize(node(4))).toBeLessThan(sagaNodeSize(node(20)));
     expect(sagaNodeSize(node(20))).toBeLessThan(sagaNodeSize(node(35)));
@@ -171,12 +172,16 @@ describe('vertical saga map', () => {
     const buffer = saga.nodes.find((n) => n.date === '2027-01-12')!;
     expect(buffer.kind).toBe('buffer');
     expect(buffer.sizePx).toBeLessThan(light.sizePx);
-    // Trees and stars decorate the bends, never on today or landmarks.
+    // Sparse meaningful icons only: coffee where a heavy stretch
+    // begins, a moon where the buffer begins. No random scenery.
     const decorated = saga.nodes.filter((n) => n.decoration !== null);
-    expect(decorated.length).toBeGreaterThan(0);
-    expect(decorated.some((n) => n.decoration === 'tree')).toBe(true);
-    expect(decorated.every((n) => n.state !== 'today' && n.milestones.length === 0)).toBe(true);
+    expect(decorated.map((n) => n.decoration)).toEqual(['coffee', 'coffee', 'moon']);
+    expect(decorated.every((n) => n.milestones.length === 0)).toBe(true);
     expect(decorated.every((n) => Math.abs(n.decorationXPct - n.xPct) > 30)).toBe(true);
+    // The Today bubble clears the phase label above it: the label
+    // sits at the banner y, the bubble well below it.
+    const todayNode = saga.nodes.find((n) => n.state === 'today')!;
+    expect(todayNode.y - saga.banners[0].y).toBeGreaterThan(110);
   });
 
   it('a short plan gets a gap banner and cracked nodes before the flag', () => {
@@ -233,8 +238,10 @@ describe('saga level markers', () => {
     const texts = saga.levelMarkers.map((m) => m.text);
     // 12 light + 35/day: Level 1 (60) falls Dec 30, Level 2 (124) Jan 1,
     // Level 3 (180) Jan 3, so by the Jan 4 interview she is into Level 4.
-    expect(texts).toContain('Level 1 done · Level 2 starts');
-    expect(texts).toContain('Level 2 done · Level 3 starts');
+    // Just the level being entered; the flag icon carries the rest.
+    expect(texts).toContain('Level 2');
+    expect(texts).toContain('Level 3');
+    expect(texts.some((t) => t.includes('starts'))).toBe(false);
     expect(texts.some((t) => t.startsWith('By interview: into Level 4'))).toBe(true);
     // 472 planned against 465 remaining: flag says all levels done.
     expect(texts.some((t) => t.includes('At the flag: all levels done'))).toBe(true);
@@ -269,8 +276,55 @@ describe('saga level markers', () => {
     const trail = buildPlanTrail({ ...base, phases, plannedChunks: 472, remainingChunks: 465 });
     const saga = buildSagaLayout(trail, '2026-12-26');
     expect(saga.levelMarkers).toEqual([]);
-    // Banner to first node gap is the slim pill height, not the old
-    // big level-header block.
-    expect(saga.nodes[0].y - saga.banners[0].y).toBeLessThan(120);
+    // First node is today: slim label plus clear pin/bubble room,
+    // so the bubble is never covered by the label above it.
+    expect(saga.nodes[0].y - saga.banners[0].y).toBeGreaterThan(110);
+    expect(saga.nodes[0].y - saga.banners[0].y).toBeLessThan(150);
+  });
+});
+
+describe('saga history days', () => {
+  it('yesterday shows as a done node with its actual count', () => {
+    const trail = buildPlanTrail({
+      ...base,
+      phases: [
+        { label: 'Light until final', start: '2026-12-26', end: '2026-12-28', chunksPerDay: 4, focus: 'light' as const },
+        { label: 'Heavy', start: '2026-12-29', end: '2027-01-11', chunksPerDay: 35, focus: 'mft' as const },
+      ],
+      plannedChunks: 472, remainingChunks: 465,
+      history: { '2026-12-24': 6, '2026-12-25': 9, '2026-12-26': 1 },
+    });
+    expect(trail.start).toBe('2026-12-24');
+    const saga = buildSagaLayout(trail, '2026-12-26');
+    const yesterday = saga.nodes.find((n) => n.date === '2026-12-25')!;
+    expect(yesterday.state).toBe('past');
+    expect(yesterday.done).toBe(true);
+    expect(yesterday.actualChunks).toBe(9);
+    expect(yesterday.kind).toBe('history');
+    // History gets one So far label, then the plan labels follow.
+    expect(saga.banners[0].label).toBe('So far');
+    expect(saga.banners[1].label).toBe('Light until final');
+    // Today still clears its phase label and bubble space.
+    const todayNode = saga.nodes.find((n) => n.state === 'today')!;
+    const lightBanner = saga.banners[1];
+    expect(todayNode.y - lightBanner.y).toBeGreaterThan(110);
+  });
+
+  it('a missed day inside the window is a rest node, not a check', () => {
+    const trail = buildPlanTrail({
+      ...base, phases: [], plannedChunks: 400,
+      history: { '2026-12-23': 5, '2026-12-25': 7 },
+    });
+    const stones = buildTrailStones(trail, '2026-12-26');
+    const missed = stones.find((s) => s.date === '2026-12-24')!;
+    expect(missed.state).toBe('past');
+    expect(missed.done).toBe(false);
+    expect(missed.actualChunks).toBe(0);
+    // Old history beyond the window does not stretch the map.
+    const old = buildPlanTrail({
+      ...base, phases: [], plannedChunks: 400,
+      history: { '2026-12-10': 12 },
+    });
+    expect(old.start).toBe('2026-12-26');
   });
 });

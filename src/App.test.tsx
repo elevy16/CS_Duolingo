@@ -196,32 +196,46 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('saga-banner');
     expect(appSource).toContain('saga-crack');
     expect(appSource).toContain('saga-today-bubble');
-    expect(appSource).toContain('saga-character');
+    expect(appSource).toContain('saga-pin');
+    expect(appSource).not.toContain('saga-character');
     expect(appSource).toContain('saga-check');
     expect(appSource).toContain('saga-count-badge');
     expect(appSource).toContain('saga-date-pill');
-    expect(appSource).toContain('Side notes');
+    expect(appSource).toContain('Side flags');
     expect(appSource).toContain('saga-level-marker');
     expect(appSource).toContain('levelGroups');
     expect(styles).toContain('.saga-level-marker');
     expect(styles).toContain('.marker-interview');
     expect(styles).toContain('.marker-finish');
-    // Phase banners are slim date-forward pills, not level headers:
-    // date first in the markup, pill radius and accent edge in CSS.
+    // Phase labels are slim left-aligned date pills, not level
+    // headers: date first in the markup, pill radius, accent edge,
+    // left anchored so the trail reads continuous through them.
     expect(appSource.indexOf('shortDate(banner.start)'))
       .toBeLessThan(appSource.indexOf('{banner.label}'));
     expect(styles).toMatch(/\.saga-banner \{[^}]*border-radius: 999px;/);
     expect(styles).toContain('border-left: 6px solid var(--banner-accent)');
+    expect(styles).toMatch(/\.saga-banner \{[^}]*left: 2px;[^}]*text-align: left;/);
+    // Effort temperature: cool light, warm heavy; thicker trail.
+    expect(styles).toMatch(/\.saga-link \{[^}]*stroke-width: 7;/);
+    expect(styles).toContain('.saga-node.node-future.effort-heavy');
+    // History nodes carry actual counts; rest days are not checks.
+    expect(appSource).toContain('history,');
+    expect(appSource).toContain('node.actualChunks');
+    expect(appSource).toContain('node-rest');
     expect(appSource).not.toContain('snake-path');
     expect(appSource).not.toContain('trail-stone');
     expect(styles).toContain('.saga-node.node-kind-gap');
     expect(styles).toContain('.saga-node.node-kind-buffer');
     expect(styles).toContain('.saga-banner');
     expect(styles).toContain('.saga-decoration');
-    // Cute landmarks along the trail, decorative SVG only.
-    for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'tree', 'star', 'character']) {
+    // Meaningful landmarks only, decorative SVG: pin on today,
+    // coffee on heavy stretches, moon on buffer. No random scenery,
+    // no smiley character.
+    for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'pin', 'coffee', 'moon']) {
       expect(appSource).toContain(`'${kind}'`);
     }
+    expect(appSource).not.toContain("'tree'");
+    expect(appSource).not.toContain("'character'");
     expect(appSource).toContain('LandmarkIcon');
     expect(styles).toContain('.plan-landmark-icon');
     expect(styles).toContain('.saga-node.node-today');
@@ -269,7 +283,7 @@ describe('topic tags and two paths', () => {
     expect(styles).toMatch(/\.saga-node \{[^}]*border-radius: 50%;[^}]*box-shadow: 0 5px 0/);
     expect(styles).toContain('.saga-node.node-past');
     expect(styles).toContain('.saga-node.node-future.effort-heavy');
-    expect(styles).toContain('stroke-dasharray: 0.1 10');
+    expect(styles).toContain('stroke-dasharray: 0.1 11');
     expect(appSource).not.toContain('plan-stats');
     expect(styles).toContain('.mft-progress-fill');
   });

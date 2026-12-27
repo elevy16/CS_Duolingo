@@ -2319,16 +2319,17 @@ function MftSetupCard({
 }
 
 /**
- * The plan as a vertical saga map: one winding node per day, sized
- * by that day's chunks with the count inside, phase banners heading
- * each stretch, briefcase, flag, and trophy landmarks, today pulsing
- * under its character, and cracked gap nodes when the plan schedules
- * fewer chunks than remain. One pace line; the paragraphs live
- * collapsed under How the math works.
+ * The plan as a vertical saga map: history days behind today with
+ * green checks and actual counts, then one winding node per planned
+ * day sized by that day's chunks with the count inside, slim phase
+ * labels heading each stretch, briefcase, flag, and trophy
+ * landmarks, today pulsing under a pin, and cracked gap nodes when
+ * the plan schedules fewer chunks than remain. One pace line; the
+ * paragraphs live collapsed under How the math works.
  */
 type LandmarkKind =
   | 'sprout' | 'flag' | 'briefcase' | 'finish-flag' | 'trophy'
-  | 'tree' | 'star' | 'character';
+  | 'pin' | 'coffee' | 'moon';
 
 /** Small cute SVG landmarks along the plan trail. Decorative only. */
 function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
@@ -2368,27 +2369,29 @@ function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
         <path d="M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3Z" fill="#eab308" />
       </>
     ),
-    tree: (
+    pin: (
       <>
-        <path d="M12 3 17.5 11h-3L19 17H5l4.5-6h-3Z" fill="#34d399" />
-        <path d="M12 17v4" stroke="#92400e" strokeWidth="2.4" strokeLinecap="round" />
+        <path
+          d="M12 21.5S5 15.8 5 9.8a7 7 0 1 1 14 0c0 6-7 11.7-7 11.7Z"
+          fill="#c2187a"
+        />
+        <circle cx="12" cy="9.8" r="2.8" fill="#fff" />
       </>
     ),
-    star: (
+    coffee: (
+      <>
+        <path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5Z" fill="#fff" stroke="#9a6a4f" strokeWidth="1.8" />
+        <path d="M16 11.5h1.6a2.9 2.9 0 0 1 0 5.8H16" fill="none" stroke="#9a6a4f" strokeWidth="1.8" />
+        <path d="M8.5 3.5c-.8 1.2.8 1.8 0 3M12.5 3.5c-.8 1.2.8 1.8 0 3" fill="none" stroke="#b08968" strokeWidth="1.7" strokeLinecap="round" />
+      </>
+    ),
+    moon: (
       <path
-        d="m12 3 2.6 5.6 6 .7-4.4 4.1 1.2 5.9L12 16.4l-5.4 2.9 1.2-5.9L3.4 9.3l6-.7Z"
+        d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"
         fill="#facc15"
+        stroke="#eab308"
+        strokeWidth="1.4"
       />
-    ),
-    character: (
-      <>
-        <circle cx="12" cy="12" r="9" fill="#fde68a" stroke="#f59e0b" strokeWidth="1.6" />
-        <circle cx="8.8" cy="10.5" r="1.3" fill="#374151" />
-        <circle cx="15.2" cy="10.5" r="1.3" fill="#374151" />
-        <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-        <circle cx="6.8" cy="13.6" r="1.5" fill="#fda4af" opacity="0.8" />
-        <circle cx="17.2" cy="13.6" r="1.5" fill="#fda4af" opacity="0.8" />
-      </>
     ),
   };
   return (
@@ -2405,7 +2408,7 @@ function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
 
 /**
  * Home journey strip: one slim line instead of the mini path.
- * Character today, dotted road, briefcase with days to interview,
+ * Pin today, dotted road, briefcase with days to interview,
  * dotted road, trophy with days to the MFT. The whole strip opens
  * Your plan; a gap warning is its own tappable fix entry.
  */
@@ -2453,7 +2456,7 @@ function JourneyStrip({
         title={label}
       >
         <span className="journey-stop journey-today">
-          <LandmarkIcon kind="character" />
+          <LandmarkIcon kind="pin" />
           <small>Today</small>
         </span>
         <span className="journey-dots" style={{ flexGrow: firstLeg }} aria-hidden="true" />
@@ -2488,6 +2491,15 @@ function PlanTrailView({
   if (compact) return <JourneyStrip progress={progress} onOpenPlan={onOpenPlan} />;
   const plan = planAnalytics(progress, topics);
   const today = todayISO();
+  // Actual chunks per day from completion stamps, so the map can
+  // show yesterday (and a few days before) as green checks with the
+  // real count instead of pretending the journey starts today.
+  const history: Record<string, number> = {};
+  for (const topic of topics) {
+    for (const date of Object.values(progress.topics[topic.id]?.chunksDone ?? {})) {
+      history[date] = (history[date] ?? 0) + 1;
+    }
+  }
   const trail = buildPlanTrail({
     today,
     phases: plan.phases,
@@ -2500,6 +2512,7 @@ function PlanTrailView({
     totalChunks: plan.totalChunks,
     remainingChunks: plan.remainingChunks,
     plannedChunks: plan.pace?.plannedChunks ?? null,
+    history,
   });
   const paceLine = plan.pace
     ? plan.pace.onPace
@@ -2616,6 +2629,7 @@ function PlanTrailView({
             style={{ top: marker.y }}
             aria-hidden="true"
           >
+            {marker.kind === 'level' && <LandmarkIcon kind="flag" />}
             {marker.text}
           </span>
         ))}
@@ -2623,7 +2637,9 @@ function PlanTrailView({
           const landmarks = node.milestones.filter((key) => key !== 'start');
           const title = node.kind === 'gap'
             ? node.segmentLabel
-            : `${formatMftDate(node.date)}${node.chunksPerDay !== null ? ` · ${node.chunksPerDay} chunks` : node.kind === 'buffer' ? ' · buffer' : ''}${landmarks.length ? ` · ${landmarks.map((key) => milestoneName[key]).join(' and ')}` : ''}`;
+            : node.state === 'past'
+              ? `${formatMftDate(node.date)} · ${node.done ? `${node.actualChunks} chunks done` : 'rest day'}`
+              : `${formatMftDate(node.date)}${node.chunksPerDay !== null ? ` · ${node.chunksPerDay} chunks` : node.kind === 'buffer' ? ' · buffer' : ''}${landmarks.length ? ` · ${landmarks.map((key) => milestoneName[key]).join(' and ')}` : ''}`;
           return (
             <span key={node.id}>
               {node.decoration && !levelMarkerNodeIds.has(node.id) && (
@@ -2636,7 +2652,7 @@ function PlanTrailView({
                 </span>
               )}
               <span
-                className={`saga-node node-${node.state} node-kind-${node.kind} effort-${effortClass(node.chunksPerDay)}${landmarks.length ? ' node-landmark' : ''}`}
+                className={`saga-node node-${node.state} node-kind-${node.kind} effort-${effortClass(node.chunksPerDay)}${landmarks.length ? ' node-landmark' : ''}${node.state === 'past' && !node.done ? ' node-rest' : ''}`}
                 style={{
                   left: `${node.xPct}%`,
                   top: node.y,
@@ -2648,8 +2664,8 @@ function PlanTrailView({
                 {node.state === 'today' && (
                   <>
                     <span className="saga-today-bubble" aria-hidden="true">Today</span>
-                    <span className="saga-character" aria-hidden="true">
-                      <LandmarkIcon kind="character" />
+                    <span className="saga-pin" aria-hidden="true">
+                      <LandmarkIcon kind="pin" />
                     </span>
                   </>
                 )}
@@ -2666,8 +2682,12 @@ function PlanTrailView({
                   </span>
                 )}
                 {node.kind === 'gap' && <span className="saga-crack" aria-hidden="true" />}
-                {node.state === 'past' ? (
+                {node.state === 'past' && node.done ? (
                   <span className="saga-check" aria-hidden="true">✓</span>
+                ) : node.state === 'past' ? (
+                  <span className="saga-buffer-icon" aria-hidden="true">
+                    <LandmarkIcon kind="moon" />
+                  </span>
                 ) : landmarks.length > 0 ? (
                   <span className="saga-landmark-icons" aria-hidden="true">
                     {landmarks.map((key) => (
@@ -2678,11 +2698,16 @@ function PlanTrailView({
                   <span className="saga-node-count" aria-hidden="true">!</span>
                 ) : node.kind === 'buffer' ? (
                   <span className="saga-buffer-icon" aria-hidden="true">
-                    <LandmarkIcon kind="sprout" />
+                    <LandmarkIcon kind="moon" />
                   </span>
                 ) : (
                   <span className="saga-node-count" aria-hidden="true">
                     {node.chunksPerDay}
+                  </span>
+                )}
+                {node.state === 'past' && node.done && (
+                  <span className="saga-count-badge" aria-hidden="true">
+                    {node.actualChunks}
                   </span>
                 )}
                 {landmarks.length > 0
@@ -2703,8 +2728,9 @@ function PlanTrailView({
         })}
       </div>
       <p className="saga-key">
-        Bigger node, more chunks that day. Green is done. Side notes
-        show which level you reach.
+        Bigger node, more chunks that day; warm is heavy, cool is
+        light. Green check is a day you did. Side flags show which
+        level you reach.
         {!progress.interviewDate && ' Interview date: set it below.'}
       </p>
       <p className="plan-pace-line">{paceLine}</p>

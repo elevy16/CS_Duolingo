@@ -2,11 +2,13 @@ import type { PlanPhase } from './types';
 import { addDaysISO, diffDaysISO } from './planPhases';
 
 /**
- * The plan as a vertical saga map: one winding node per day, node
- * size showing that day's planned chunks, phase banners between
- * stretches, milestone landmarks for the dates the learner set, a
- * you-are-here marker, and cracked gap nodes when the plan schedules
- * fewer chunks than remain. Pure geometry, so the view stays dumb.
+ * The plan as a vertical saga map: a few history days behind today
+ * (green checks with the chunks actually done), then one winding
+ * node per planned day, node size showing that day's chunks, phase
+ * labels between stretches, milestone landmarks for the dates the
+ * learner set, a pin on today, and cracked gap nodes when the plan
+ * schedules fewer chunks than remain. Pure geometry, so the view
+ * stays dumb.
  */
 export interface TrailSegment {
   key: string;
@@ -17,7 +19,7 @@ export interface TrailSegment {
   focus: string;
   leftPct: number;
   widthPct: number;
-  kind: 'phase' | 'buffer' | 'gap';
+  kind: 'phase' | 'buffer' | 'gap' | 'history';
 }
 
 export interface TrailMilestone {
@@ -40,6 +42,8 @@ export interface PlanTrail {
   gapShare: number;
   /** Cracked stones inserted before the finish flag, scaled by gapShare. */
   gapStones: number;
+  /** Actual chunks completed per ISO day, for the history nodes. */
+  history: Record<string, number>;
 }
 
 export function buildPlanTrail(input: {
@@ -54,10 +58,22 @@ export function buildPlanTrail(input: {
   totalChunks: number;
   remainingChunks: number;
   plannedChunks: number | null;
+  /** Actual chunks completed per ISO day (from completion stamps). */
+  history?: Record<string, number>;
 }): PlanTrail {
   const phaseStarts = input.phases.map((p) => p.start);
   const phaseEnds = input.phases.map((p) => p.end);
-  const start = [input.today, ...phaseStarts].sort()[0];
+  // A few days of history behind today, so the map shows the streak
+  // already built instead of looking like it starts today. Only
+  // recent days with actual completions pull the start back.
+  const history = input.history ?? {};
+  const historyDays = Object.keys(history)
+    .filter((date) => date < input.today && (history[date] ?? 0) > 0
+      && diffDaysISO(date, input.today) <= 4)
+    .sort();
+  const historyStart = historyDays[0] ?? null;
+  const start = [input.today, ...phaseStarts,
+    ...(historyStart ? [historyStart] : [])].sort()[0];
   const endCandidates = [
     // With a test date, scale the trail to the test, not to a far-off
     // projected finish: otherwise every stretch shrinks to an
@@ -78,8 +94,25 @@ export function buildPlanTrail(input: {
       ? Math.max(0, input.remainingChunks - input.plannedChunks)
       : 0;
 
-  const raw: Omit<TrailSegment, 'leftPct' | 'widthPct'>[] =
-    input.phases.length > 0
+  const planStart = phaseStarts.length > 0
+    ? [...phaseStarts].sort()[0]
+    : input.today;
+  const raw: Omit<TrailSegment, 'leftPct' | 'widthPct'>[] = [
+    // History before the plan itself gets its own stretch; history
+    // inside a phase just marks those phase days done.
+    ...(historyStart && historyStart < planStart
+      ? [{
+          key: 'history',
+          label: 'So far',
+          start: historyStart,
+          end: addDaysISO(
+            planStart < input.today ? planStart : input.today, -1),
+          chunksPerDay: null,
+          focus: 'history',
+          kind: 'history' as const,
+        }]
+      : []),
+    ...(input.phases.length > 0
       ? input.phases.map((phase, i) => ({
           key: `phase-${i}-${phase.start}`,
           label: phase.label,
@@ -99,7 +132,8 @@ export function buildPlanTrail(input: {
             focus: 'balanced',
             kind: 'phase' as const,
           },
-        ];
+        ]),
+  ];
 
   // The stretch between finish-by and the test is always buffer.
   // A shortfall is shown before the finish flag, scaled to the share
@@ -183,6 +217,7 @@ export function buildPlanTrail(input: {
     plannedChunks: input.plannedChunks,
     gapShare,
     gapStones,
+    history,
   };
 }
 
@@ -192,7 +227,11 @@ export interface TrailStone {
   date: string;
   state: 'past' | 'today' | 'future';
   focus: string;
-  kind: 'phase' | 'buffer' | 'gap';
+  kind: 'phase' | 'buffer' | 'gap' | 'history';
+  /** Actual chunks completed that day; null when not applicable. */
+  actualChunks: number | null;
+  /** A past day with actual completions: green check, honest. */
+  done: boolean;
   /** Primary landmark on this day, if any (later milestones win). */
   milestone: TrailMilestone['key'] | null;
   /** Every landmark sharing this day, so none is silently dropped. */
@@ -221,7 +260,7 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
   }
   const milestonesByDate = new Map<string, TrailMilestone['key'][]>();
   for (const m of trail.milestones) {
-    // The character marks today; a same-day landmark keeps its icon.
+    // The pin marks today; a same-day landmark keeps its icon.
     if (m.key === 'today') continue;
     const list = milestonesByDate.get(m.date) ?? [];
     list.push(m.key);
@@ -244,15 +283,23 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
   const stones: TrailStone[] = [...dates].sort().map((date) => {
     const segment = segmentFor(date);
     const milestones = milestonesByDate.get(date) ?? [];
+    const actualChunks = date <= today ? (trail.history[date] ?? 0) : null;
     return {
       id: date,
       date,
       state: date < today ? 'past' : date === today ? 'today' : 'future',
       focus: segment?.focus ?? 'balanced',
       kind: segment?.kind ?? 'phase',
+      actualChunks,
+      done: date < today && (actualChunks ?? 0) > 0,
       milestone: milestones[milestones.length - 1] ?? null,
       milestones,
-      chunksPerDay: segment?.kind === 'phase' ? segment.chunksPerDay : null,
+      // History nodes size by what was actually done that day.
+      chunksPerDay: segment?.kind === 'phase'
+        ? segment.chunksPerDay
+        : segment?.kind === 'history'
+          ? actualChunks
+          : null,
       segmentKey: segment?.key ?? 'default',
       segmentLabel: segment?.label ?? 'Default pace',
       segmentStart: segment?.start ?? date,
@@ -273,6 +320,8 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
       state: 'future',
       focus: 'gap',
       kind: 'gap',
+      actualChunks: null,
+      done: false,
       milestone: null,
       milestones: [],
       chunksPerDay: null,
@@ -294,10 +343,12 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
  * heavy day is unmistakably a boulder (35 chunks, about 68px).
  * Landmarks are always big; buffer days stay small and pale.
  */
-export function sagaNodeSize(stone: Pick<TrailStone, 'chunksPerDay' | 'kind' | 'milestones' | 'state'>): number {
+export function sagaNodeSize(stone: Pick<TrailStone, 'chunksPerDay' | 'kind' | 'milestones' | 'state' | 'actualChunks'>): number {
   if (stone.kind === 'gap') return 52;
   if (stone.kind === 'buffer' && stone.milestones.length === 0) return 36;
-  const effort = stone.chunksPerDay ?? 0;
+  const effort = stone.state === 'past'
+    ? (stone.actualChunks ?? stone.chunksPerDay ?? 0)
+    : (stone.chunksPerDay ?? 0);
   let size = Math.min(76, Math.max(40, 32 + Math.sqrt(Math.max(0, effort)) * 6));
   if (stone.milestones.length > 0) size = Math.max(size, stone.milestones.length > 1 ? 78 : 68);
   if (stone.state === 'today') size = Math.max(size, 52);
@@ -308,7 +359,8 @@ export interface SagaNode extends TrailStone {
   sizePx: number;
   /** Center y in px from the top of the map. */
   y: number;
-  decoration: 'tree' | 'star' | null;
+  /** Meaningful, sparse: coffee on a heavy stretch, moon on buffer. */
+  decoration: 'coffee' | 'moon' | null;
   decorationXPct: number;
 }
 
@@ -363,9 +415,11 @@ const SAGA_WAVE = [50, 63, 71, 63, 50, 37, 29, 37];
 
 /**
  * Lay the plan out as a vertical saga map: nodes wind left and right
- * down the page, a phase banner heads each stretch, today gets room
- * above for its character and bubble, landmarks get room below for
- * their date pill, and trees and stars sit in the empty bends.
+ * down the page, a slim phase label heads each stretch, today gets
+ * clear room above for its pin and bubble (never under the label),
+ * landmarks get room below for their date pill, and the only side
+ * icons mean something: coffee where a heavy stretch begins, a moon
+ * where the buffer begins.
  */
 export function buildSagaLayout(
   trail: PlanTrail,
@@ -414,6 +468,7 @@ export function buildSagaLayout(
   };
   let cursor = 10;
   let previousSegmentKey: string | null = null;
+  const decoratedSegments = new Set<string>();
   stones.forEach((stone, index) => {
     if (stone.segmentKey !== previousSegmentKey) {
       banners.push({
@@ -426,31 +481,37 @@ export function buildSagaLayout(
         kind: stone.kind,
         y: cursor,
       });
-      // Slim date-forward banner: a time marker, not a level header.
-      cursor += 44;
+      // Slim left-aligned date label: a time marker, not a header.
+      cursor += 40;
       previousSegmentKey = stone.segmentKey;
     }
-    // Room for the character and Today bubble standing on the node.
-    if (stone.state === 'today') cursor += 44;
+    // Clear room for the pin and Today bubble above the node, so a
+    // phase label right before today can never cover the bubble.
+    if (stone.state === 'today') cursor += 64;
     const sizePx = sagaNodeSize(stone);
     const xPct = SAGA_WAVE[index % SAGA_WAVE.length];
     const y = cursor + sizePx / 2;
     cursor += sizePx + 20;
     // Room for the landmark date pill under the node.
     if (stone.milestones.length > 0) cursor += 18;
-    const decorated = index % 3 === 1
-      && stone.state !== 'today'
-      && stone.kind !== 'gap'
-      && stone.milestones.length === 0;
+    // Sparse and meaningful only: a coffee where a heavy stretch
+    // begins, a moon where the buffer begins. No random scenery.
+    const firstOfSegment = !decoratedSegments.has(stone.segmentKey);
+    if (firstOfSegment) decoratedSegments.add(stone.segmentKey);
+    const decoration = firstOfSegment && stone.milestones.length === 0
+      ? stone.kind === 'buffer'
+        ? 'moon' as const
+        : stone.kind === 'phase' && (stone.chunksPerDay ?? 0) > 18
+          ? 'coffee' as const
+          : null
+      : null;
     nodes.push({
       ...stone,
       xPct,
       row: index,
       sizePx,
       y,
-      decoration: decorated
-        ? (Math.floor(index / 3) % 2 === 0 ? 'tree' : 'star')
-        : null,
+      decoration,
       decorationXPct: xPct > 50 ? 13 : xPct < 50 ? 87 : (index % 2 === 0 ? 13 : 87),
     });
     if (levelGroups.length > 0 && stone.state !== 'past' && stone.kind !== 'gap') {
@@ -463,14 +524,12 @@ export function buildSagaLayout(
         .map((thr, i) => ({ thr, i }))
         .filter(({ thr }) => thr > 0 && before < thr && thr <= after);
       if (crossed.length > 0) {
-        const lastCrossed = crossed[crossed.length - 1].i;
-        const next = levelGroups[lastCrossed + 1];
-        const doneLabel = crossed.length === 1
-          ? `${levelGroups[crossed[0].i].label} done`
-          : `${levelGroups[crossed[0].i].label}–${levelGroups[lastCrossed].label} done`;
+        // Just the level being entered, with a flag in the view.
+        // "Level 1 done, Level 2 starts" says one thing twice.
+        const next = levelGroups[crossed[crossed.length - 1].i + 1];
         texts.push({
           kind: 'level',
-          text: next ? `${doneLabel} · ${next.label} starts` : 'All levels done',
+          text: next ? next.label : 'All levels done',
         });
       }
       if (stone.milestones.includes('interview')) {

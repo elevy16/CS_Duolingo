@@ -1449,28 +1449,28 @@ body { background: #dbe4f0; }
 .study-tools .ask-tutor { margin-top: 8px; }
 
 /* Vertical saga map: chunky nodes wind down the plan page. Size is
-   effort, green is done, future is muted, landmarks are big. Phase
-   banners are slim date-forward pills, deliberately unlike the big
-   level headers on the topic path; level progress lives in the side
-   notations instead. */
+   effort and temperature agrees (cool light, warm heavy), green
+   check is a day actually done, landmarks are big. Phase labels are
+   slim left-aligned date pills, deliberately unlike the big level
+   headers on the topic path; level progress lives in side flags. */
 .saga-map { position: relative; margin: 2px 0 4px; }
 .saga-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
 .saga-link {
-  stroke: var(--border); stroke-width: 5; stroke-linecap: round;
-  stroke-dasharray: 0.1 10;
+  stroke: var(--border); stroke-width: 7; stroke-linecap: round;
+  stroke-dasharray: 0.1 11;
 }
 .saga-link.done { stroke: #22c55e; }
 .saga-link.broken { stroke: #f59e0b; stroke-dasharray: 0.1 12; }
 .saga-banner {
   --banner-accent: #7c3aed;
-  position: absolute; left: 14px; right: 14px; z-index: 4;
+  position: absolute; left: 2px; z-index: 4; max-width: 84%;
   display: flex; flex-direction: row; flex-wrap: wrap;
-  align-items: baseline; justify-content: center; gap: 2px 8px;
-  padding: 4px 14px 5px; border-radius: 999px;
+  align-items: baseline; justify-content: flex-start; gap: 2px 8px;
+  padding: 3px 12px 4px 10px; border-radius: 999px;
   background: var(--surface); color: var(--ink);
   border: 1.5px solid var(--border);
   border-left: 6px solid var(--banner-accent);
-  line-height: 1.35; text-align: center;
+  line-height: 1.35; text-align: left;
 }
 .saga-banner strong {
   font-size: 13px; font-weight: 900; color: var(--banner-accent);
@@ -1482,9 +1482,11 @@ body { background: #dbe4f0; }
 .banner-focus-interview { --banner-accent: #c2187a; }
 .banner-focus-mft { --banner-accent: #12805c; }
 .banner-buffer { --banner-accent: #22c55e; }
+.banner-history { --banner-accent: #16a34a; }
 .banner-gap { --banner-accent: #b45309; }
 .saga-level-marker {
   position: absolute; z-index: 3; max-width: 36%;
+  display: inline-flex; align-items: center; gap: 4px;
   transform: translateY(-50%);
   padding: 4px 9px 5px; border-radius: 12px;
   background: var(--surface); color: var(--ink);
@@ -1497,11 +1499,11 @@ body { background: #dbe4f0; }
 .marker-interview { border-style: solid; border-color: #c2187a; }
 .marker-finish { border-style: solid; border-color: #12805c; }
 .saga-decoration {
-  position: absolute; z-index: 1; opacity: 0.6; pointer-events: none;
+  position: absolute; z-index: 1; opacity: 0.85; pointer-events: none;
   transform: translate(-50%, -50%);
 }
-.saga-decoration .plan-landmark-icon { width: 24px; height: 24px; }
-.decoration-star .plan-landmark-icon { width: 19px; height: 19px; }
+.saga-decoration .plan-landmark-icon { width: 26px; height: 26px; }
+.saga-level-marker .plan-landmark-icon { width: 15px; height: 15px; flex: none; }
 .saga-node {
   position: absolute; z-index: 2;
   transform: translate(-50%, -50%);
@@ -1512,18 +1514,24 @@ body { background: #dbe4f0; }
   box-shadow: 0 5px 0 #9fb4c9;
   font-weight: 900; line-height: 1;
 }
-/* One muted family for future days; heavier days glow a little. */
-.saga-node.node-future.effort-light { background: #d7e3ef; }
-.saga-node.node-future.effort-balanced { background: #b9cbe0; }
+/* Effort reads in temperature too: cool light, lavender balanced,
+   warm rose heavy with a soft glow. Green stays only for done. */
+.saga-node.node-future.effort-light { background: #cfe4f5; color: #24506e; }
+.saga-node.node-future.effort-balanced { background: #d9d2f2; color: #453a6b; }
 .saga-node.node-future.effort-heavy {
-  background: #a8bed8;
-  box-shadow: 0 5px 0 #829cb8, 0 0 16px 2px rgba(124, 58, 237, 0.28);
+  background: #f6c3d4; color: #7a2447;
+  box-shadow: 0 5px 0 #d98aa8, 0 0 16px 2px rgba(194, 24, 122, 0.30);
 }
 .saga-node.node-past {
   background: #22c55e; color: #fff; border-color: #16a34a;
   box-shadow: 0 5px 0 #15803d;
 }
 .saga-check { font-size: 22px; font-weight: 900; }
+/* A past day with nothing done is a rest day, not a green check. */
+.saga-node.node-past.node-rest {
+  background: var(--surface); color: var(--muted);
+  border: 2px dashed var(--border); box-shadow: 0 4px 0 var(--border);
+}
 .saga-node.node-today {
   background: #4ade80; color: #14532d; border-color: #16a34a;
   box-shadow: 0 5px 0 #15803d, 0 0 0 4px rgba(74, 222, 128, 0.35),
@@ -1548,7 +1556,7 @@ body { background: #dbe4f0; }
 .effort-heavy .saga-node-count { font-size: 20px; }
 .effort-light .saga-node-count { font-size: 15px; }
 .saga-today-bubble {
-  position: absolute; left: 50%; bottom: calc(100% + 30px);
+  position: absolute; left: 50%; bottom: calc(100% + 36px);
   transform: translateX(-50%);
   background: var(--surface); color: var(--green-text, #15803d);
   border: 2px solid #22c55e; border-radius: 999px;
@@ -1561,19 +1569,19 @@ body { background: #dbe4f0; }
   transform: translateX(-50%);
   border: 5px solid transparent; border-top-color: #22c55e;
 }
-.saga-character {
-  position: absolute; left: 50%; bottom: calc(100% - 8px);
+.saga-pin {
+  position: absolute; left: 50%; bottom: calc(100% - 4px);
   transform: translateX(-50%);
   display: inline-flex; pointer-events: none;
-  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9));
+  filter: drop-shadow(0 2px 3px rgba(194, 24, 122, 0.45));
 }
-.saga-character .plan-landmark-icon { width: 30px; height: 30px; }
+.saga-pin .plan-landmark-icon { width: 28px; height: 28px; }
 .saga-landmark-icons {
   display: inline-flex; align-items: center; gap: 2px; color: var(--ink);
 }
 .saga-landmark-icons .plan-landmark-icon { width: 32px; height: 32px; }
 .saga-node.node-landmark.node-future {
-  background: #e8eef6; border-color: rgba(15, 27, 45, 0.24);
+  border-color: rgba(15, 27, 45, 0.30);
 }
 .saga-count-badge {
   position: absolute; right: -5px; bottom: -3px; z-index: 2;
@@ -1627,13 +1635,12 @@ body { background: #dbe4f0; }
     border-color: rgba(255,255,255,0.16);
     box-shadow: 0 5px 0 rgba(0,0,0,0.45);
   }
-  .saga-node.node-future.effort-light { background: #2c405a; }
-  .saga-node.node-future.effort-balanced { background: #3a5578; }
+  .saga-node.node-future.effort-light { background: #274b66; color: #cfe4f5; }
+  .saga-node.node-future.effort-balanced { background: #453a6b; color: #e2dcf7; }
   .saga-node.node-future.effort-heavy {
-    background: #46688f;
-    box-shadow: 0 5px 0 rgba(0,0,0,0.45), 0 0 16px 2px rgba(167, 139, 250, 0.35);
+    background: #6b3550; color: #fbd7e4;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.45), 0 0 16px 2px rgba(244, 114, 182, 0.38);
   }
-  .saga-node.node-landmark.node-future { background: #40597a; }
   .saga-node.node-past { background: #16a34a; box-shadow: 0 5px 0 #14532d; }
   .saga-node.node-kind-buffer {
     background: #1d3a2a; color: #a7d8b8;
