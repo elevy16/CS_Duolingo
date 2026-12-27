@@ -225,10 +225,10 @@ export function planAnalytics(
     pace,
     headline:
       remainingChunks === 0
-        ? 'Every chunk is done. Reviews and simulations from here.'
+        ? 'Every chunk done 🎉'
         : pace
-          ? `Goal: finish every chunk by ${formatMftDate(pace.finishBy)}, keeping ${pace.bufferDays} days spare. That averages about ${pace.requiredPerDay} new chunks a day; today's quest asks ${todayTarget.questLearnTarget}, as planned.`
-          : `${remainingChunks} chunks left. Set your MFT date and the pace to finish everything, with buffer, appears here.`,
+          ? `Finish every chunk by ${formatMftDate(pace.finishBy)} · ${pace.bufferDays} days spare`
+          : `${remainingChunks} chunks left · set your MFT date`,
   };
 }
 

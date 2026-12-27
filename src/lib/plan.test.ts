@@ -99,9 +99,7 @@ describe('plan analytics pacing math', () => {
     expect(plan.pace?.requiredPerDay).toBe(26);
     expect(plan.pace?.onPace).toBe(false);
     expect(plan.todayTarget.questLearnTarget).toBe(5);
-    expect(plan.headline).toContain('26');
-    expect(plan.headline).toContain('as planned');
-    expect(plan.headline).toContain('finish every chunk');
+    expect(plan.headline).toBe('Finish every chunk by Jan 11, 2027 · 3 days spare');
     // Pace levels: more chunks a day, earlier finish, bigger buffer.
     const [five, , fifteen] = plan.projections;
     expect(five.chunksPerDay).toBe(5);

@@ -20,7 +20,12 @@
 
 export type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
 
-import { parsePlanProposal, type PlanProposal } from './planPhases';
+import {
+  adjustPlanProposal,
+  parsePlanProposal,
+  planNoteOptsOutOfFinishAll,
+  type PlanProposal,
+} from './planPhases';
 
 export type { PlanProposal };
 
@@ -60,6 +65,11 @@ export interface PlanContext {
   mftDate: string | null;
   remainingChunks: number;
   defaultChunksPerDay: number;
+  interviewDate?: string | null;
+  finishBy?: string | null;
+  bufferDays?: number;
+  /** Default true; false only when the learner asks not to finish all. */
+  finishAll?: boolean;
 }
 
 export interface TutorResponse {
@@ -555,11 +565,13 @@ export async function personalizePlan(
   if (!endpoint) {
     return { proposal: null, source: 'fallback', error: 'The AI tutor is not connected, so your default plan stays as it is.' };
   }
+  const finishAll = planContext.finishAll ?? !planNoteOptsOutOfFinishAll(trimmed);
+  const enrichedContext: PlanContext = { ...planContext, finishAll };
   const req: TutorRequest = {
     mode: 'plan-personalize',
     topicTitle: 'Study plan',
     learnerAnswer: trimmed.slice(0, 4000),
-    planContext,
+    planContext: enrichedContext,
   };
   const fetchFn = options.fetchFn ?? fetch;
   const controller = new AbortController();
@@ -574,10 +586,26 @@ export async function personalizePlan(
     if (!res.ok) {
       return { proposal: null, source: 'fallback', error: 'The AI tutor could not be reached just now. Your default plan is unchanged; try again in a bit.' };
     }
-    const proposal = parsePlanProposal(await res.json().catch(() => null), {
+    const parsed = parsePlanProposal(await res.json().catch(() => null), {
       today: planContext.today,
       mftDate: planContext.mftDate,
     });
+    // The model chooses the shape; deterministic client math owns the
+    // total. Unless the learner opted out, daily counts are raised
+    // until the phases cover every remaining chunk by the finish-by
+    // buffer date, with an interview/event day kept light.
+    const proposal = parsed
+      ? adjustPlanProposal(parsed, {
+          today: planContext.today,
+          mftDate: planContext.mftDate,
+          remainingChunks: planContext.remainingChunks,
+          defaultChunksPerDay: planContext.defaultChunksPerDay,
+          interviewDate: planContext.interviewDate,
+          note: trimmed,
+          finishAll,
+          bufferDays: planContext.bufferDays,
+        })
+      : null;
     if (!proposal) {
       return { proposal: null, source: 'fallback', error: 'The AI reply did not contain a usable plan, so nothing changed. Try describing the phases with dates.' };
     }

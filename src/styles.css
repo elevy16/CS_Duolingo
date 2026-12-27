@@ -988,7 +988,7 @@ body { background: #dbe4f0; }
 
 /* --- Your plan redesign + personalized AI phases --- */
 .plan-page h2 { margin-bottom: 4px; }
-.plan-headline { font-size: 17px; line-height: 1.5; margin: 4px 0 14px; color: var(--ink); }
+.plan-headline { font-size: 16px; font-weight: 800; line-height: 1.35; margin: 2px 0 10px; color: var(--ink); }
 .plan-card { padding: 16px; margin: 12px 0; }
 .plan-card h3 { margin: 0 0 10px; }
 .plan-details { margin-top: 10px; }
@@ -1000,6 +1000,7 @@ body { background: #dbe4f0; }
 .plan-date-copy { flex: 1 1 220px; min-width: 0; }
 .plan-date-copy h3 { margin-bottom: 2px; }
 .plan-date-copy .hint { margin: 0; }
+.plan-date-row-second { margin-top: 14px; padding-top: 14px; border-top: 1.5px solid var(--border); }
 .plan-date-controls {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
 }
@@ -1512,17 +1513,17 @@ button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
 /* Winding S snake path: one stepping stone per day. */
 .snake-path { position: relative; margin: 2px 0 4px; }
 .snake-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
-.snake-link { stroke: var(--border); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 6; }
-.snake-link.done { stroke: #22c55e; stroke-dasharray: none; }
-.snake-link.broken { stroke: #f59e0b; stroke-dasharray: 5 7; }
+.snake-link { stroke: var(--border); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 0.1 7; }
+.snake-link.done { stroke: #22c55e; }
+.snake-link.broken { stroke: #f59e0b; stroke-dasharray: 0.1 9; }
 .trail-stone {
-  position: absolute; width: 34px; height: 24px;
+  position: absolute; width: 22px; height: 22px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid rgba(15, 27, 45, 0.18);
-  box-shadow: 0 3px 0 rgba(15, 27, 45, 0.18);
+  box-shadow: 0 2px 0 rgba(15, 27, 45, 0.18);
 }
-.plan-trail-wrap.compact .trail-stone { width: 38px; height: 27px; }
+.plan-trail-wrap.compact .trail-stone { width: 26px; height: 26px; }
 .trail-stone.stone-past { background: #22c55e; }
 .trail-stone.stone-today {
   background: #4ade80; border-color: #16a34a;
@@ -1548,16 +1549,16 @@ button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
   clip-path: polygon(40% 0, 100% 0, 60% 45%, 100% 100%, 30% 100%, 55% 55%, 0 45%);
 }
 .stone-character {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%);
   display: inline-flex; filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9));
 }
-.stone-character .plan-landmark-icon { width: 30px; height: 30px; }
+.stone-character .plan-landmark-icon { width: 26px; height: 26px; }
 .stone-landmark {
-  position: absolute; left: 50%; bottom: 15px; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 0;
   color: var(--ink); z-index: 2; pointer-events: none;
 }
-.stone-landmark .plan-landmark-icon { width: 24px; height: 24px; }
+.stone-landmark .plan-landmark-icon { width: 20px; height: 20px; }
 .stone-landmark small {
   font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap;
   background: var(--surface); border: 1px solid var(--border);
@@ -1573,3 +1574,5 @@ button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
 }
 .stone-today .stone-landmark { transform: translateX(-118%); }
 .stone-today .stone-character { transform: translateX(-12%); }
+
+.plan-math-total { line-height: 1.45; }

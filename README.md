@@ -106,12 +106,16 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows the plan as a winding S-shaped path of stepping stones,
-  one stone per day: past days green, today glowing with a little
-  character standing on it, future stones colored by phase, and
-  briefcase, finish-flag, and trophy landmarks with tiny dates for
-  your interview, finish-by, and MFT days. A plan that falls short
-  shows cracked amber gap stones and a broken connector. The home
+  menu shows the plan under one short goal line as a winding S-shaped
+  dotted trail of small round stepping stones, one stone per day:
+  past days green, today glowing with a little character standing on
+  it, future stones colored by phase, and briefcase, finish-flag, and
+  trophy landmarks with tiny dates for your interview, finish-by, and
+  MFT days. The legend names each phase with its date range and daily
+  count. A plan that falls short shows cracked amber gap stones before
+  the finish flag, scaled to the missing share of the remaining work,
+  while the buffer days after the flag stay buffer. MFT and interview
+  dates share one Dates card. The home
   screen shows a zoomed window of the same path around today, with
   interview and MFT countdown chips (or a prompt to set each date),
   one pace line, and the full math collapsed one tap down.
@@ -123,12 +127,20 @@ actually open every day.
   describe your real schedule by typing or talking ("lighter until my
   final next week, heavier before my interview, stay
   heavy before the MFT") and the AI proposes dated phases with chunks
-  per day and a focus. You review and can edit every phase before applying;
-  nothing changes until you confirm, and resetting to the default plan
-  is one tap. Applied phases drive today's quest finish line, the
+  per day and a focus. Finishing every remaining chunk by the
+  finish-by date (test date minus 3 buffer days) is the default goal:
+  the app recalculates the proposal deterministically, keeps light
+  stretches and an interview or exam day light, raises heavy daily
+  counts until the phase total covers every remaining chunk, and
+  shows each phase as days × chunks/day = subtotal with the counted
+  total. Only an explicit request not to finish everything, or a
+  stated daily cap, turns that goal off. You review and can edit every
+  phase before applying; nothing changes until you confirm, and
+  resetting to the default plan is one tap. Applied phases drive today's quest finish line, the
   chunks-per-day target, and the finish projection, which stays honest
   when phases are not enough and names the options plainly. Only your
-  note and aggregate facts (dates, remaining chunks, default chunk pace) are sent,
+  note and aggregate facts (dates, remaining chunks, default chunk pace,
+  finish-by buffer, and whether finishing all is required) are sent,
   and only when you tap ask.
 - **Stage-aware MFT gap advice.** The MFT Curriculum map does not call
   later, unreached categories a "biggest gap" while you are learning in

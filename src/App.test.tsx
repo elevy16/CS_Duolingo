@@ -222,6 +222,15 @@ describe('topic tags and two paths', () => {
     expect(styles).toMatch(/\.dashboard-chip \.button-main,\s*\.dashboard-chip \.button-sub \{\s*white-space: normal; overflow: visible;/);
     expect(styles).toContain('.countdown-chip');
     expect(appSource).toContain('proposalEditing');
+    expect(appSource).toContain('Total by');
+    expect(appSource).toContain('days ×');
+    expect(appSource).toContain('covers every chunk');
+    expect(appSource).toContain('trailLinkPath');
+    expect(appSource).toContain('aria-label="Dates"');
+    expect(appSource).not.toContain('aria-label="MFT date"');
+    expect(appSource).not.toContain('aria-label="Interview date"');
+    expect(styles).toMatch(/\.trail-stone \{\s*position: absolute; width: 22px; height: 22px;/);
+    expect(styles).toContain('stroke-dasharray: 0.1 7');
     expect(appSource).not.toContain('plan-stats');
     expect(styles).toContain('.mft-progress-fill');
   });

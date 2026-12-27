@@ -57,8 +57,8 @@ import {
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
-import { diffDaysISO, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
-import { buildPlanTrail, buildTrailStones, layoutTrailStones, zoomTrailStones } from './lib/planTrail';
+import { diffDaysISO, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { buildPlanTrail, buildTrailStones, layoutTrailStones, trailLinkPath, zoomTrailStones } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -2420,9 +2420,9 @@ function PlanTrailView({
   });
   const paceLine = plan.pace
     ? plan.pace.onPace
-      ? `On pace to finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare.`
-      : `Plan schedules ${plan.pace.plannedChunks} of ${plan.remainingChunks} chunks by ${formatMftDate(plan.pace.finishBy)}; finishing all averages about ${plan.pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`
-    : `${plan.doneChunks} of ${plan.totalChunks} chunks done. Set your MFT date to see the finish pace.`;
+      ? `On pace · ${plan.pace.plannedChunks}/${plan.remainingChunks} chunks planned`
+      : `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · needs ~${plan.pace.requiredPerDay}/day`
+    : `${plan.doneChunks}/${plan.totalChunks} chunks done`;
   const milestoneKind: Record<string, LandmarkKind> = {
     start: 'sprout',
     interview: 'briefcase',
@@ -2437,9 +2437,9 @@ function PlanTrailView({
     compact ? 6 : 7,
   );
   const rows = stones.length ? stones[stones.length - 1].row + 1 : 1;
-  const rowH = compact ? 58 : 56;
+  const rowH = compact ? 52 : 48;
   const height = rows * rowH + 14;
-  const yFor = (row: number) => row * rowH + 34;
+  const yFor = (row: number) => row * rowH + 30;
   const gapSegment = trail.segments.find((seg) => seg.kind === 'gap');
   return (
     <div className={compact ? 'plan-trail-wrap compact' : 'plan-trail-wrap'}>
@@ -2458,13 +2458,12 @@ function PlanTrailView({
           {stones.slice(1).map((stone, i) => {
             const prev = stones[i];
             const broken = stone.kind === 'gap' || prev.kind === 'gap';
+            const points = stones.map((item) => ({ xPct: item.xPct, y: yFor(item.row) }));
             return (
-              <line
-                key={`link-${stone.date}`}
-                x1={prev.xPct}
-                y1={yFor(prev.row)}
-                x2={stone.xPct}
-                y2={yFor(stone.row)}
+              <path
+                key={`link-${stone.id}`}
+                d={trailLinkPath(points, i)}
+                fill="none"
                 className={`snake-link${broken ? ' broken' : ''}${stone.state === 'past' || stone.state === 'today' ? ' done' : ''}`}
                 vectorEffect="non-scaling-stroke"
               />
@@ -2473,10 +2472,10 @@ function PlanTrailView({
         </svg>
         {stones.map((stone) => (
           <span
-            key={stone.date}
+            key={stone.id}
             className={`trail-stone stone-${stone.state} trail-${stone.focus}${stone.kind === 'gap' ? ' stone-gap' : ''}`}
             style={{ left: `${stone.xPct}%`, top: yFor(stone.row) }}
-            title={formatMftDate(stone.date)}
+            title={stone.kind === 'gap' ? gapSegment?.label : formatMftDate(stone.date)}
           >
             {stone.kind === 'gap' && <span className="stone-crack" aria-hidden="true" />}
             {stone.state === 'today' && (
@@ -2526,9 +2525,20 @@ function PlanTrailView({
               <li key={segment.key}>
                 <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
                 <strong>{segment.label}</strong>
+                {' · '}
+                {segment.start === segment.end
+                  ? shortDate(segment.start)
+                  : `${shortDate(segment.start)}–${shortDate(segment.end)}`}
                 {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay}/day` : ''}
               </li>
             ))}
+            <li>
+              <span aria-hidden="true">💼 </span>
+              <strong>Interview</strong>
+              {progress.interviewDate
+                ? ` · ${shortDate(progress.interviewDate)}`
+                : ' · set date below'}
+            </li>
           </ul>
           <p className="plan-pace-line">{paceLine}</p>
         </>
@@ -2597,6 +2607,9 @@ function YourPlan({
       mftDate: plan.mftDate,
       remainingChunks: plan.remainingChunks,
       defaultChunksPerDay: plan.effort,
+      interviewDate: progress.interviewDate ?? null,
+      finishBy: plan.pace?.finishBy ?? null,
+      bufferDays: plan.pace?.bufferDays ?? 3,
     });
     setAsking(false);
     if (res.proposal) {
@@ -2630,6 +2643,29 @@ function YourPlan({
     setNote('');
     setEditing(false);
   };
+
+  const proposalMath = proposal
+    ? planProposalMath(proposal.phases, {
+        today: todayISO(),
+        mftDate: plan.mftDate,
+        remainingChunks: plan.remainingChunks,
+        defaultChunksPerDay: plan.effort,
+        interviewDate: progress.interviewDate ?? null,
+        finishAll: proposal.math?.finishAll ?? true,
+        bufferDays: plan.pace?.bufferDays ?? 3,
+      })
+    : null;
+  const proposalMathLine = proposalMath ? (
+    <p className="hint plan-math-total">
+      <strong>
+        Total by {formatMftDate(proposalMath.finishBy)}: {proposalMath.totalChunks} chunks.
+      </strong>{' '}
+      {proposalMath.remainingChunks} remaining, so this plan{' '}
+      {proposalMath.coversRemaining
+        ? `covers every chunk${proposalMath.surplusChunks > 0 ? ` with ${proposalMath.surplusChunks} to spare` : ''}, keeping ${proposalMath.bufferDays} buffer days before the test.`
+        : `is ${proposalMath.shortfallChunks} chunks short of finishing every chunk by then.`}
+    </p>
+  ) : null;
 
   const phaseRow = (phase: PlanPhase, today: boolean) => (
     <li key={`${phase.start}-${phase.label}`} className={today ? 'phase-row today' : 'phase-row'}>
@@ -2724,14 +2760,15 @@ function YourPlan({
         </details>
       </section>
 
-      <section className="plan-card" aria-label="MFT date">
+      <section className="plan-card" aria-label="Dates">
+        <h3>Dates</h3>
         <div className="plan-date-row">
           <div className="plan-date-copy">
-            <h3>MFT date</h3>
+            <strong>🏆 MFT</strong>
             <p className="hint">
               {plan.mftDate
-                ? `🗓 ${formatMftDate(plan.mftDate)}${plan.daysLeft !== null && plan.daysLeft > 0 ? ` · ${plan.daysLeft} days to study, review, and simulate` : plan.daysLeft === 0 ? ' · today, light review only' : ' · date passed'}`
-                : 'No date set. Add one to see your finish projection and buffer.'}
+                ? `${formatMftDate(plan.mftDate)}${plan.daysLeft !== null && plan.daysLeft > 0 ? ` · ${plan.daysLeft} days left` : plan.daysLeft === 0 ? ' · today' : ' · date passed'}`
+                : 'No date set'}
             </p>
           </div>
           <div className="plan-date-controls">
@@ -2759,16 +2796,13 @@ function YourPlan({
             )}
           </div>
         </div>
-      </section>
-
-      <section className="plan-card" aria-label="Interview date">
-        <div className="plan-date-row">
+        <div className="plan-date-row plan-date-row-second">
           <div className="plan-date-copy">
-            <h3>Interview date</h3>
+            <strong>💼 Interview</strong>
             <p className="hint">
               {progress.interviewDate
-                ? `🗓 ${formatMftDate(progress.interviewDate)} · shown as a countdown on the Interview Path`
-                : 'No date set. Add one to see a countdown on the Interview Path.'}
+                ? `${formatMftDate(progress.interviewDate)} · ${Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days left`
+                : 'No date set'}
             </p>
           </div>
           <div className="plan-date-controls">
@@ -2850,14 +2884,22 @@ function YourPlan({
               {proposal.explanation || 'Here is the proposed plan. Check it before applying.'}
             </p>
             {!proposalEditing && (
+              <>
               <ul className="plan-summary-lines">
-                {proposal.phases.map((phase, i) => (
-                  <li key={`${phase.start}-${i}`}>
-                    <strong>{phase.label}:</strong> {formatMftDate(phase.start)} –{' '}
-                    {formatMftDate(phase.end)}, {phase.chunksPerDay} chunks/day, {phase.focus} focus.
-                  </li>
-                ))}
+                {proposal.phases.map((phase, i) => {
+                  const item = proposalMath?.phaseTotals[i];
+                  return (
+                    <li key={`${phase.start}-${i}`}>
+                      <strong>{phase.label}:</strong> {formatMftDate(phase.start)} –{' '}
+                      {formatMftDate(phase.end)}, {item?.days ?? 0} days ×{' '}
+                      {phase.chunksPerDay} chunks/day = {item?.totalChunks ?? 0} chunks,{' '}
+                      {phase.focus} focus.
+                    </li>
+                  );
+                })}
               </ul>
+              {proposalMathLine}
+              </>
             )}
             {proposalEditing && (
             <ul className="phase-list">
@@ -2960,6 +3002,7 @@ function YourPlan({
                 Add a phase
               </button>
             )}
+            {proposalEditing && proposalMathLine}
             {planError && <p className="hint plan-error">{planError}</p>}
             <div className="button-row">
               <button className="primary" onClick={applyProposal}>Apply this plan</button>

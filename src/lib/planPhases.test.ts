@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adjustPlanProposal,
   bufferLabel,
   finishPace,
   chunksFromLegacyHours,
   questLearnTarget,
   parsePlanProposal,
   phaseForDate,
+  planNoteOptsOutOfFinishAll,
+  planProposalMath,
   projectPhases,
   sanitizePlanPhases,
 } from './planPhases';
@@ -193,5 +196,98 @@ describe('slack bank and heavy-day catch-up', () => {
     });
     expect(heavy.catchUpToday).toBe(0);
     expect(heavy.target).toBe(23);
+  });
+});
+
+
+describe('AI proposal finish-everything math', () => {
+  const screenshotProposal = {
+    explanation:
+      'Light until the final, then heavy. The heavy days are set at about 20 chunks a day.',
+    phases: [
+      { label: 'Light until final', start: '2026-12-26', end: '2026-12-28', chunksPerDay: 4, focus: 'light' as const },
+      { label: 'Heavy to interview', start: '2026-12-29', end: '2027-01-03', chunksPerDay: 20, focus: 'interview' as const },
+      { label: 'Interview prep on the day', start: '2027-01-04', end: '2027-01-04', chunksPerDay: 20, focus: 'interview' as const },
+      { label: 'Heavy until the test', start: '2027-01-05', end: '2027-01-13', chunksPerDay: 20, focus: 'mft' as const },
+    ],
+  };
+  const input = {
+    today: '2026-12-26',
+    mftDate: '2027-01-14',
+    remainingChunks: 465,
+    defaultChunksPerDay: 5,
+    note: 'Light until my final, then heavy until my interview, then stay heavy.',
+  };
+
+  it('raises heavy phases, keeps light and interview day light, and covers all by buffer date', () => {
+    const adjusted = adjustPlanProposal(screenshotProposal, input);
+    expect(adjusted.math?.finishBy).toBe('2027-01-11');
+    expect(adjusted.math?.bufferDays).toBe(3);
+    expect(adjusted.phases.map((phase) => phase.chunksPerDay)).toEqual([4, 35, 5, 35]);
+    expect(adjusted.phases[2].focus).toBe('light');
+    expect(adjusted.phases[3].end).toBe('2027-01-11');
+    expect(adjusted.math?.phaseTotals.map((item) => item.totalChunks)).toEqual([12, 210, 5, 245]);
+    expect(adjusted.math?.totalChunks).toBe(472);
+    expect(adjusted.math?.coversRemaining).toBe(true);
+    expect(adjusted.explanation).not.toContain('20 chunks a day');
+    expect(adjusted.explanation).toContain('total 472 chunks');
+    expect(adjusted.adjusted).toBe(true);
+  });
+
+  it('only skips finish-everything when the learner explicitly asks otherwise', () => {
+    expect(planNoteOptsOutOfFinishAll(input.note)).toBe(false);
+    expect(planNoteOptsOutOfFinishAll('I do not need to finish every chunk.')).toBe(true);
+    expect(planNoteOptsOutOfFinishAll('Heavy after my final, but max 20 chunks a day.')).toBe(true);
+    const optedOut = adjustPlanProposal(screenshotProposal, {
+      ...input,
+      note: 'I do not need to finish every chunk, max 20 chunks a day.',
+    });
+    expect(optedOut.math?.finishAll).toBe(false);
+    expect(optedOut.phases.map((phase) => phase.chunksPerDay)).toEqual([4, 20, 5, 20]);
+    expect(optedOut.math?.totalChunks).toBe(317);
+    expect(optedOut.math?.shortfallChunks).toBe(148);
+  });
+
+  it('splits a known interview date out of a heavy phase and fills gaps', () => {
+    const adjusted = adjustPlanProposal(
+      {
+        explanation: 'Heavy throughout.',
+        phases: [
+          { label: 'Heavy', start: '2026-12-29', end: '2027-01-11', chunksPerDay: 20, focus: 'interview' },
+        ],
+      },
+      { ...input, interviewDate: '2027-01-04' },
+    );
+    expect(adjusted.phases[0].label).toBe('Steady stretch');
+    const event = adjusted.phases.find((phase) => phase.start === '2027-01-04');
+    expect(event?.chunksPerDay).toBe(5);
+    expect(event?.focus).toBe('light');
+    expect(adjusted.math?.coversRemaining).toBe(true);
+    expect(adjusted.phases.length).toBeLessThanOrEqual(8);
+  });
+
+  it('does not lower an already-covering plan and reports impossible caps honestly', () => {
+    const covering = adjustPlanProposal(screenshotProposal, {
+      ...input,
+      remainingChunks: 200,
+    });
+    expect(covering.phases[1].chunksPerDay).toBe(20);
+    expect(covering.math?.coversRemaining).toBe(true);
+
+    const impossible = adjustPlanProposal(screenshotProposal, {
+      ...input,
+      remainingChunks: 5000,
+    });
+    expect(Math.max(...impossible.phases.map((phase) => phase.chunksPerDay))).toBe(60);
+    expect(impossible.math?.coversRemaining).toBe(false);
+    expect(impossible.math?.shortfallChunks).toBeGreaterThan(0);
+  });
+
+  it('phase math subtotals sum to the counted total', () => {
+    const math = planProposalMath(screenshotProposal.phases, input);
+    expect(math.phaseTotals.reduce((sum, item) => sum + item.totalChunks, 0))
+      .toBe(math.totalChunks);
+    expect(math.totalChunks).toBe(292);
+    expect(math.shortfallChunks).toBe(173);
   });
 });

@@ -33,6 +33,12 @@ export interface PlanTrail {
   milestones: TrailMilestone[];
   donePct: number;
   gapChunks: number;
+  remainingChunks: number;
+  plannedChunks: number | null;
+  /** Missing share of the remaining work, 0..1. */
+  gapShare: number;
+  /** Cracked stones inserted before the finish flag, scaled by gapShare. */
+  gapStones: number;
 }
 
 export function buildPlanTrail(input: {
@@ -94,21 +100,49 @@ export function buildPlanTrail(input: {
           },
         ];
 
-  // The stretch between finish-by and the test is buffer when the plan
-  // covers everything, and a visible gap when it falls short.
+  // The stretch between finish-by and the test is always buffer.
+  // A shortfall is shown before the finish flag, scaled to the share
+  // of remaining work the plan does not schedule, so a huge gap does
+  // not hide inside the three buffer days.
+  const gapShare = input.remainingChunks > 0
+    ? Math.min(1, gapChunks / input.remainingChunks)
+    : 0;
+  const gapStones = gapChunks > 0
+    ? Math.max(1, Math.min(8, Math.round(gapShare * 8)))
+    : 0;
+  if (gapChunks > 0 && input.finishBy) {
+    raw.push({
+      key: 'gap',
+      label: `Gap: ${gapChunks} chunks short`,
+      start: input.finishBy,
+      end: input.finishBy,
+      chunksPerDay: null,
+      focus: 'gap',
+      kind: 'gap',
+    });
+  }
   if (input.mftDate && input.finishBy && input.finishBy < input.mftDate) {
     raw.push({
-      key: gapChunks > 0 ? 'gap' : 'buffer',
-      label: gapChunks > 0 ? `Gap: ${gapChunks} chunks short` : 'Buffer',
-      start: input.finishBy,
+      key: 'buffer',
+      label: 'Buffer',
+      start: addDaysISO(input.finishBy, 1),
       end: input.mftDate,
       chunksPerDay: null,
-      focus: gapChunks > 0 ? 'gap' : 'buffer',
-      kind: gapChunks > 0 ? 'gap' : 'buffer',
+      focus: 'buffer',
+      kind: 'buffer',
     });
   }
 
   const segments: TrailSegment[] = raw.map((segment) => {
+    if (segment.kind === 'gap') {
+      const finishPct = pct(segment.start);
+      const widthPct = Math.max(4, gapShare * finishPct);
+      return {
+        ...segment,
+        leftPct: Math.max(0, finishPct - widthPct),
+        widthPct,
+      };
+    }
     const leftPct = pct(segment.start);
     const rightPct = pct(addDaysISO(segment.end, 1));
     return {
@@ -144,11 +178,16 @@ export function buildPlanTrail(input: {
         ? Math.min(100, (input.doneChunks / input.totalChunks) * 100)
         : 0,
     gapChunks,
+    remainingChunks: input.remainingChunks,
+    plannedChunks: input.plannedChunks,
+    gapShare,
+    gapStones,
   };
 }
 
 /** One stepping stone per day on the winding S path. */
 export interface TrailStone {
+  id: string;
   date: string;
   state: 'past' | 'today' | 'future';
   focus: string;
@@ -177,11 +216,13 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
     // The character marks today; a same-day landmark keeps its icon.
     if (m.key !== 'today') milestoneByDate.set(m.date, m.key);
   }
-  return [...dates].sort().map((date) => {
+  const stones: TrailStone[] = [...dates].sort().map((date) => {
     const segment =
-      trail.segments.find((s) => date >= s.start && date <= s.end) ??
+      trail.segments.find((s) => s.kind !== 'gap' && date >= s.start && date <= s.end) ??
+      trail.segments.find((s) => s.kind !== 'gap') ??
       trail.segments[trail.segments.length - 1];
     return {
+      id: date,
       date,
       state: date < today ? 'past' : date === today ? 'today' : 'future',
       focus: segment?.focus ?? 'balanced',
@@ -191,6 +232,24 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
       row: 0,
     };
   });
+  if (trail.gapStones > 0) {
+    const finishIdx = stones.findIndex((stone) => stone.milestone === 'finish-by');
+    const mftIdx = stones.findIndex((stone) => stone.milestone === 'mft');
+    const insertAt = finishIdx >= 0 ? finishIdx : mftIdx >= 0 ? mftIdx : stones.length;
+    const gapDate = stones[insertAt]?.date ?? trail.end;
+    const gapStones: TrailStone[] = Array.from({ length: trail.gapStones }, (_, i) => ({
+      id: `gap-${i}`,
+      date: gapDate,
+      state: 'future',
+      focus: 'gap',
+      kind: 'gap',
+      milestone: null,
+      xPct: 0,
+      row: 0,
+    }));
+    stones.splice(insertAt, 0, ...gapStones);
+  }
+  return stones;
 }
 
 /**
@@ -216,4 +275,29 @@ export function zoomTrailStones(stones: TrailStone[], count = 12): TrailStone[] 
     stones.length - count,
   );
   return stones.slice(start, start + count);
+}
+
+
+export interface TrailPoint {
+  xPct: number;
+  y: number;
+}
+
+/**
+ * Smooth dotted curve through the stones. Each link is one
+ * Catmull-Rom segment converted to a cubic Bezier, so the trail
+ * bends around row turns instead of zig-zagging in straight lines.
+ */
+export function trailLinkPath(points: TrailPoint[], index: number): string {
+  const p1 = points[index];
+  const p2 = points[index + 1];
+  if (!p1 || !p2) return '';
+  const p0 = points[index - 1] ?? p1;
+  const p3 = points[index + 2] ?? p2;
+  const c1x = p1.xPct + (p2.xPct - p0.xPct) / 6;
+  const c1y = p1.y + (p2.y - p0.y) / 6;
+  const c2x = p2.xPct - (p3.xPct - p1.xPct) / 6;
+  const c2y = p2.y - (p3.y - p1.y) / 6;
+  const n = (value: number) => Math.round(value * 100) / 100;
+  return `M ${n(p1.xPct)} ${n(p1.y)} C ${n(c1x)} ${n(c1y)}, ${n(c2x)} ${n(c2y)}, ${n(p2.xPct)} ${n(p2.y)}`;
 }

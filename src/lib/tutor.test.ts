@@ -371,10 +371,15 @@ describe('personalized plan proposal', () => {
     expect(res.source).toBe('ai');
     expect(res.proposal?.phases).toHaveLength(3);
     expect(res.proposal?.phases[0].chunksPerDay).toBe(5);
+    // Client validation raises heavy phases until the total covers
+    // all 401 remaining chunks by the finish-by buffer date.
+    expect(res.proposal?.phases.map((phase) => phase.chunksPerDay)).toEqual([5, 28, 28]);
+    expect(res.proposal?.math?.totalChunks).toBe(412);
+    expect(res.proposal?.math?.coversRemaining).toBe(true);
     const body = JSON.parse(fetchFn.mock.calls[0][1]?.body as string);
     expect(body.mode).toBe('plan-personalize');
     expect(body.learnerAnswer).toBe(note);
-    expect(body.planContext).toEqual(context);
+    expect(body.planContext).toEqual({ ...context, finishAll: true });
     expect(body).not.toHaveProperty('progress');
   });
 
@@ -397,6 +402,10 @@ describe('personalized plan proposal', () => {
     expect(tutorApiSource).toContain('plan-personalize');
     expect(tutorApiSource).toContain('Never invent progress');
     expect(tutorApiSource).toContain('Never exceed 60 chunks a day');
+    expect(tutorApiSource).toContain('Finishing every remaining chunk by the finish-by date is the default goal');
+    expect(tutorApiSource).toContain('multiply its inclusive day count by its chunksPerDay');
+    expect(tutorApiSource).toContain('An interview or exam day itself is a light day');
+    expect(tutorApiSource).toContain('function adjustPlan(');
   });
 });
 

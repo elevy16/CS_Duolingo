@@ -46,7 +46,16 @@ declare const process: { env: Record<string, string | undefined> };
 type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
 type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
 interface PlanPhase { label: string; start: string; end: string; chunksPerDay: number; focus: PlanFocus; }
-interface PlanContext { today: string; mftDate: string | null; remainingChunks: number; defaultChunksPerDay: number; }
+interface PlanContext {
+  today: string;
+  mftDate: string | null;
+  remainingChunks: number;
+  defaultChunksPerDay: number;
+  interviewDate?: string | null;
+  finishBy?: string | null;
+  bufferDays?: number;
+  finishAll?: boolean;
+}
 type GradeVerdict = 'correct' | 'partly' | 'not-yet';
 interface GradeResult { verdict: GradeVerdict; gotRight: string; fix: string; modelAnswer: string; }
 
@@ -179,6 +188,10 @@ function validateBody(body: unknown): ValidatedRequest | null {
       : legacyDefault;
     if (!pc || typeof pc !== 'object' || !iso(pc.today) ||
         !(pc.mftDate === null || iso(pc.mftDate)) ||
+        !(pc.interviewDate === undefined || pc.interviewDate === null || iso(pc.interviewDate)) ||
+        !(pc.finishBy === undefined || pc.finishBy === null || iso(pc.finishBy)) ||
+        !(pc.bufferDays === undefined || (typeof pc.bufferDays === 'number' && Number.isInteger(pc.bufferDays) && pc.bufferDays >= 0 && pc.bufferDays <= 30)) ||
+        !(pc.finishAll === undefined || typeof pc.finishAll === 'boolean') ||
         typeof pc.remainingChunks !== 'number' || !Number.isInteger(pc.remainingChunks) ||
         pc.remainingChunks < 0 || pc.remainingChunks > 10000 ||
         !Number.isInteger(defaultChunks) ||
@@ -188,6 +201,10 @@ function validateBody(body: unknown): ValidatedRequest | null {
       mftDate: pc.mftDate as string | null,
       remainingChunks: pc.remainingChunks,
       defaultChunksPerDay: defaultChunks,
+      interviewDate: (pc.interviewDate as string | null | undefined) ?? null,
+      finishBy: (pc.finishBy as string | null | undefined) ?? null,
+      bufferDays: pc.bufferDays as number | undefined,
+      finishAll: pc.finishAll as boolean | undefined,
     };
   }
 
@@ -283,12 +300,14 @@ function systemPrompt(req: ValidatedRequest): string {
   } else if (req.mode === 'plan-personalize') {
     lines.push(
       'The learner wants a personalized study plan in dated phases. Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"phases": [{"label": string, "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "chunksPerDay": number, "focus": "interview" | "mft" | "balanced" | "light"}], "explanation": string}.',
-      'Use the plan facts in the learner message: today, the MFT date when set, remaining chunks and the default chunks per day. Copy the exact years from the plan facts: when the learner names a month and day without a year, infer the year from today and the test date, so a month earlier than the current month means next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
-      'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the day before the MFT when an MFT date is set. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date. A final phase before the MFT may end the day before the test.',
-      'Translate intensity words into chunks per day relative to the default: light is about 3 to 5 chunks a day, normal is the default, heavy is about 15 to 25 chunks a day, really heavy is about 25 to 30 chunks a day. Use a chunk count the learner states explicitly. If the learner describes intensity in hours, treat that only as an intensity signal and choose a comparable chunk count, without claiming how long chunks take. Never exceed 60 chunks a day, and never schedule a punishing day to make the math work.',
+      'Use the plan facts in the learner message: today, the MFT date when set, the interview date when set, the finish-by date, buffer days, whether finishing every chunk is required, remaining chunks and the default chunks per day. Copy the exact years from the plan facts: when the learner names a month and day without a year, infer the year from today and the test date, so a month earlier than the current month means next year. Never invent progress, scores, or dates the learner did not give or that are not in the plan facts.',
+      'Phases are inclusive date ranges, sorted, non-overlapping, and together cover today through the finish-by date in the plan facts. The finish-by date is the test date minus the buffer days, so do not schedule new chunks in the buffer stretch. When the learner says lighter until an event date and heavier from that date, the light phase ends the day before the event and the heavy phase starts on the event date, unless that event is an interview or exam day itself, which stays light.',
+      'Finishing every remaining chunk by the finish-by date is the default goal, and the plan facts say whether it is required. Do the arithmetic before answering: for each phase multiply its inclusive day count by its chunksPerDay, add the phase totals, and check the sum is at least the remaining chunks. If it is short, raise the non-light phases, keeping light and rest days as asked, until the total covers every remaining chunk. Only skip this when the plan facts say finishing all is not required or the learner explicitly caps the daily count or asks not to finish everything. The app recalculates and validates the same math, so a short total will be corrected rather than shown as written.',
+      'An interview or exam day itself is a light day, at most 5 chunks, even when the surrounding stretch is heavy. Split a heavy phase around that single day instead of scheduling a heavy count on it.',
+      'Translate intensity words into chunks per day relative to the default: light is about 3 to 5 chunks a day, normal is the default, heavy starts around 15 to 25 chunks a day, and really heavy around 25 to 30 chunks a day, then raise heavy counts above those starting points when the finish-everything total requires it. Respect an explicit maximum or exact daily count the learner states. If the learner describes intensity in hours, treat that only as an intensity signal and choose a comparable chunk count, without claiming how long chunks take. Never exceed 60 chunks a day.',
       'Focus values: "light" for a deliberately light stretch, "interview" when preparing for an interview, "mft" when the stretch is mainly test coverage, and "balanced" otherwise.',
       'Labels are short and specific, naming the reason, for example Light until [event], Heavy before [event], or Steady until the test, using events the learner named. Keep each label under 60 characters.',
-      'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not compute or claim total chunks or whether the plan covers the remaining work: the app computes that math itself and shows it next to your phases, and your arithmetic would only contradict it. Name any trade-off in words only, with no guilt language and no alarm.',
+      'explanation: two or three short full sentences in plain words saying how the phases follow what the learner asked for. Do not state daily chunk counts or totals in the explanation, because the app validates the arithmetic and shows the exact phase totals next to your phases. Name any trade-off in words only, with no guilt language and no alarm.',
       'Never use double-quote characters inside field values, because they break the JSON. Use single quotes when quoting the learner.',
       'Shape example with placeholder values only: {"phases":[{"label":"Light stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","chunksPerDay":5,"focus":"light"},{"label":"Heavy stretch","start":"YYYY-MM-DD","end":"YYYY-MM-DD","chunksPerDay":23,"focus":"balanced"}],"explanation":"Two plain sentences."} Follow that shape exactly, replacing every placeholder with the real dates from the plan facts and the learner note.',
     );
@@ -360,6 +379,10 @@ function userPrompt(req: ValidatedRequest): string {
     const pc = req.planContext;
     parts.push(
       `Plan facts: today is ${pc.today}. MFT date: ${pc.mftDate ?? 'not set'}. ` +
+      `Interview date: ${pc.interviewDate ?? 'not set'}. ` +
+      `Finish-by date: ${pc.finishBy ?? 'test date minus buffer days'}. ` +
+      `Buffer days: ${pc.bufferDays ?? 3}. ` +
+      `Finishing every chunk required: ${pc.finishAll === false ? 'no, the learner asked otherwise' : 'yes'}. ` +
       `Remaining chunks: ${pc.remainingChunks}. ` +
       `Default pace: ${pc.defaultChunksPerDay} chunks a day.`,
     );
@@ -582,7 +605,222 @@ function parseGrade(text: string): GradeResult | null {
   }
 }
 
-function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; explanation: string } | null {
+
+interface PlanMath {
+  finishBy: string;
+  bufferDays: number;
+  remainingChunks: number;
+  totalChunks: number;
+  surplusChunks: number;
+  shortfallChunks: number;
+  finishAll: boolean;
+  coversRemaining: boolean;
+  phaseTotals: Array<{ days: number; totalChunks: number; eventDay: boolean }>;
+}
+
+function addDaysISODate(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400000)
+    .toISOString().slice(0, 10);
+}
+
+function diffDaysISODate(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+}
+
+function explicitPlanCap(note: string): number | null {
+  const match = note.toLowerCase().replace(/[’]/g, "'").match(
+    /\b(?:exactly|max(?:imum)?|at most|no more than|not more than|keep (?:it|them|days?) (?:to|at|under)|under|cap(?:ped)? at)\s+(\d{1,2})\s+chunks?\s*(?:a day|per day|\/day|daily)?\b/,
+  );
+  return match ? Math.min(60, Math.max(0, Number(match[1]))) : null;
+}
+
+function planOptsOut(note: string): boolean {
+  const text = note.toLowerCase().replace(/[’]/g, "'");
+  if (explicitPlanCap(text) !== null) return true;
+  return [
+    /\b(?:do not|don't|dont|no need|not need|not necessary|not trying|not aiming|not required|don't have to|do not have to|not have to|not going to)\b[^.]{0,50}\b(?:finish|complete|cover)\b[^.]{0,40}\b(?:all|every|everything)\b/,
+    /\b(?:not|no)\s+(?:every|all)\s+chunks?\b/,
+    /\b(?:finish|cover|do)\s+(?:only|just)\b/,
+    /\bonly\s+(?:the\s+)?(?:interview core|core topics|core material|some topics|some chunks)\b/,
+    /\b(?:skip|leave|drop)\s+(?:some|the rest|mft-only|the mft-only|remaining)\b/,
+    /\beven if\b[^.]{0,50}\b(?:do not|don't|does not|doesn't|not)\s+(?:finish|cover)\b/,
+  ].some((pattern) => pattern.test(text));
+}
+
+function isEventPhase(phase: PlanPhase, interviewDate?: string | null): boolean {
+  if (interviewDate && phase.start === interviewDate && phase.end === interviewDate) return true;
+  if (phase.start !== phase.end) return false;
+  const label = phase.label.toLowerCase();
+  if (/\b(before|until|after)\b/.test(label)) return false;
+  return /\b(interview|exam|final|test|event|appointment|presentation)\b/.test(label);
+}
+
+/**
+ * Deterministic plan validation. The model chooses the shape; this
+ * code owns the arithmetic. Unless the learner explicitly opted out,
+ * phases are clipped to the finish-by buffer date, gaps are filled,
+ * an interview/event day is kept light, and non-light daily counts
+ * are raised until the total covers every remaining chunk.
+ */
+function adjustPlan(
+  rawPhases: PlanPhase[],
+  explanation: string,
+  req: ValidatedRequest,
+): { phases: PlanPhase[]; explanation: string; math: PlanMath } | null {
+  const pc = req.planContext;
+  if (!pc || rawPhases.length === 0) return null;
+  const note = req.learnerAnswer ?? '';
+  const finishAll = pc.finishAll ?? !planOptsOut(note);
+  const cap = explicitPlanCap(note) ?? 60;
+  const requestedBuffer = Math.max(0, Math.round(pc.bufferDays ?? 3));
+  let finishBy: string;
+  let bufferDays = requestedBuffer;
+  if (pc.mftDate && pc.mftDate >= pc.today) {
+    if (finishAll) {
+      const candidate = addDaysISODate(pc.mftDate, -requestedBuffer);
+      finishBy = candidate >= pc.today ? candidate : pc.today;
+    } else {
+      finishBy = pc.mftDate > pc.today ? addDaysISODate(pc.mftDate, -1) : pc.today;
+    }
+    bufferDays = Math.max(0, diffDaysISODate(finishBy, pc.mftDate));
+  } else {
+    finishBy = rawPhases.reduce((last, phase) => (phase.end > last ? phase.end : last), pc.today);
+  }
+  const defaultChunks = Math.min(60, Math.max(1, Math.round(pc.defaultChunksPerDay || 5)));
+  let phases = rawPhases
+    .map((phase) => ({
+      ...phase,
+      start: phase.start < pc.today ? pc.today : phase.start,
+      end: phase.end > finishBy ? finishBy : phase.end,
+      chunksPerDay: Math.min(cap, Math.max(0, Math.round(phase.chunksPerDay))),
+    }))
+    .filter((phase) => phase.end >= phase.start)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const filled: PlanPhase[] = [];
+  let cursor = pc.today;
+  for (const phase of phases) {
+    if (phase.start > cursor) {
+      filled.push({
+        label: 'Steady stretch', start: cursor,
+        end: addDaysISODate(phase.start, -1),
+        chunksPerDay: Math.min(cap, defaultChunks), focus: 'balanced',
+      });
+    }
+    const start = phase.start < cursor ? cursor : phase.start;
+    if (phase.end >= start) filled.push({ ...phase, start });
+    cursor = addDaysISODate(phase.end, 1);
+  }
+  if (cursor <= finishBy) {
+    filled.push({
+      label: 'Steady stretch', start: cursor, end: finishBy,
+      chunksPerDay: Math.min(cap, defaultChunks), focus: 'balanced',
+    });
+  }
+  phases = filled;
+  const eventLight = Math.max(1, Math.min(5, defaultChunks));
+  const withEvent: PlanPhase[] = [];
+  for (const phase of phases) {
+    const interviewDate = pc.interviewDate ?? null;
+    if (interviewDate && interviewDate >= phase.start && interviewDate <= phase.end
+      && !(phase.start === interviewDate && phase.end === interviewDate)) {
+      if (phase.start < interviewDate) {
+        withEvent.push({ ...phase, end: addDaysISODate(interviewDate, -1) });
+      }
+      withEvent.push({
+        label: 'Interview day', start: interviewDate, end: interviewDate,
+        chunksPerDay: Math.min(phase.chunksPerDay, eventLight, cap), focus: 'light',
+      });
+      if (phase.end > interviewDate) {
+        withEvent.push({ ...phase, start: addDaysISODate(interviewDate, 1) });
+      }
+    } else if (isEventPhase(phase, interviewDate)) {
+      withEvent.push({
+        ...phase,
+        chunksPerDay: Math.min(phase.chunksPerDay, eventLight, cap),
+        focus: 'light',
+      });
+    } else {
+      withEvent.push(phase);
+    }
+  }
+  phases = withEvent;
+  while (phases.length > 8) {
+    let mergeAt = phases.findIndex((phase, i) => i < phases.length - 1
+      && phase.focus === phases[i + 1].focus
+      && phase.chunksPerDay === phases[i + 1].chunksPerDay);
+    if (mergeAt < 0) mergeAt = 0;
+    const a = phases[mergeAt];
+    const b = phases[mergeAt + 1];
+    const days = diffDaysISODate(a.start, b.end) + 1;
+    const total = (diffDaysISODate(a.start, a.end) + 1) * a.chunksPerDay
+      + (diffDaysISODate(b.start, b.end) + 1) * b.chunksPerDay;
+    phases.splice(mergeAt, 2, {
+      label: a.label, start: a.start, end: b.end,
+      chunksPerDay: Math.min(60, Math.ceil(total / days)),
+      focus: a.focus === b.focus ? a.focus : 'balanced',
+    });
+  }
+  const daysOf = (phase: PlanPhase) => Math.max(0, diffDaysISODate(
+    phase.start < pc.today ? pc.today : phase.start,
+    phase.end > finishBy ? finishBy : phase.end,
+  ) + 1);
+  const total = () => phases.reduce((sum, phase) => sum + daysOf(phase) * phase.chunksPerDay, 0);
+  if (finishAll) {
+    const tiers: Array<(phase: PlanPhase) => boolean> = [
+      (phase) => !isEventPhase(phase, pc.interviewDate) && phase.focus !== 'light' && phase.chunksPerDay > 0,
+      (phase) => !isEventPhase(phase, pc.interviewDate) && phase.focus === 'light' && phase.chunksPerDay > 0,
+      (phase) => !isEventPhase(phase, pc.interviewDate) && phase.chunksPerDay === 0,
+    ];
+    for (const inTier of tiers) {
+      let shortfall = Math.max(0, pc.remainingChunks - total());
+      if (shortfall <= 0) break;
+      const tier = phases.filter(inTier);
+      const tierDays = tier.reduce((sum, phase) => sum + daysOf(phase), 0);
+      if (tierDays <= 0) continue;
+      const increase = Math.ceil(shortfall / tierDays);
+      for (const phase of tier) phase.chunksPerDay = Math.min(cap, phase.chunksPerDay + increase);
+      shortfall = Math.max(0, pc.remainingChunks - total());
+      while (shortfall > 0) {
+        const candidates = tier.filter((phase) => phase.chunksPerDay < cap)
+          .sort((a, b) => daysOf(a) - daysOf(b));
+        if (candidates.length === 0) break;
+        candidates[0].chunksPerDay += 1;
+        shortfall = Math.max(0, pc.remainingChunks - total());
+      }
+    }
+  }
+  const totalChunks = total();
+  const math: PlanMath = {
+    finishBy,
+    bufferDays,
+    remainingChunks: pc.remainingChunks,
+    totalChunks,
+    surplusChunks: Math.max(0, totalChunks - pc.remainingChunks),
+    shortfallChunks: Math.max(0, pc.remainingChunks - totalChunks),
+    finishAll,
+    coversRemaining: totalChunks >= pc.remainingChunks,
+    phaseTotals: phases.map((phase) => ({
+      days: daysOf(phase),
+      totalChunks: daysOf(phase) * phase.chunksPerDay,
+      eventDay: isEventPhase(phase, pc.interviewDate),
+    })),
+  };
+  const adjusted = JSON.stringify(phases) !== JSON.stringify(rawPhases);
+  let cleaned = explanation;
+  if (adjusted) {
+    const kept = explanation.split(/(?<=[.!?])\s+/)
+      .filter((sentence) => !/\b\d+\s+chunks?\s*(?:a day|per day|\/day)\b/i.test(sentence))
+      .filter((sentence) => !/\b(?:total|cover|finish(?:es|ing)? every|short of)\b[^.]*\b\d+\b/i.test(sentence))
+      .join(' ').trim();
+    const mathSentence = math.coversRemaining
+      ? `Daily counts were recalculated so the phases total ${math.totalChunks} chunks by the finish-by date, covering all ${math.remainingChunks} remaining chunks with ${math.bufferDays} buffer days spare.`
+      : `Daily counts were recalculated as far as the stated limits allow, totaling ${math.totalChunks} of ${math.remainingChunks} remaining chunks by the finish-by date.`;
+    cleaned = [kept, mathSentence].filter(Boolean).join(' ').slice(0, 900);
+  }
+  return phases.length ? { phases, explanation: cleaned, math } : null;
+}
+
+function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; explanation: string; math: PlanMath } | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
@@ -700,7 +938,7 @@ function parsePlan(text: string, req: ValidatedRequest): { phases: PlanPhase[]; 
     const cut = explanation.lastIndexOf('. ');
     explanation = cut > 200 ? explanation.slice(0, cut + 1) : explanation;
   }
-  return { phases: deduped, explanation };
+  return adjustPlan(deduped, explanation, req);
 }
 
 // ---------------------------------------------------------------------------

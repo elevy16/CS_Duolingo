@@ -51,7 +51,10 @@ describe('plan trail', () => {
     expect(trail.gapChunks).toBe(93);
     const gap = trail.segments.find((s) => s.kind === 'gap');
     expect(gap?.label).toContain('93 chunks short');
-    expect(trail.segments.some((s) => s.kind === 'buffer')).toBe(false);
+    // Buffer days stay buffer; the gap sits before the finish flag.
+    expect(trail.segments.some((s) => s.kind === 'buffer')).toBe(true);
+    expect(trail.gapShare).toBeCloseTo(93 / 393);
+    expect(trail.gapStones).toBe(2);
   });
 
   it('no phases falls back to one default-pace stretch', () => {
@@ -82,7 +85,7 @@ describe('plan trail scaling (screenshot regression)', () => {
   });
 });
 
-import { buildTrailStones, layoutTrailStones, zoomTrailStones } from './planTrail';
+import { buildTrailStones, layoutTrailStones, trailLinkPath, zoomTrailStones } from './planTrail';
 
 describe('snake stepping stones', () => {
   it('one stone per day, past/today/future, gap stones broken', () => {
@@ -96,8 +99,11 @@ describe('snake stepping stones', () => {
     expect(stones.find((s) => s.date === '2026-12-26')?.state).toBe('past');
     expect(stones.find((s) => s.date === '2026-12-28')?.state).toBe('today');
     expect(stones.find((s) => s.date === '2027-01-04')?.milestone).toBe('interview');
-    expect(stones.filter((s) => s.kind === 'gap').length).toBeGreaterThan(0);
-    expect(stones.find((s) => s.date === '2027-01-14')?.kind).toBe('gap');
+    const gapStones = stones.filter((s) => s.kind === 'gap');
+    expect(gapStones).toHaveLength(7);
+    const finishIdx = stones.findIndex((s) => s.milestone === 'finish-by');
+    expect(stones[finishIdx - 1].kind).toBe('gap');
+    expect(stones.find((s) => s.date === '2027-01-14')?.kind).toBe('buffer');
   });
 
   it('layout winds in an S, alternating direction per row', () => {
@@ -116,5 +122,25 @@ describe('snake stepping stones', () => {
     const zoom = zoomTrailStones(stones, 12);
     expect(zoom).toHaveLength(12);
     expect(zoom.some((s) => s.state === 'today')).toBe(true);
+  });
+});
+
+
+describe('proportional gap and curved trail', () => {
+  it('gap stones scale with the missing share', () => {
+    const small = buildPlanTrail({ ...base, plannedChunks: 380 });
+    const large = buildPlanTrail({ ...base, plannedChunks: 85, remainingChunks: 465 });
+    expect(small.gapStones).toBe(1);
+    expect(large.gapStones).toBe(7);
+    expect(large.gapShare).toBeGreaterThan(small.gapShare);
+  });
+
+  it('links are smooth cubic curves, not straight lines', () => {
+    const points = [
+      { xPct: 7, y: 30 }, { xPct: 30, y: 30 },
+      { xPct: 55, y: 78 }, { xPct: 30, y: 78 },
+    ];
+    expect(trailLinkPath(points, 1)).toMatch(/^M 30 30 C /);
+    expect(trailLinkPath(points, 1)).toContain('55 78');
   });
 });
