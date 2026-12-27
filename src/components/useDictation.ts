@@ -15,12 +15,27 @@ import {
  * committed text as phrases finalize, and tapping the mic again stops
  * and finalizes whatever interim words are on screen.
  *
- * - continuous + interimResults, so interim hypotheses stream in.
+ * Robustness rules, learned from a real failure where the mic worked on
+ * one teach-back piece and silently did nothing on the next:
+ * - A brand-new recognition instance is created for every start AND
+ *   every auto-restart. iOS Safari often refuses to restart an instance
+ *   that has ended, or restarts it into a dead state that never emits
+ *   results, so an ended instance is never reused.
+ * - `reset()` (next piece, next card, retry, externally cleared answer)
+ *   fully stops any live recognition. Without this, dictation left
+ *   running across a piece change made the next mic tap act as "stop"
+ *   instead of "start", and speaking produced nothing.
+ * - Starting is a visible state, and a watchdog retries once with a
+ *   fresh instance if the recognizer never confirms it started (no
+ *   onstart and no result). If that also fails, a note says so instead
+ *   of failing silently.
  * - Some browsers (notably iOS Safari) end recognition after a pause
  *   even in continuous mode, so while she has not tapped stop we restart
  *   on `onend`; the pure merging logic in lib/speech de-duplicates any
  *   phrase the restarted instance re-emits, and late results delivered
  *   after tap-to-stop are ignored so nothing is duplicated.
+ * - Every handler checks it still belongs to the current generation, so
+ *   events from a stale instance can never touch the live session.
  */
 
 interface RecognitionLike {
@@ -30,6 +45,7 @@ interface RecognitionLike {
   maxAlternatives: number;
   grammars?: unknown;
   phrases?: unknown;
+  onstart: (() => void) | null;
   onresult: ((event: RecognitionEventLike) => void) | null;
   onend: (() => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
@@ -88,16 +104,28 @@ function hintCsVocabulary(recognition: RecognitionLike): void {
 
 const FATAL_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture']);
 const MAX_QUICK_RESTARTS = 6;
+/** No onstart and no result within this long means the start died. */
+const START_WATCHDOG_MS = 3500;
+/** One automatic fresh-instance retry before giving up with a note. */
+const MAX_START_ATTEMPTS = 2;
 
 export interface Dictation {
   listening: boolean;
+  /** Mic tapped, recognizer has not confirmed it is hearing yet. */
+  starting: boolean;
   /** Finalized text so far (plus whatever was there before dictating). */
   committedText: string;
   /** Italic live words not yet finalized. */
   interimText: string;
   micNote: string;
   toggleMic: () => void;
-  /** Clear the transcript back to a starting text (next card, retry). */
+  /** Stop dictation now, finalizing interim words. Safe when idle. */
+  stop: () => void;
+  /**
+   * Clear the transcript back to a starting text (next card, retry).
+   * Also stops any live recognition, so a stale mic can never carry
+   * over into the next question.
+   */
   reset: (text?: string) => void;
 }
 
@@ -117,6 +145,7 @@ export function useDictation({
   onFinish?: () => void;
 } = {}): Dictation {
   const [listening, setListening] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [committedText, setCommittedText] = useState(initial);
   const [interimText, setInterimText] = useState('');
   const [micNote, setMicNote] = useState('');
@@ -125,24 +154,56 @@ export function useDictation({
   const sessionRef = useRef<DictationSession>(startDictationSession(initial));
   const wantListeningRef = useRef(false);
   const stoppingRef = useRef(false);
+  const listeningRef = useRef(false);
+  /** Bumped whenever an instance is retired; stale handlers check it. */
+  const generationRef = useRef(0);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchdogTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const quickRestartsRef = useRef(0);
   const lastStartRef = useRef(0);
+  const lastErrorRef = useRef('');
   const committedRef = useRef(initial);
   const callbacksRef = useRef({ onChange, onListeningChange, onStop, onFinish });
   callbacksRef.current = { onChange, onListeningChange, onStop, onFinish };
+
+  function clearTimers() {
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
+    restartTimerRef.current = null;
+    watchdogTimerRef.current = null;
+  }
+
+  function detach(recognition: RecognitionLike | null) {
+    if (!recognition) return;
+    recognition.onstart = null;
+    recognition.onresult = null;
+    recognition.onend = null;
+    recognition.onerror = null;
+  }
+
+  /** Retire the current instance for good: no handler of its can fire. */
+  function retireCurrent(abort: boolean) {
+    generationRef.current += 1;
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    detach(recognition);
+    if (abort && recognition) {
+      try {
+        recognition.abort?.() ?? recognition.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+  }
 
   // Stop cleanly if the component unmounts mid-dictation.
   useEffect(
     () => () => {
       wantListeningRef.current = false;
-      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
-      try {
-        recognitionRef.current?.abort?.() ?? recognitionRef.current?.stop();
-      } catch {
-        // Already stopped.
-      }
+      clearTimers();
+      retireCurrent(true);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -164,14 +225,11 @@ export function useDictation({
     // interim text tap-to-stop had just finalized. Detaching the
     // handlers makes late events no-ops as well.
     stoppingRef.current = true;
-    const recognition = recognitionRef.current;
-    if (recognition) {
-      recognition.onresult = null;
-      recognition.onend = null;
-      recognition.onerror = null;
-    }
-    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    clearTimers();
+    retireCurrent(false);
+    listeningRef.current = false;
     setListening(false);
+    setStarting(false);
     callbacksRef.current.onListeningChange?.(false);
     setInterimText('');
     if (note) setMicNote(note);
@@ -201,30 +259,15 @@ export function useDictation({
     commitSession(applySpeechResults(sessionRef.current, segments));
   }
 
-  function startRecognition(recognition: RecognitionLike) {
-    lastStartRef.current = Date.now();
-    recognition.start();
-  }
-
-  function toggleMic() {
-    if (listening) {
-      // Tap to stop: finalize the italic interim words right now, then
-      // stop recognition. Any late result is ignored, no duplicates.
-      stoppingRef.current = true;
-      commitSession(finalizeDictation(sessionRef.current));
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Already stopped.
-      }
-      finishListening();
-      callbacksRef.current.onStop?.(committedRef.current);
-      return;
-    }
-
+  /**
+   * Launch one fresh recognition instance. `attempt` counts consecutive
+   * starts that never confirmed (watchdog or instant throw); ordinary
+   * pause-restarts after a confirmed start reset it.
+   */
+  function launch(attempt: number) {
     const Recognition = recognitionConstructor();
     if (!Recognition) {
-      setMicNote(
+      finishListening(
         'This browser does not support voice input here, so typing it is. ' +
           'Safari on iPhone usually does; an installed home-screen app sometimes does not.',
       );
@@ -238,14 +281,48 @@ export function useDictation({
     recognition.maxAlternatives = 1;
     hintCsVocabulary(recognition);
 
-    sessionRef.current = startDictationSession(committedRef.current);
-    stoppingRef.current = false;
-    wantListeningRef.current = true;
-    quickRestartsRef.current = 0;
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
+    recognitionRef.current = recognition;
+    const isCurrent = () =>
+      generationRef.current === generation && recognitionRef.current === recognition;
+    let confirmed = false;
 
-    recognition.onresult = handleResult;
+    const confirmStarted = () => {
+      if (!isCurrent() || confirmed) return;
+      confirmed = true;
+      if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+      setStarting(false);
+      setMicNote('');
+    };
+
+    const retryOrGiveUp = (note: string) => {
+      if (!wantListeningRef.current || stoppingRef.current) return;
+      retireCurrent(true);
+      if (attempt + 1 < MAX_START_ATTEMPTS) {
+        setStarting(true);
+        setMicNote('Starting microphone…');
+        restartTimerRef.current = setTimeout(() => {
+          if (!wantListeningRef.current || stoppingRef.current) return;
+          launch(attempt + 1);
+        }, 350);
+      } else {
+        commitSession(finalizeDictation(sessionRef.current));
+        finishListening(note);
+      }
+    };
+
+    recognition.onstart = confirmStarted;
+    recognition.onresult = (event) => {
+      if (!isCurrent()) return;
+      confirmStarted();
+      handleResult(event);
+    };
     recognition.onerror = (event) => {
+      if (!isCurrent()) return;
       const error = event.error ?? '';
+      lastErrorRef.current = error;
       if (FATAL_ERRORS.has(error)) {
         commitSession(finalizeDictation(sessionRef.current));
         finishListening(
@@ -255,42 +332,125 @@ export function useDictation({
         );
       }
       // no-speech / aborted / network: onend follows and we restart
-      // while she still wants to be listening.
+      // with a fresh instance while she still wants to be listening.
     };
     recognition.onend = () => {
-      if (!wantListeningRef.current || stoppingRef.current) return;
+      if (!isCurrent() || !wantListeningRef.current || stoppingRef.current) return;
+      if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
       const ranFor = Date.now() - lastStartRef.current;
+      if (!confirmed && ranFor < 1200) {
+        // Ended before ever confirming it started: a dead start, not a
+        // pause. Retry fresh once, then say so out loud.
+        retryOrGiveUp(
+          'The microphone did not start. Tap Answer out loud to try again, or type instead.',
+        );
+        return;
+      }
       quickRestartsRef.current = ranFor < 1200 ? quickRestartsRef.current + 1 : 0;
       if (quickRestartsRef.current > MAX_QUICK_RESTARTS) {
         commitSession(finalizeDictation(sessionRef.current));
-        finishListening('The microphone kept stopping. You can try again or type.');
+        finishListening(
+          lastErrorRef.current === 'network'
+            ? 'Voice input lost its connection. You can try again or type.'
+            : 'The microphone kept stopping. You can try again or type.',
+        );
         return;
       }
+      // Pause-restart with a FRESH instance; the ended one is retired.
       sessionRef.current = noteDictationRestart(sessionRef.current);
+      retireCurrent(false);
+      // Stay in the listening state across the brief restart gap; the
+      // button should not flicker back to "starting" at every pause.
       restartTimerRef.current = setTimeout(() => {
         if (!wantListeningRef.current || stoppingRef.current) return;
-        try {
-          startRecognition(recognition);
-        } catch {
-          commitSession(finalizeDictation(sessionRef.current));
-          finishListening('The microphone stopped. You can try again or type.');
-        }
+        launch(0);
       }, 250);
     };
 
-    recognitionRef.current = recognition;
-    setMicNote('');
-    setInterimText('');
-    setListening(true);
-    callbacksRef.current.onListeningChange?.(true);
+    lastStartRef.current = Date.now();
+    // Watchdog: a start that never confirms and never errors would
+    // otherwise look like listening while hearing nothing.
+    watchdogTimerRef.current = setTimeout(() => {
+      if (!isCurrent() || confirmed) return;
+      if (!wantListeningRef.current || stoppingRef.current) return;
+      retryOrGiveUp(
+        'The microphone did not start. Tap Answer out loud to try again, or type instead.',
+      );
+    }, START_WATCHDOG_MS);
+
     try {
-      startRecognition(recognition);
+      recognition.start();
     } catch {
-      finishListening('The microphone could not start. You can try again or type.');
+      if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+      retryOrGiveUp(
+        'The microphone could not start. Tap Answer out loud to try again, or type instead.',
+      );
     }
   }
 
+  function stop() {
+    if (!listeningRef.current) return;
+    // Finalize the italic interim words right now, then stop
+    // recognition. Any late result is ignored, no duplicates.
+    stoppingRef.current = true;
+    commitSession(finalizeDictation(sessionRef.current));
+    const recognition = recognitionRef.current;
+    try {
+      recognition?.stop();
+    } catch {
+      // Already stopped.
+    }
+    finishListening();
+    callbacksRef.current.onStop?.(committedRef.current);
+  }
+
+  function toggleMic() {
+    if (listeningRef.current) {
+      stop();
+      return;
+    }
+
+    if (!recognitionConstructor()) {
+      setMicNote(
+        'This browser does not support voice input here, so typing it is. ' +
+          'Safari on iPhone usually does; an installed home-screen app sometimes does not.',
+      );
+      return;
+    }
+
+    // Never let a previous instance linger into a new start.
+    clearTimers();
+    retireCurrent(true);
+    sessionRef.current = startDictationSession(committedRef.current);
+    stoppingRef.current = false;
+    wantListeningRef.current = true;
+    quickRestartsRef.current = 0;
+    lastErrorRef.current = '';
+
+    setMicNote('');
+    setInterimText('');
+    listeningRef.current = true;
+    setListening(true);
+    setStarting(true);
+    callbacksRef.current.onListeningChange?.(true);
+    launch(0);
+  }
+
   function reset(text = '') {
+    // A reset means a new question: any live mic belongs to the old one
+    // and must die here, or the next mic tap toggles it off instead of
+    // starting fresh.
+    const wasListening = listeningRef.current;
+    wantListeningRef.current = false;
+    stoppingRef.current = true;
+    clearTimers();
+    retireCurrent(true);
+    listeningRef.current = false;
+    setListening(false);
+    setStarting(false);
+    if (wasListening) callbacksRef.current.onListeningChange?.(false);
     sessionRef.current = startDictationSession(text);
     committedRef.current = text;
     setCommittedText(text);
@@ -298,5 +458,14 @@ export function useDictation({
     setMicNote('');
   }
 
-  return { listening, committedText, interimText, micNote, toggleMic, reset };
+  return {
+    listening,
+    starting,
+    committedText,
+    interimText,
+    micNote,
+    toggleMic,
+    stop,
+    reset,
+  };
 }

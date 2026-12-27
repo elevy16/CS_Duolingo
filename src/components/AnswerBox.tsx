@@ -37,9 +37,11 @@ export function AnswerBox({
     onChange,
     onListeningChange,
     onFinish: () => {
-      // Put the cursor at the end so she can keep typing or fix a word.
+      // Put the cursor at the end so she can keep typing or fix a word,
+      // but only with a fine pointer: on a phone this popped the
+      // keyboard up over the question after every dictation stop.
       const ta = textareaRef.current;
-      if (ta) {
+      if (ta && window.matchMedia?.('(pointer: fine)').matches) {
         ta.focus();
         const end = ta.value.length;
         try {
@@ -50,11 +52,15 @@ export function AnswerBox({
       }
     },
   });
-  const { listening, interimText, micNote } = dictation;
+  const { listening, starting, interimText, micNote } = dictation;
 
-  // Keep dictation in sync with typed edits made outside the mic.
+  // Keep dictation in sync with typed edits made outside the mic. An
+  // externally cleared value means a new question arrived: reset even
+  // while listening, which stops the old mic instead of letting it
+  // linger so the next tap toggles it off instead of starting.
   useEffect(() => {
-    if (!listening && value !== dictation.committedText) dictation.reset(value);
+    if (value !== dictation.committedText && (!listening || value === ''))
+      dictation.reset(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, listening]);
 
@@ -117,18 +123,33 @@ export function AnswerBox({
         <button
           type="button"
           className={listening ? 'mic listening' : 'mic'}
-          onClick={dictation.toggleMic}
+          onClick={() => {
+            // Drop keyboard focus before starting so the on-screen
+            // keyboard does not compete with dictation for the screen.
+            if (!listening) textareaRef.current?.blur();
+            dictation.toggleMic();
+          }}
           aria-pressed={listening}
         >
-          {listening ? '🔴 Listening… tap to stop' : micLabel}
+          {starting
+            ? '🎤 Starting microphone…'
+            : listening
+              ? '🔴 Listening… tap to stop'
+              : micLabel}
         </button>
         <span className="hint" aria-live="polite">
-          {listening
-            ? 'Words appear in italics while you talk, then settle. Tap the mic to finish.'
-            : hint}
+          {starting
+            ? 'One moment, turning the microphone on.'
+            : listening
+              ? 'Words appear in italics while you talk, then settle. Tap the mic to finish.'
+              : hint}
         </span>
       </div>
-      {micNote && <p className="hint">{micNote}</p>}
+      {micNote && (
+        <p className="hint" role="status">
+          {micNote}
+        </p>
+      )}
     </div>
   );
 }

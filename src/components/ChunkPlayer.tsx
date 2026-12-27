@@ -166,6 +166,7 @@ export function FreeTextCheck({
       )}
       <QuestionText text={prompt} />
       <AnswerBox
+        key={prompt}
         value={answer}
         onChange={setAnswer}
         placeholder="Answer out loud or type it here…"
@@ -485,6 +486,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
       )}
       <QuestionText text={piece.question} />
       <AnswerBox
+        key={`piece-${index}`}
         value={answer}
         onChange={setAnswer}
         placeholder="Answer out loud or type it here…"

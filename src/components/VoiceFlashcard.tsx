@@ -94,7 +94,9 @@ export function VoiceFlashcard({
           {transcript}
           {interim && <span className="answer-interim">{transcript ? ' ' : ''}{interim}</span>}
           {dictation.listening && !transcript && !interim && (
-            <span className="answer-interim">Listening… say what it means</span>
+            <span className="answer-interim">
+              {dictation.starting ? 'Starting microphone…' : 'Listening… say what it means'}
+            </span>
           )}
         </p>
       )}
@@ -134,7 +136,11 @@ export function VoiceFlashcard({
             disabled={grading}
             aria-pressed={dictation.listening}
           >
-            {dictation.listening ? '🔴 Listening… tap to stop' : '🎤 Say what it means'}
+            {dictation.starting
+              ? '🎤 Starting microphone…'
+              : dictation.listening
+                ? '🔴 Listening… tap to stop'
+                : '🎤 Say what it means'}
           </button>
         </div>
       )}
