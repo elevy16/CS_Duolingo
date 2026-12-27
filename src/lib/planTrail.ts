@@ -2,10 +2,11 @@ import type { PlanPhase } from './types';
 import { addDaysISO, diffDaysISO } from './planPhases';
 
 /**
- * The plan as a horizontal trail: colored stretches for each phase,
- * milestone pins for the dates the learner set, a you-are-here marker,
- * and a visible gap stretch when the plan schedules fewer chunks than
- * remain. Pure geometry in percentages, so the view stays dumb.
+ * The plan as a vertical saga map: one winding node per day, node
+ * size showing that day's planned chunks, phase banners between
+ * stretches, milestone landmarks for the dates the learner set, a
+ * you-are-here marker, and cracked gap nodes when the plan schedules
+ * fewer chunks than remain. Pure geometry, so the view stays dumb.
  */
 export interface TrailSegment {
   key: string;
@@ -185,21 +186,30 @@ export function buildPlanTrail(input: {
   };
 }
 
-/** One stepping stone per day on the winding S path. */
+/** One node per day on the vertical winding saga map. */
 export interface TrailStone {
   id: string;
   date: string;
   state: 'past' | 'today' | 'future';
   focus: string;
   kind: 'phase' | 'buffer' | 'gap';
+  /** Primary landmark on this day, if any (later milestones win). */
   milestone: TrailMilestone['key'] | null;
+  /** Every landmark sharing this day, so none is silently dropped. */
+  milestones: TrailMilestone['key'][];
+  /** Planned new chunks that day; null for buffer and gap nodes. */
+  chunksPerDay: number | null;
+  segmentKey: string;
+  segmentLabel: string;
+  segmentStart: string;
+  segmentEnd: string;
   xPct: number;
   row: number;
 }
 
 export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] {
   const totalDays = Math.max(1, diffDaysISO(trail.start, trail.end) + 1);
-  // Very long plans sample every few days so stones stay readable;
+  // Very long plans sample every few days so the map stays readable;
   // today and milestone days are always included.
   const step = totalDays > 56 ? Math.ceil(totalDays / 56) : 1;
   const dates = new Set<string>();
@@ -209,32 +219,52 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
   for (const m of trail.milestones) {
     if (m.date >= trail.start && m.date <= trail.end) dates.add(m.date);
   }
-  const milestoneByDate = new Map<string, TrailMilestone['key']>();
-  // Later milestones win a shared day (MFT over finish-by, etc.),
-  // except today, which is where the character stands.
+  const milestonesByDate = new Map<string, TrailMilestone['key'][]>();
   for (const m of trail.milestones) {
     // The character marks today; a same-day landmark keeps its icon.
-    if (m.key !== 'today') milestoneByDate.set(m.date, m.key);
+    if (m.key === 'today') continue;
+    const list = milestonesByDate.get(m.date) ?? [];
+    list.push(m.key);
+    milestonesByDate.set(m.date, list);
   }
+  const segmentFor = (date: string): TrailSegment | undefined => {
+    const containing = trail.segments.filter(
+      (seg) => seg.kind !== 'gap' && date >= seg.start && date <= seg.end,
+    );
+    if (containing.length > 0) return containing[0];
+    // A day between phases belongs to the stretch most recently begun,
+    // never to a phase that has not started yet.
+    const begun = trail.segments.filter(
+      (seg) => seg.kind !== 'gap' && seg.start <= date,
+    );
+    return begun[begun.length - 1]
+      ?? trail.segments.find((seg) => seg.kind !== 'gap')
+      ?? trail.segments[trail.segments.length - 1];
+  };
   const stones: TrailStone[] = [...dates].sort().map((date) => {
-    const segment =
-      trail.segments.find((s) => s.kind !== 'gap' && date >= s.start && date <= s.end) ??
-      trail.segments.find((s) => s.kind !== 'gap') ??
-      trail.segments[trail.segments.length - 1];
+    const segment = segmentFor(date);
+    const milestones = milestonesByDate.get(date) ?? [];
     return {
       id: date,
       date,
       state: date < today ? 'past' : date === today ? 'today' : 'future',
       focus: segment?.focus ?? 'balanced',
       kind: segment?.kind ?? 'phase',
-      milestone: milestoneByDate.get(date) ?? null,
-      xPct: 0,
+      milestone: milestones[milestones.length - 1] ?? null,
+      milestones,
+      chunksPerDay: segment?.kind === 'phase' ? segment.chunksPerDay : null,
+      segmentKey: segment?.key ?? 'default',
+      segmentLabel: segment?.label ?? 'Default pace',
+      segmentStart: segment?.start ?? date,
+      segmentEnd: segment?.end ?? date,
+      xPct: 50,
       row: 0,
     };
   });
   if (trail.gapStones > 0) {
-    const finishIdx = stones.findIndex((stone) => stone.milestone === 'finish-by');
-    const mftIdx = stones.findIndex((stone) => stone.milestone === 'mft');
+    const gapSegment = trail.segments.find((seg) => seg.kind === 'gap');
+    const finishIdx = stones.findIndex((stone) => stone.milestones.includes('finish-by'));
+    const mftIdx = stones.findIndex((stone) => stone.milestones.includes('mft'));
     const insertAt = finishIdx >= 0 ? finishIdx : mftIdx >= 0 ? mftIdx : stones.length;
     const gapDate = stones[insertAt]?.date ?? trail.end;
     const gapStones: TrailStone[] = Array.from({ length: trail.gapStones }, (_, i) => ({
@@ -244,7 +274,13 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
       focus: 'gap',
       kind: 'gap',
       milestone: null,
-      xPct: 0,
+      milestones: [],
+      chunksPerDay: null,
+      segmentKey: gapSegment?.key ?? 'gap',
+      segmentLabel: gapSegment?.label ?? `Gap: ${trail.gapChunks} chunks short`,
+      segmentStart: gapSegment?.start ?? gapDate,
+      segmentEnd: gapSegment?.end ?? gapDate,
+      xPct: 50,
       row: 0,
     }));
     stones.splice(insertAt, 0, ...gapStones);
@@ -253,30 +289,103 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
 }
 
 /**
- * Lay stones out as a winding S: row 0 left-to-right, row 1
- * right-to-left, and so on. xPct is the stone center.
+ * Node diameter in px from that day's effort. Square-root scaling
+ * keeps a light day a readable pebble (4 chunks, about 44px) while a
+ * heavy day is unmistakably a boulder (35 chunks, about 68px).
+ * Landmarks are always big; buffer days stay small and pale.
  */
-export function layoutTrailStones(stones: TrailStone[], perRow: number): TrailStone[] {
-  return stones.map((stone, i) => {
-    const row = Math.floor(i / perRow);
-    const colInRow = i % perRow;
-    const col = row % 2 === 0 ? colInRow : perRow - 1 - colInRow;
-    const xPct = perRow === 1 ? 50 : 7 + (col / (perRow - 1)) * 86;
-    return { ...stone, row, xPct };
+export function sagaNodeSize(stone: Pick<TrailStone, 'chunksPerDay' | 'kind' | 'milestones' | 'state'>): number {
+  if (stone.kind === 'gap') return 52;
+  if (stone.kind === 'buffer' && stone.milestones.length === 0) return 36;
+  const effort = stone.chunksPerDay ?? 0;
+  let size = Math.min(76, Math.max(40, 32 + Math.sqrt(Math.max(0, effort)) * 6));
+  if (stone.milestones.length > 0) size = Math.max(size, stone.milestones.length > 1 ? 78 : 68);
+  if (stone.state === 'today') size = Math.max(size, 52);
+  return Math.round(size);
+}
+
+export interface SagaNode extends TrailStone {
+  sizePx: number;
+  /** Center y in px from the top of the map. */
+  y: number;
+  decoration: 'tree' | 'star' | null;
+  decorationXPct: number;
+}
+
+export interface SagaBanner {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+  chunksPerDay: number | null;
+  focus: string;
+  kind: TrailStone['kind'];
+  /** Top y in px from the top of the map. */
+  y: number;
+}
+
+export interface SagaLayout {
+  nodes: SagaNode[];
+  banners: SagaBanner[];
+  height: number;
+}
+
+/** Left-right swing of the trail, as x percentages, repeating. */
+const SAGA_WAVE = [50, 63, 71, 63, 50, 37, 29, 37];
+
+/**
+ * Lay the plan out as a vertical saga map: nodes wind left and right
+ * down the page, a phase banner heads each stretch, today gets room
+ * above for its character and bubble, landmarks get room below for
+ * their date pill, and trees and stars sit in the empty bends.
+ */
+export function buildSagaLayout(trail: PlanTrail, today: string): SagaLayout {
+  const stones = buildTrailStones(trail, today);
+  const nodes: SagaNode[] = [];
+  const banners: SagaBanner[] = [];
+  let cursor = 10;
+  let previousSegmentKey: string | null = null;
+  stones.forEach((stone, index) => {
+    if (stone.segmentKey !== previousSegmentKey) {
+      banners.push({
+        key: `banner-${stone.segmentKey}-${index}`,
+        label: stone.segmentLabel,
+        start: stone.kind === 'phase' ? stone.segmentStart : stone.date,
+        end: stone.segmentEnd,
+        chunksPerDay: stone.chunksPerDay,
+        focus: stone.focus,
+        kind: stone.kind,
+        y: cursor,
+      });
+      cursor += 64;
+      previousSegmentKey = stone.segmentKey;
+    }
+    // Room for the character and Today bubble standing on the node.
+    if (stone.state === 'today') cursor += 44;
+    const sizePx = sagaNodeSize(stone);
+    const xPct = SAGA_WAVE[index % SAGA_WAVE.length];
+    const y = cursor + sizePx / 2;
+    cursor += sizePx + 20;
+    // Room for the landmark date pill under the node.
+    if (stone.milestones.length > 0) cursor += 18;
+    const decorated = index % 3 === 1
+      && stone.state !== 'today'
+      && stone.kind !== 'gap'
+      && stone.milestones.length === 0;
+    nodes.push({
+      ...stone,
+      xPct,
+      row: index,
+      sizePx,
+      y,
+      decoration: decorated
+        ? (Math.floor(index / 3) % 2 === 0 ? 'tree' : 'star')
+        : null,
+      decorationXPct: xPct > 50 ? 13 : xPct < 50 ? 87 : (index % 2 === 0 ? 13 : 87),
+    });
   });
+  return { nodes, banners, height: cursor + 6 };
 }
-
-/** Home zoom: a window of stones around today. */
-export function zoomTrailStones(stones: TrailStone[], count = 12): TrailStone[] {
-  if (stones.length <= count) return stones;
-  const todayIdx = Math.max(0, stones.findIndex((s) => s.state === 'today'));
-  const start = Math.min(
-    Math.max(0, todayIdx - 2),
-    stones.length - count,
-  );
-  return stones.slice(start, start + count);
-}
-
 
 export interface TrailPoint {
   xPct: number;
@@ -284,9 +393,9 @@ export interface TrailPoint {
 }
 
 /**
- * Smooth dotted curve through the stones. Each link is one
+ * Smooth dotted curve through the nodes. Each link is one
  * Catmull-Rom segment converted to a cubic Bezier, so the trail
- * bends around row turns instead of zig-zagging in straight lines.
+ * bends through the wave instead of zig-zagging in straight lines.
  */
 export function trailLinkPath(points: TrailPoint[], index: number): string {
   const p1 = points[index];

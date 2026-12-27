@@ -106,15 +106,18 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows the plan under one short goal line as a winding S-shaped
-  dotted trail of small round stepping stones, one stone per day:
-  past days green, today glowing with a little character standing on
-  it, future stones colored by phase, and briefcase, finish-flag, and
-  trophy landmarks with tiny dates for your interview, finish-by, and
-  MFT days. The legend names each phase with its date range and daily
-  count. A plan that falls short shows cracked amber gap stones before
-  the finish flag, scaled to the missing share of the remaining work,
-  while the buffer days after the flag stay buffer. MFT and interview
+  menu shows the plan under one short goal line as a vertical saga
+  map: chunky round nodes wind down the page, one node per day, each
+  sized by that day's planned chunks with the count inside, so light
+  days are pebbles and heavy days are glowing boulders. Past days are
+  green with a check, today pulses under a little character with a
+  Today bubble, future days stay muted, and a phase banner heads each
+  stretch with its dates and daily count. Briefcase, finish-flag, and
+  trophy landmarks are the biggest nodes, with tiny date pills, and
+  trees and stars decorate the bends. A plan that falls short shows
+  cracked amber gap nodes before the finish flag, scaled to the
+  missing share of the remaining work, while the buffer days after
+  the flag stay small and pale. MFT and interview
   dates share one Dates card. The home
   screen keeps it slim: one journey strip, character today, a dotted
   road to a briefcase labeled with days to the interview, then a

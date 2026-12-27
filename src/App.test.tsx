@@ -186,19 +186,35 @@ describe('topic tags and two paths', () => {
     // Plan page: calm summary lines, math collapsed, proposal behind Edit.
     expect(appSource).toContain('Where you stand:');
     expect(appSource).toContain('How the math works');
-    // Plan trail visual: stretches, pins, gap, green done, one pace line.
+    // Plan page: vertical saga map, one winding node per day sized by
+    // effort with the count inside, phase banners, cracked gap nodes,
+    // pale buffer, green checks behind, one pace line.
     expect(appSource).toContain('PlanTrailView');
-    expect(appSource).toContain('snake-path');
-    expect(appSource).toContain('trail-stone');
-    expect(appSource).toContain('stone-crack');
-    expect(styles).toContain('.trail-gap');
+    expect(appSource).toContain('buildSagaLayout');
+    expect(appSource).toContain('saga-map');
+    expect(appSource).toContain('saga-node');
+    expect(appSource).toContain('saga-banner');
+    expect(appSource).toContain('saga-crack');
+    expect(appSource).toContain('saga-today-bubble');
+    expect(appSource).toContain('saga-character');
+    expect(appSource).toContain('saga-check');
+    expect(appSource).toContain('saga-count-badge');
+    expect(appSource).toContain('saga-date-pill');
+    expect(appSource).toContain('Bigger node, more chunks that day. Green is done.');
+    expect(appSource).not.toContain('snake-path');
+    expect(appSource).not.toContain('trail-stone');
+    expect(styles).toContain('.saga-node.node-kind-gap');
+    expect(styles).toContain('.saga-node.node-kind-buffer');
+    expect(styles).toContain('.saga-banner');
+    expect(styles).toContain('.saga-decoration');
     // Cute landmarks along the trail, decorative SVG only.
     for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'tree', 'star', 'character']) {
       expect(appSource).toContain(`'${kind}'`);
     }
     expect(appSource).toContain('LandmarkIcon');
     expect(styles).toContain('.plan-landmark-icon');
-    expect(styles).toContain('.trail-stone.stone-today');
+    expect(styles).toContain('.saga-node.node-today');
+    expect(styles).toContain('animation: saga-pulse');
     expect(appSource.indexOf('<PlanTrailView')).toBeLessThan(
       appSource.indexOf('Where you stand:'),
     );
@@ -214,7 +230,7 @@ describe('topic tags and two paths', () => {
     expect(styles).toContain('.journey-strip');
     expect(styles).toContain('.journey-dots');
     expect(styles).toContain('.journey-gap');
-    expect(styles).toContain('.snake-link.broken');
+    expect(styles).toContain('.saga-link.broken');
     // Action row always has three even one-word buttons.
     expect(appSource).toContain('<span className="button-main">Review</span>');
     expect(appSource).toContain('<span className="button-main">Mixed</span>');
@@ -238,8 +254,11 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('aria-label="Dates"');
     expect(appSource).not.toContain('aria-label="MFT date"');
     expect(appSource).not.toContain('aria-label="Interview date"');
-    expect(styles).toMatch(/\.trail-stone \{\s*position: absolute; width: 22px; height: 22px;/);
-    expect(styles).toContain('stroke-dasharray: 0.1 7');
+    // Chunky 3D nodes, muted future, heavy glow, green past.
+    expect(styles).toMatch(/\.saga-node \{[^}]*border-radius: 50%;[^}]*box-shadow: 0 5px 0/);
+    expect(styles).toContain('.saga-node.node-past');
+    expect(styles).toContain('.saga-node.node-future.effort-heavy');
+    expect(styles).toContain('stroke-dasharray: 0.1 10');
     expect(appSource).not.toContain('plan-stats');
     expect(styles).toContain('.mft-progress-fill');
   });

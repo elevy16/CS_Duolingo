@@ -58,7 +58,7 @@ import {
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
-import { buildPlanTrail, buildTrailStones, layoutTrailStones, trailLinkPath } from './lib/planTrail';
+import { buildPlanTrail, buildSagaLayout, trailLinkPath } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -2319,11 +2319,12 @@ function MftSetupCard({
 }
 
 /**
- * The plan as a trail you can see: colored phase stretches with dates
- * and chunks/day, milestone pins for the dates you set, a you-are-here
- * marker, green chunks done, and a hatched gap stretch when the plan
- * schedules fewer chunks than remain. One pace line; the paragraphs
- * live collapsed under How the math works.
+ * The plan as a vertical saga map: one winding node per day, sized
+ * by that day's chunks with the count inside, phase banners heading
+ * each stretch, briefcase, flag, and trophy landmarks, today pulsing
+ * under its character, and cracked gap nodes when the plan schedules
+ * fewer chunks than remain. One pace line; the paragraphs live
+ * collapsed under How the math works.
  */
 type LandmarkKind =
   | 'sprout' | 'flag' | 'briefcase' | 'finish-flag' | 'trophy'
@@ -2514,87 +2515,153 @@ function PlanTrailView({
     'finish-by': 'finish-flag',
     mft: 'trophy',
   };
+  const milestoneName: Record<string, string> = {
+    start: 'Start',
+    interview: 'Interview',
+    'finish-by': 'Finish by',
+    mft: 'MFT',
+  };
   const shortDate = (iso: string) => formatMftDate(iso).replace(/, \d{4}$/, '');
-  const stones = layoutTrailStones(buildTrailStones(trail, today), 7);
-  const rows = stones.length ? stones[stones.length - 1].row + 1 : 1;
-  const rowH = 48;
-  const height = rows * rowH + 14;
-  const yFor = (row: number) => row * rowH + 30;
-  const gapSegment = trail.segments.find((seg) => seg.kind === 'gap');
+  const saga = buildSagaLayout(trail, today);
+  const points = saga.nodes.map((node) => ({ xPct: node.xPct, y: node.y }));
+  const effortClass = (chunks: number | null) =>
+    chunks === null ? 'none' : chunks <= 7 ? 'light' : chunks <= 18 ? 'balanced' : 'heavy';
   return (
     <div className="plan-trail-wrap">
       <div
-        className="snake-path"
+        className="saga-map"
         role="img"
-        style={{ height }}
-        aria-label={`Plan path from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
+        style={{ height: saga.height }}
+        aria-label={`Plan map from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. One node per day, bigger nodes mean more chunks that day. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
       >
         <svg
-          className="snake-connector"
-          viewBox={`0 0 100 ${height}`}
+          className="saga-connector"
+          viewBox={`0 0 100 ${saga.height}`}
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          {stones.slice(1).map((stone, i) => {
-            const prev = stones[i];
-            const broken = stone.kind === 'gap' || prev.kind === 'gap';
-            const points = stones.map((item) => ({ xPct: item.xPct, y: yFor(item.row) }));
+          {saga.nodes.slice(1).map((node, i) => {
+            const prev = saga.nodes[i];
+            const broken = node.kind === 'gap' || prev.kind === 'gap';
             return (
               <path
-                key={`link-${stone.id}`}
+                key={`link-${node.id}`}
                 d={trailLinkPath(points, i)}
                 fill="none"
-                className={`snake-link${broken ? ' broken' : ''}${stone.state === 'past' || stone.state === 'today' ? ' done' : ''}`}
+                className={`saga-link${broken ? ' broken' : ''}${node.state === 'past' || node.state === 'today' ? ' done' : ''}`}
                 vectorEffect="non-scaling-stroke"
               />
             );
           })}
         </svg>
-        {stones.map((stone) => (
-          <span
-            key={stone.id}
-            className={`trail-stone stone-${stone.state} trail-${stone.focus}${stone.kind === 'gap' ? ' stone-gap' : ''}`}
-            style={{ left: `${stone.xPct}%`, top: yFor(stone.row) }}
-            title={stone.kind === 'gap' ? gapSegment?.label : formatMftDate(stone.date)}
+        {saga.banners.map((banner) => (
+          <div
+            key={banner.key}
+            className={`saga-banner banner-${banner.kind} banner-focus-${banner.focus}`}
+            style={{ top: banner.y }}
+            aria-hidden="true"
           >
-            {stone.kind === 'gap' && <span className="stone-crack" aria-hidden="true" />}
-            {stone.state === 'today' && (
-              <span className="stone-character" aria-hidden="true">
-                <LandmarkIcon kind="character" />
-              </span>
-            )}
-            {stone.milestone && milestoneKind[stone.milestone] && (
-              <span className={`stone-landmark landmark-${stone.milestone}`} aria-hidden="true">
-                <LandmarkIcon kind={milestoneKind[stone.milestone]} />
-                <small>{shortDate(stone.date)}</small>
-              </span>
-            )}
-          </span>
+            <strong>{banner.label}</strong>
+            <span>
+              {banner.start === banner.end
+                ? shortDate(banner.start)
+                : `${shortDate(banner.start)}–${shortDate(banner.end)}`}
+              {banner.chunksPerDay !== null
+                ? ` · ${banner.chunksPerDay} chunks a day`
+                : banner.kind === 'buffer'
+                  ? ' · rest and review'
+                  : ' · work not scheduled'}
+            </span>
+          </div>
         ))}
+        {saga.nodes.map((node) => {
+          const landmarks = node.milestones.filter((key) => key !== 'start');
+          const title = node.kind === 'gap'
+            ? node.segmentLabel
+            : `${formatMftDate(node.date)}${node.chunksPerDay !== null ? ` · ${node.chunksPerDay} chunks` : node.kind === 'buffer' ? ' · buffer' : ''}${landmarks.length ? ` · ${landmarks.map((key) => milestoneName[key]).join(' and ')}` : ''}`;
+          return (
+            <span key={node.id}>
+              {node.decoration && (
+                <span
+                  className={`saga-decoration decoration-${node.decoration}`}
+                  style={{ left: `${node.decorationXPct}%`, top: node.y }}
+                  aria-hidden="true"
+                >
+                  <LandmarkIcon kind={node.decoration} />
+                </span>
+              )}
+              <span
+                className={`saga-node node-${node.state} node-kind-${node.kind} effort-${effortClass(node.chunksPerDay)}${landmarks.length ? ' node-landmark' : ''}`}
+                style={{
+                  left: `${node.xPct}%`,
+                  top: node.y,
+                  width: node.sizePx,
+                  height: node.sizePx,
+                }}
+                title={title}
+              >
+                {node.state === 'today' && (
+                  <>
+                    <span className="saga-today-bubble" aria-hidden="true">Today</span>
+                    <span className="saga-character" aria-hidden="true">
+                      <LandmarkIcon kind="character" />
+                    </span>
+                  </>
+                )}
+                {node.milestones.includes('start') && node.state !== 'today' && (
+                  <span className="saga-start-sprout" aria-hidden="true">
+                    <LandmarkIcon kind="sprout" />
+                  </span>
+                )}
+                {node.state === 'past' && landmarks.length > 0 && (
+                  <span className="saga-past-landmark" aria-hidden="true">
+                    {landmarks.map((key) => (
+                      <LandmarkIcon key={key} kind={milestoneKind[key]} />
+                    ))}
+                  </span>
+                )}
+                {node.kind === 'gap' && <span className="saga-crack" aria-hidden="true" />}
+                {node.state === 'past' ? (
+                  <span className="saga-check" aria-hidden="true">✓</span>
+                ) : landmarks.length > 0 ? (
+                  <span className="saga-landmark-icons" aria-hidden="true">
+                    {landmarks.map((key) => (
+                      <LandmarkIcon key={key} kind={milestoneKind[key]} />
+                    ))}
+                  </span>
+                ) : node.kind === 'gap' ? (
+                  <span className="saga-node-count" aria-hidden="true">!</span>
+                ) : node.kind === 'buffer' ? (
+                  <span className="saga-buffer-icon" aria-hidden="true">
+                    <LandmarkIcon kind="sprout" />
+                  </span>
+                ) : (
+                  <span className="saga-node-count" aria-hidden="true">
+                    {node.chunksPerDay}
+                  </span>
+                )}
+                {landmarks.length > 0
+                  && node.state !== 'past'
+                  && node.chunksPerDay !== null && (
+                    <span className="saga-count-badge" aria-hidden="true">
+                      {node.chunksPerDay}
+                    </span>
+                  )}
+                {landmarks.length > 0 && (
+                  <small className="saga-date-pill" aria-hidden="true">
+                    {shortDate(node.date)}
+                  </small>
+                )}
+              </span>
+            </span>
+          );
+        })}
       </div>
-      <>
-          <ul className="plan-trail-legend compact-legend">
-            {trail.segments.map((segment) => (
-              <li key={segment.key}>
-                <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
-                <strong>{segment.label}</strong>
-                {' · '}
-                {segment.start === segment.end
-                  ? shortDate(segment.start)
-                  : `${shortDate(segment.start)}–${shortDate(segment.end)}`}
-                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay}/day` : ''}
-              </li>
-            ))}
-            <li>
-              <span aria-hidden="true">💼 </span>
-              <strong>Interview</strong>
-              {progress.interviewDate
-                ? ` · ${shortDate(progress.interviewDate)}`
-                : ' · set date below'}
-            </li>
-          </ul>
-          <p className="plan-pace-line">{paceLine}</p>
-        </>
+      <p className="saga-key">
+        Bigger node, more chunks that day. Green is done.
+        {!progress.interviewDate && ' Interview date: set it below.'}
+      </p>
+      <p className="plan-pace-line">{paceLine}</p>
     </div>
   );
 }

@@ -1358,70 +1358,11 @@ body { background: #dbe4f0; }
   .menu-group-settings { color: #6ee7b7; }
 }
 
-/* Plan trail: colored phase stretches, milestone pins, gap hatch. */
+/* Plan saga map: vertical winding nodes sized by each day's chunks. */
 .plan-trail-wrap { margin: 4px 0 6px; }
-.plan-trail-scene { position: relative; padding-top: 30px; }
-.plan-landmarks { position: absolute; inset: 0 0 auto 0; height: 30px; pointer-events: none; }
-.plan-landmark {
-  position: absolute; bottom: 0; transform: translateX(-50%);
-  display: inline-flex; color: var(--muted);
-}
 .plan-landmark-icon { width: 22px; height: 22px; display: block; }
-.plan-landmark-deco { opacity: 0.55; }
-.plan-landmark-deco .plan-landmark-icon { width: 16px; height: 16px; }
-.plan-landmark-today .plan-landmark-icon { width: 26px; height: 26px; }
-.plan-landmark-mft .plan-landmark-icon,
-.plan-landmark-interview .plan-landmark-icon { width: 24px; height: 24px; }
-.plan-trail {
-  position: relative; height: 26px; border-radius: 999px;
-  background: var(--soft); border: 1.5px solid var(--border);
-  overflow: hidden;
-}
-.plan-trail-segment { position: absolute; top: 0; bottom: 0; min-width: 6px; }
-.trail-light { background: #7dd3fc; }
-.trail-balanced { background: #a78bfa; }
-.trail-interview { background: #f472b6; }
-.trail-mft { background: #34d399; }
-.trail-buffer { background: #bbf7d0; }
-.trail-gap {
-  background: repeating-linear-gradient(
-    45deg, #fbbf24 0 6px, #f59e0b 6px 12px
-  );
-}
-.plan-trail-pin {
-  position: absolute; top: 2px; bottom: 2px; width: 3px;
-  margin-left: -1.5px; border-radius: 999px; background: var(--ink);
-  box-shadow: 0 0 0 1.5px var(--surface);
-}
-.pin-today { background: #16a34a; width: 5px; margin-left: -2.5px; }
-.plan-trail-legend {
-  list-style: none; margin: 10px 0 0; padding: 0;
-  display: grid; gap: 4px; font-size: 13.5px; line-height: 1.45;
-  color: var(--ink);
-}
-.plan-trail-dot {
-  display: inline-block; width: 10px; height: 10px; border-radius: 999px;
-  margin-right: 7px; vertical-align: baseline;
-}
-.plan-trail-milestone { color: var(--muted); }
-.plan-done-bar {
-  height: 10px; border-radius: 999px; margin-top: 12px;
-  background: var(--soft); border: 1.5px solid var(--border);
-  overflow: hidden;
-}
-.plan-done-fill { height: 100%; background: #22c55e; border-radius: 999px; }
-.plan-done-label { margin: 5px 0 0; }
 .plan-pace-line { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; font-weight: 600; }
 .plan-fix-button { margin: 12px 0 6px; line-height: 1.35; }
-@media (prefers-color-scheme: dark) {
-  .trail-light { background: #0369a1; }
-  .trail-balanced { background: #7c3aed; }
-  .trail-interview { background: #be185d; }
-  .trail-mft { background: #047857; }
-  .trail-buffer { background: #14532d; }
-  .pin-today { background: #4ade80; }
-  .plan-done-fill { background: #22c55e; }
-}
 
 /* Home tidy: slim journey strip, balanced action row,
    aligned quest stats. No truncated button text. */
@@ -1507,83 +1448,176 @@ body { background: #dbe4f0; }
 .study-tools { margin: 10px 0 14px; }
 .study-tools .ask-tutor { margin-top: 8px; }
 
-/* Plan trail labels: every icon named, legend explains colors/gap. */
-.plan-trail-axis { position: relative; height: 34px; margin-top: 5px; }
-.plan-trail-axis-label {
-  position: absolute; top: 0; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center;
-  font-size: 11.5px; font-weight: 800; line-height: 1.25;
-  color: var(--ink); white-space: nowrap; text-align: center;
+/* Vertical saga map: chunky nodes wind down the plan page. Size is
+   effort, green is done, future is muted, landmarks are big. */
+.saga-map { position: relative; margin: 2px 0 4px; }
+.saga-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
+.saga-link {
+  stroke: var(--border); stroke-width: 5; stroke-linecap: round;
+  stroke-dasharray: 0.1 10;
 }
-.plan-trail-axis-label small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
-.plan-trail-axis-label.axis-edge-left { transform: translateX(0); align-items: flex-start; text-align: left; }
-.plan-trail-axis-label.axis-mft { transform: translateX(-100%); align-items: flex-end; text-align: right; }
-/* Finish-by sits a few days before the MFT; shift its label left so
-   the two names never collide on a phone. */
-.plan-trail-axis-label.axis-finish-by { transform: translateX(-88%); align-items: flex-end; text-align: right; }
-.plan-trail-legend.compact-legend {
-  display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px;
-  font-size: 12.5px;
+.saga-link.done { stroke: #22c55e; }
+.saga-link.broken { stroke: #f59e0b; stroke-dasharray: 0.1 12; }
+.saga-banner {
+  position: absolute; left: 4px; right: 4px; z-index: 4;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 8px 14px 9px; border-radius: 14px;
+  color: #fff; line-height: 1.3;
+  box-shadow: 0 3px 0 rgba(15, 27, 45, 0.22);
 }
-
-/* Winding S snake path: one stepping stone per day. */
-.snake-path { position: relative; margin: 2px 0 4px; }
-.snake-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
-.snake-link { stroke: var(--border); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 0.1 7; }
-.snake-link.done { stroke: #22c55e; }
-.snake-link.broken { stroke: #f59e0b; stroke-dasharray: 0.1 9; }
-.trail-stone {
-  position: absolute; width: 22px; height: 22px;
+.saga-banner strong { font-size: 15px; font-weight: 900; }
+.saga-banner span { font-size: 12.5px; font-weight: 700; opacity: 0.92; }
+.banner-focus-light { background: #1273b8; }
+.banner-focus-balanced { background: #7c3aed; }
+.banner-focus-interview { background: #c2187a; }
+.banner-focus-mft { background: #12805c; }
+.banner-buffer { background: #d9f2e2; color: #14532d; }
+.banner-gap { background: #92400e; }
+.saga-decoration {
+  position: absolute; z-index: 1; opacity: 0.6; pointer-events: none;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 2px solid rgba(15, 27, 45, 0.18);
-  box-shadow: 0 2px 0 rgba(15, 27, 45, 0.18);
 }
-.trail-stone.stone-past { background: #22c55e; }
-.trail-stone.stone-today {
-  background: #4ade80; border-color: #16a34a;
-  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.35), 0 0 18px 6px rgba(74, 222, 128, 0.55);
-  animation: stone-glow 1.8s ease-in-out infinite;
+.saga-decoration .plan-landmark-icon { width: 24px; height: 24px; }
+.decoration-star .plan-landmark-icon { width: 19px; height: 19px; }
+.saga-node {
+  position: absolute; z-index: 2;
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  border: 2px solid rgba(15, 27, 45, 0.16);
+  background: #cbd8e6; color: #33506e;
+  box-shadow: 0 5px 0 #9fb4c9;
+  font-weight: 900; line-height: 1;
+}
+/* One muted family for future days; heavier days glow a little. */
+.saga-node.node-future.effort-light { background: #d7e3ef; }
+.saga-node.node-future.effort-balanced { background: #b9cbe0; }
+.saga-node.node-future.effort-heavy {
+  background: #a8bed8;
+  box-shadow: 0 5px 0 #829cb8, 0 0 16px 2px rgba(124, 58, 237, 0.28);
+}
+.saga-node.node-past {
+  background: #22c55e; color: #fff; border-color: #16a34a;
+  box-shadow: 0 5px 0 #15803d;
+}
+.saga-check { font-size: 22px; font-weight: 900; }
+.saga-node.node-today {
+  background: #4ade80; color: #14532d; border-color: #16a34a;
+  box-shadow: 0 5px 0 #15803d, 0 0 0 4px rgba(74, 222, 128, 0.35),
+    0 0 20px 6px rgba(74, 222, 128, 0.5);
+  animation: saga-pulse 1.8s ease-in-out infinite;
   z-index: 3;
 }
-@keyframes stone-glow {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(74,222,128,.3), 0 0 12px 4px rgba(74,222,128,.45); }
-  50% { box-shadow: 0 0 0 6px rgba(74,222,128,.4), 0 0 22px 8px rgba(74,222,128,.65); }
+@keyframes saga-pulse {
+  0%, 100% {
+    box-shadow: 0 5px 0 #15803d, 0 0 0 3px rgba(74,222,128,.3),
+      0 0 14px 4px rgba(74,222,128,.45);
+  }
+  50% {
+    box-shadow: 0 5px 0 #15803d, 0 0 0 7px rgba(74,222,128,.4),
+      0 0 26px 9px rgba(74,222,128,.65);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .trail-stone.stone-today { animation: none; }
+  .saga-node.node-today { animation: none; }
 }
-.trail-stone.stone-gap {
-  background: repeating-linear-gradient(45deg, #fbbf24 0 6px, #f59e0b 6px 12px);
+.saga-node-count { font-size: 17px; font-variant-numeric: tabular-nums; }
+.effort-heavy .saga-node-count { font-size: 20px; }
+.effort-light .saga-node-count { font-size: 15px; }
+.saga-today-bubble {
+  position: absolute; left: 50%; bottom: calc(100% + 30px);
+  transform: translateX(-50%);
+  background: var(--surface); color: var(--green-text, #15803d);
+  border: 2px solid #22c55e; border-radius: 999px;
+  padding: 2px 10px 3px; font-size: 12.5px; font-weight: 900;
+  line-height: 1.3; white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(15, 27, 45, 0.16);
+}
+.saga-today-bubble::after {
+  content: ""; position: absolute; left: 50%; top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #22c55e;
+}
+.saga-character {
+  position: absolute; left: 50%; bottom: calc(100% - 8px);
+  transform: translateX(-50%);
+  display: inline-flex; pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9));
+}
+.saga-character .plan-landmark-icon { width: 30px; height: 30px; }
+.saga-landmark-icons {
+  display: inline-flex; align-items: center; gap: 2px; color: var(--ink);
+}
+.saga-landmark-icons .plan-landmark-icon { width: 32px; height: 32px; }
+.saga-node.node-landmark.node-future {
+  background: #e8eef6; border-color: rgba(15, 27, 45, 0.24);
+}
+.saga-count-badge {
+  position: absolute; right: -5px; bottom: -3px; z-index: 2;
+  min-width: 22px; padding: 1px 5px 2px; text-align: center;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--border); border-radius: 999px;
+  font-size: 11.5px; font-weight: 900; line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.saga-date-pill {
+  position: absolute; left: 50%; top: calc(100% + 7px);
+  transform: translateX(-50%);
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--border); border-radius: 999px;
+  padding: 0 8px 1px; font-size: 11.5px; font-weight: 800;
+  line-height: 1.45; white-space: nowrap;
+}
+.saga-past-landmark {
+  position: absolute; left: -12px; top: -12px; z-index: 2;
+  display: inline-flex; pointer-events: none;
+}
+.saga-past-landmark .plan-landmark-icon { width: 24px; height: 24px; }
+.saga-start-sprout {
+  position: absolute; left: -8px; top: -10px; pointer-events: none;
+}
+.saga-start-sprout .plan-landmark-icon { width: 20px; height: 20px; }
+.saga-node.node-kind-buffer {
+  background: #e7f6ec; color: #3f7a55;
+  border: 2px dashed #9fd3ae; box-shadow: 0 4px 0 #c4e5cf;
+}
+.saga-buffer-icon { display: inline-flex; opacity: 0.85; }
+.saga-buffer-icon .plan-landmark-icon { width: 19px; height: 19px; }
+.saga-node.node-kind-gap {
+  background: repeating-linear-gradient(45deg, #fbbf24 0 7px, #f59e0b 7px 14px);
+  color: #78350f; border-color: #b45309;
+  box-shadow: 0 5px 0 #92400e;
   transform: translate(-50%, -50%) rotate(-4deg);
 }
-.stone-crack {
-  position: absolute; left: 50%; top: 1px; bottom: 1px; width: 2px;
-  background: rgba(120, 53, 15, 0.75);
+.saga-crack {
+  position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2.5px;
+  background: rgba(120, 53, 15, 0.8);
   transform: translateX(-50%) rotate(14deg);
   clip-path: polygon(40% 0, 100% 0, 60% 45%, 100% 100%, 30% 100%, 55% 55%, 0 45%);
 }
-.stone-character {
-  position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%);
-  display: inline-flex; filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9));
-}
-.stone-character .plan-landmark-icon { width: 26px; height: 26px; }
-.stone-landmark {
-  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 0;
-  color: var(--ink); z-index: 2; pointer-events: none;
-}
-.stone-landmark .plan-landmark-icon { width: 20px; height: 20px; }
-.stone-landmark small {
-  font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 999px; padding: 0 5px 1px; margin-top: -3px;
+.saga-key {
+  margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted);
 }
 @media (prefers-color-scheme: dark) {
-  .trail-stone { border-color: rgba(255,255,255,0.16); box-shadow: 0 3px 0 rgba(0,0,0,0.4); }
-  .trail-stone.stone-past { background: #16a34a; }
+  .saga-node {
+    background: #33465e; color: #dbe7f4;
+    border-color: rgba(255,255,255,0.16);
+    box-shadow: 0 5px 0 rgba(0,0,0,0.45);
+  }
+  .saga-node.node-future.effort-light { background: #2c405a; }
+  .saga-node.node-future.effort-balanced { background: #3a5578; }
+  .saga-node.node-future.effort-heavy {
+    background: #46688f;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.45), 0 0 16px 2px rgba(167, 139, 250, 0.35);
+  }
+  .saga-node.node-landmark.node-future { background: #40597a; }
+  .saga-node.node-past { background: #16a34a; box-shadow: 0 5px 0 #14532d; }
+  .saga-node.node-kind-buffer {
+    background: #1d3a2a; color: #a7d8b8;
+    border-color: #2f6b45; box-shadow: 0 4px 0 rgba(0,0,0,0.4);
+  }
+  .banner-buffer { background: #1d3a2a; color: #bbf7d0; }
+  .saga-banner { box-shadow: 0 3px 0 rgba(0,0,0,0.4); }
 }
-.stone-today .stone-landmark { transform: translateX(-118%); }
-.stone-today .stone-character { transform: translateX(-12%); }
 
 .plan-math-total { line-height: 1.45; }

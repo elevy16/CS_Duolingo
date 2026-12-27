@@ -85,10 +85,10 @@ describe('plan trail scaling (screenshot regression)', () => {
   });
 });
 
-import { buildTrailStones, layoutTrailStones, trailLinkPath, zoomTrailStones } from './planTrail';
+import { buildSagaLayout, buildTrailStones, sagaNodeSize, trailLinkPath } from './planTrail';
 
-describe('snake stepping stones', () => {
-  it('one stone per day, past/today/future, gap stones broken', () => {
+describe('vertical saga map', () => {
+  it('one node per day with effort counts, past/today/future, gap cracked before flag', () => {
     const trail = buildPlanTrail({
       ...base, phases: [], plannedChunks: 85, remainingChunks: 465,
       interviewDate: '2027-01-04', projectionFinish: '2027-04-01',
@@ -98,33 +98,99 @@ describe('snake stepping stones', () => {
     expect(stones[stones.length - 1].date).toBe('2027-01-14');
     expect(stones.find((s) => s.date === '2026-12-26')?.state).toBe('past');
     expect(stones.find((s) => s.date === '2026-12-28')?.state).toBe('today');
+    expect(stones.find((s) => s.date === '2026-12-28')?.chunksPerDay).toBe(5);
     expect(stones.find((s) => s.date === '2027-01-04')?.milestone).toBe('interview');
     const gapStones = stones.filter((s) => s.kind === 'gap');
     expect(gapStones).toHaveLength(7);
-    const finishIdx = stones.findIndex((s) => s.milestone === 'finish-by');
+    expect(gapStones.every((s) => s.chunksPerDay === null)).toBe(true);
+    const finishIdx = stones.findIndex((s) => s.milestones.includes('finish-by'));
     expect(stones[finishIdx - 1].kind).toBe('gap');
-    expect(stones.find((s) => s.date === '2027-01-14')?.kind).toBe('buffer');
+    const buffer = stones.find((s) => s.date === '2027-01-14');
+    expect(buffer?.kind).toBe('buffer');
+    expect(buffer?.chunksPerDay).toBeNull();
+    expect(buffer?.milestones).toContain('mft');
   });
 
-  it('layout winds in an S, alternating direction per row', () => {
-    const trail = buildPlanTrail(base);
-    const laid = layoutTrailStones(buildTrailStones(trail, base.today), 7);
-    expect(laid[0].xPct).toBeLessThan(laid[6].xPct);
-    expect(laid[7].row).toBe(1);
-    expect(laid[7].xPct).toBeGreaterThan(laid[13].xPct);
-    expect(laid[14].row).toBe(2);
-    expect(laid[14].xPct).toBeLessThan(laid[15].xPct);
+  it('node size grows with effort; landmarks big, buffer small', () => {
+    const node = (chunksPerDay: number | null, extra = {}) => ({
+      chunksPerDay, kind: 'phase' as const, milestones: [], state: 'future' as const, ...extra,
+    });
+    expect(sagaNodeSize(node(4))).toBeLessThan(sagaNodeSize(node(20)));
+    expect(sagaNodeSize(node(20))).toBeLessThan(sagaNodeSize(node(35)));
+    expect(sagaNodeSize(node(35))).toBeGreaterThanOrEqual(64);
+    // Interview day stays light in effort but its landmark is big.
+    expect(sagaNodeSize(node(5, { milestones: ['interview'] }))).toBeGreaterThanOrEqual(68);
+    expect(sagaNodeSize(node(null, { kind: 'buffer' }))).toBeLessThan(sagaNodeSize(node(4)));
+    expect(sagaNodeSize(node(4, { state: 'today' }))).toBeGreaterThanOrEqual(52);
   });
 
-  it('home zoom keeps today in a small window', () => {
-    const trail = buildPlanTrail(base);
-    const stones = buildTrailStones(trail, '2027-01-04');
-    const zoom = zoomTrailStones(stones, 12);
-    expect(zoom).toHaveLength(12);
-    expect(zoom.some((s) => s.state === 'today')).toBe(true);
+  it('layout winds vertically with phase banners and bend decorations', () => {
+    const trail = buildPlanTrail({
+      ...base,
+      phases: [
+        { label: 'Light until final', start: '2026-12-26', end: '2026-12-28', chunksPerDay: 4, focus: 'light' as const },
+        { label: 'Heavy before interview', start: '2026-12-29', end: '2027-01-03', chunksPerDay: 35, focus: 'interview' as const },
+        { label: 'Interview day', start: '2027-01-04', end: '2027-01-04', chunksPerDay: 5, focus: 'interview' as const },
+        { label: 'Heavy until the MFT', start: '2027-01-05', end: '2027-01-11', chunksPerDay: 35, focus: 'mft' as const },
+      ],
+      plannedChunks: 472, remainingChunks: 465,
+    });
+    const saga = buildSagaLayout(trail, '2026-12-26');
+    // One banner per phase plus the buffer stretch.
+    expect(saga.banners.map((b) => b.label)).toEqual([
+      'Light until final',
+      'Heavy before interview',
+      'Interview day',
+      'Heavy until the MFT',
+      'Buffer',
+    ]);
+    expect(saga.banners[0].chunksPerDay).toBe(4);
+    expect(saga.banners[1].chunksPerDay).toBe(35);
+    // Nodes descend and swing left and right of center.
+    const ys = saga.nodes.map((n) => n.y);
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
+    expect(Math.max(...saga.nodes.map((n) => n.xPct))).toBeGreaterThan(50);
+    expect(Math.min(...saga.nodes.map((n) => n.xPct))).toBeLessThan(50);
+    expect(saga.height).toBeGreaterThan(ys[ys.length - 1]);
+    // Heavy nodes are bigger than light ones; counts ride along.
+    const light = saga.nodes.find((n) => n.date === '2026-12-27')!;
+    const heavy = saga.nodes.find((n) => n.date === '2026-12-30')!;
+    expect(heavy.sizePx).toBeGreaterThan(light.sizePx);
+    expect(heavy.chunksPerDay).toBe(35);
+    // Landmarks: briefcase, flag, trophy days are the big nodes.
+    for (const [date, key] of [
+      ['2027-01-04', 'interview'],
+      ['2027-01-11', 'finish-by'],
+      ['2027-01-14', 'mft'],
+    ] as const) {
+      const landmark = saga.nodes.find((n) => n.date === date)!;
+      expect(landmark.milestones).toContain(key);
+      expect(landmark.sizePx).toBeGreaterThanOrEqual(68);
+    }
+    // Buffer nodes after the flag are pale and small, trophy aside.
+    const buffer = saga.nodes.find((n) => n.date === '2027-01-12')!;
+    expect(buffer.kind).toBe('buffer');
+    expect(buffer.sizePx).toBeLessThan(light.sizePx);
+    // Trees and stars decorate the bends, never on today or landmarks.
+    const decorated = saga.nodes.filter((n) => n.decoration !== null);
+    expect(decorated.length).toBeGreaterThan(0);
+    expect(decorated.some((n) => n.decoration === 'tree')).toBe(true);
+    expect(decorated.every((n) => n.state !== 'today' && n.milestones.length === 0)).toBe(true);
+    expect(decorated.every((n) => Math.abs(n.decorationXPct - n.xPct) > 30)).toBe(true);
+  });
+
+  it('a short plan gets a gap banner and cracked nodes before the flag', () => {
+    const trail = buildPlanTrail({ ...base, plannedChunks: 300 });
+    const saga = buildSagaLayout(trail, base.today);
+    const gapBanner = saga.banners.find((b) => b.kind === 'gap');
+    expect(gapBanner?.label).toContain('93 chunks short');
+    const gapNodes = saga.nodes.filter((n) => n.kind === 'gap');
+    expect(gapNodes.length).toBe(trail.gapStones);
+    const finish = saga.nodes.find((n) => n.milestones.includes('finish-by'))!;
+    expect(gapNodes.every((n) => n.y < finish.y)).toBe(true);
+    expect(gapBanner!.y).toBeLessThan(finish.y);
   });
 });
-
 
 describe('proportional gap and curved trail', () => {
   it('gap stones scale with the missing share', () => {
