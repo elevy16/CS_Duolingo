@@ -1671,3 +1671,150 @@ body { background: #dbe4f0; }
   margin: 0; padding: 2px 10px 10px; font-size: 12.5px;
   color: var(--muted); line-height: 1.4;
 }
+
+/* --- Big pass: home is the path, one node language everywhere --- */
+/* The quest is a header over the trail, not a card above it: no box,
+   just today's numbers, the journey strip, and Continue, then the
+   trail itself starts. */
+.home-quest-header {
+  border: none; border-radius: 0; box-shadow: none;
+  background: transparent; padding: 4px 0 14px; margin: 0;
+  border-bottom: 2px dashed var(--border);
+}
+.home-page .path-column { margin-top: 6px; }
+/* Dotted trail connector behind the winding topic nodes, same visual
+   language as the plan saga map. */
+.path { position: relative; }
+.path::before {
+  content: ''; position: absolute; top: 10px; bottom: 10px; left: 50%;
+  border-left: 5px dotted var(--border); transform: translateX(-50%);
+  opacity: 0.65; pointer-events: none;
+}
+.topic-node, .checkpoint-node, .connection-node { position: relative; z-index: 1; }
+.topic-node-disc { position: relative; display: inline-flex; }
+.topic-node .ring { filter: drop-shadow(0 5px 0 rgba(10, 25, 45, 0.18)); }
+.topic-node:active .ring { transform: translateY(3px); filter: drop-shadow(0 2px 0 rgba(10, 25, 45, 0.18)); }
+.topic-check {
+  position: absolute; right: -4px; bottom: 2px; width: 26px; height: 26px;
+  border-radius: 50%; background: #16a34a; color: #fff; font-weight: 800;
+  display: grid; place-items: center; font-size: 14px; line-height: 1;
+  box-shadow: 0 3px 0 #14532d; border: 2px solid var(--bg, #fff);
+}
+.topic-pin {
+  position: absolute; left: 50%; top: -26px; transform: translateX(-50%);
+  width: 26px; height: 26px; color: #e11d63; z-index: 2;
+  animation: pin-bob 2.2s ease-in-out infinite;
+}
+.topic-pin svg { width: 100%; height: 100%; }
+.topic-today-bubble {
+  position: absolute; left: 50%; top: -56px; transform: translateX(-50%);
+  background: var(--green, #16a34a); color: #fff; font-weight: 800;
+  font-size: 12.5px; line-height: 1.3; padding: 4px 12px; border-radius: 999px;
+  white-space: nowrap; box-shadow: 0 3px 0 rgba(10, 25, 45, 0.25); z-index: 2;
+}
+.topic-node.current { margin-top: 44px; }
+.topic-node.current .topic-node-disc { animation: node-hop 0.7s ease-out 1; }
+@keyframes pin-bob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+@keyframes node-hop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.04); }
+  65% { transform: translateY(2px) scale(0.99); }
+  100% { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic-pin, .topic-node.current .topic-node-disc { animation: none; }
+}
+/* Decay: green segments fade as review comes due; review re-lights.
+   Done is never erased, only dimmed toward the floor. */
+.ring .segment-done { transition: opacity 0.6s ease; }
+.topic-node.decay-due .topic-check { background: #d97706; box-shadow: 0 3px 0 #92400e; }
+/* Connection chunks: level-end nodes combining two topics. */
+.connection-node {
+  margin-top: 8px; padding: 14px 18px; border-radius: 14px; font-weight: 700;
+  border: 2px solid #7c3aed; background: var(--soft); color: var(--ink);
+  max-width: 100%; text-align: left; display: flex; gap: 12px; align-items: center;
+  box-shadow: 0 4px 0 rgba(124, 58, 237, 0.35); line-height: 1.4;
+}
+.connection-node:disabled { border-color: var(--border); color: var(--muted); box-shadow: none; cursor: default; }
+.connection-node.done { border-color: #16a34a; box-shadow: 0 4px 0 rgba(22, 163, 74, 0.35); }
+.connection-badge {
+  flex: none; width: 38px; height: 38px; border-radius: 50%;
+  background: #7c3aed; color: #fff; display: grid; place-items: center;
+  font-weight: 800; box-shadow: 0 3px 0 #4c1d95;
+}
+.connection-node.done .connection-badge { background: #16a34a; box-shadow: 0 3px 0 #14532d; }
+.connection-node:disabled .connection-badge { background: var(--border); box-shadow: none; }
+.connection-sub { display: block; font-weight: 600; font-size: 13px; color: var(--muted); line-height: 1.4; }
+@media (prefers-color-scheme: dark) {
+  .topic-node .ring { filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.45)); }
+  .connection-node { background: #241a3d; }
+  .connection-node.done { background: #12301f; }
+}
+
+/* Stat chips replace explaining paragraphs: numbers, not prose. */
+.stat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.stat-chip {
+  border: 2px solid var(--border); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 14px;
+  line-height: 1.35; white-space: nowrap;
+}
+.mft-progress-overall { display: block; margin: 0 0 14px; }
+
+/* Bottom nav replaces the hamburger list: Path / Plan / Practice / More.
+   Practice and More open a compact icon grid sheet with count badges. */
+.home-page { padding-bottom: 110px; }
+.bottom-nav {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 55;
+  display: flex; gap: 4px; padding: 6px;
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 999px; box-shadow: 0 10px 28px rgba(10, 25, 45, 0.22);
+  max-width: calc(100vw - 20px);
+}
+.bottom-nav-item {
+  position: relative; border: none; background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 7px 18px; border-radius: 999px; font-weight: 800; font-size: 12.5px;
+  line-height: 1.3; min-width: 72px;
+}
+.bottom-nav-item.active { background: var(--soft); color: var(--ink); }
+.bottom-nav-icon { font-size: 19px; line-height: 1.25; }
+.nav-badge {
+  position: absolute; top: 2px; right: 8px; min-width: 19px; height: 19px;
+  padding: 0 5px; border-radius: 999px; background: #e11d63; color: #fff;
+  font-size: 11.5px; font-weight: 800; line-height: 19px; text-align: center;
+}
+.nav-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 53; border: none;
+  background: rgba(10, 25, 45, 0.35);
+}
+.nav-sheet {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 54;
+  width: min(430px, calc(100vw - 24px));
+  background: var(--surface); border: 2px solid var(--border);
+  border-radius: 22px; padding: 16px;
+  box-shadow: 0 16px 40px rgba(10, 25, 45, 0.28);
+}
+.nav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.nav-tile {
+  position: relative; border: 2px solid var(--border); background: var(--soft);
+  color: var(--ink); border-radius: 16px; padding: 14px 6px 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-weight: 800; font-size: 13.5px; line-height: 1.35; text-align: center;
+  box-shadow: 0 3px 0 rgba(10, 25, 45, 0.14); cursor: pointer;
+}
+.nav-tile:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(10, 25, 45, 0.14); }
+.nav-tile:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.nav-tile-icon { font-size: 24px; line-height: 1.3; }
+.nav-tile-sub { font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.nav-tile .nav-badge { top: 6px; right: 6px; }
+.nav-tile-import { font-family: inherit; }
+.nav-sheet .menu-version { text-align: center; margin: 12px 0 0; }
+@media (prefers-color-scheme: dark) {
+  .bottom-nav, .nav-sheet { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+  .nav-tile { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
+}

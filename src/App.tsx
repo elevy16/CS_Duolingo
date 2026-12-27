@@ -54,6 +54,7 @@ import {
   setStudyChunks,
   setPlanPhases,
   clearPlanPhases,
+  recordConnectionChunk,
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
@@ -80,6 +81,8 @@ import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './co
 import { bossLockReason, learnedTopics } from './lib/learningModes';
 import { shortWhy } from './lib/topicPage';
 import { jumpArrow, jumpDirection, type JumpDirection } from './lib/jumpPill';
+import { glowForTopic } from './lib/decay';
+import { allConnectionChunks, type ConnectionChunk } from './data/connectionChunks';
 import {
   CONFETTI_FRAMES,
   CONFETTI_PIECES,
@@ -107,12 +110,15 @@ type View =
   | { name: 'mft-curriculum' }
   | { name: 'traps' }
   | { name: 'plan' }
-  | { name: 'two-minute' };
+  | { name: 'two-minute' }
+  | { name: 'connection'; connectionId: string };
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
   // and countable (e.g. Hash Maps' 11 chunks), not one smooth ring.
   const done = progress.topics[topic.id]?.chunksDone ?? {};
+  // Decay: done segments fade as review comes due; review re-lights.
+  const { glow } = glowForTopic(progress.topics[topic.id]);
   const n = topic.chunks.length;
   const r = 34;
   const circumference = 2 * Math.PI * r;
@@ -126,7 +132,9 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
           cy="42"
           r={r}
           fill="none"
+          className={done[chunk.id] ? 'segment-done' : undefined}
           stroke={done[chunk.id] ? '#0aa06e' : '#b9c9da'}
+          strokeOpacity={done[chunk.id] ? glow : 1}
           strokeWidth="9"
           strokeDasharray={`${Math.max(segment - 6, 2)} ${circumference - segment + 6}`}
           strokeDashoffset={-i * segment + circumference / 4}
@@ -244,7 +252,7 @@ export default function App() {
   };
   const [confettiBurst, setConfettiBurst] = useState(0);
   const [justFinishedChunkId, setJustFinishedChunkId] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [navSheet, setNavSheet] = useState<null | 'practice' | 'more'>(null);
   const [pendingImport, setPendingImport] = useState<Progress | null>(null);
   const [importError, setImportError] = useState('');
   const fireConfetti = () => setConfettiBurst((b) => b + 1);
@@ -254,16 +262,16 @@ export default function App() {
 
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!navSheet) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') setNavSheet(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+  }, [navSheet]);
 
   const goFromMenu = (next: View) => {
-    setMenuOpen(false);
+    setNavSheet(null);
     setCelebration('');
     setView(next);
   };
@@ -520,10 +528,7 @@ export default function App() {
         <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
         <h2>{view.mixed ? 'Mixed review' : 'Review'}: {topic.short}</h2>
-        <p className="hint">
-          Answer from memory first. Passing pushes the next review further out;
-          missing brings it back tomorrow and flags the topic as a weak spot.
-        </p>
+        <p className="hint">From memory first.</p>
         <FreeTextCheck
           topic={topic}
           chunk={teachback}
@@ -653,29 +658,21 @@ export default function App() {
           </button>) : (
           <p className="banner celebration">Every chunk done. Reread any of them below, or let reviews bring them back.</p>
         ); })()}
-        {topicTags[topic.id]?.audience === 'interview' && (
-          <p className="hint interview-only-note">
-            Interview only: this pattern is interview prep, not MFT material,
-            so it stays off the MFT Path and its curriculum map.
-          </p>
+        {glowForTopic(progress.topics[topic.id]).copy && (
+          <div className="stat-chips">
+            <button
+              className="stat-chip"
+              onClick={() => setView({ name: 'review', topicId: topic.id })}
+            >
+              🔁 {glowForTopic(progress.topics[topic.id]).copy}
+            </button>
+          </div>
         )}
-        {topicTags[topic.id]?.audience === 'mft' && (
-          <p className="hint mft-only-note">
-            MFT only: test material interviews rarely ask about, so it
-            lives on the MFT Path.
-          </p>
-        )}
-        {topicTags[topic.id]?.audience === 'both' && (
-          <p className="hint">
-            Both: this topic pays off in interviews and on the MFT, and
-            progress here counts on both paths.
-          </p>
-        )}
+
         <div className="topic-chunks-head">
           <h3>Chunks</h3>
           <span className="hint">{topic.chunks.filter((c) => done[c.id]).length} of {topic.chunks.length} done</span>
         </div>
-        <p className="hint">Tap any chunk to play or reread it.</p>
         <div className="chunk-list">
           {topic.chunks.map((chunk) => (
             <button
@@ -706,7 +703,6 @@ export default function App() {
         <section className="topic-reference" aria-label="Topic reference">
           <details className="reference two-minute">
             <summary>The two-minute version</summary>
-            <p className="hint">The elevator explanation: what you would say to an interviewer, or read the morning of the MFT.</p>
             <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
           </details>
           <details className="reference">
@@ -715,7 +711,6 @@ export default function App() {
           </details>
           <details className="reference">
             <summary>Recap: story, definition, and example</summary>
-            <p className="hint">This material is taught inside the learn chunks above. This is only a recap.</p>
             {topic.story.split(/\n\n+/).map((para, i) => (
               <p key={i} className="lesson-text">{para}</p>
             ))}
@@ -786,10 +781,7 @@ export default function App() {
       <main className="page">
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
         <h2>Error patterns</h2>
-        <p className="lesson-text">
-          Your misses, grouped into named traps. A pattern clears only when
-          you re-answer its questions correctly on a later day.
-        </p>
+        <p className="hint">Clears on a correct re-answer, later day.</p>
         <TrapsView progress={progress} />
         {progress.errors.some((e) => !e.resolved) && (
           <button className="primary" onClick={() => setView({ name: 'errors' })}>
@@ -828,6 +820,52 @@ export default function App() {
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(p,{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
 
+  if (view.name === 'connection') {
+    const connection = allConnectionChunks.find((c) => c.id === view.connectionId)!;
+    const firstTopic = topicById.get(connection.topicIds[0])!;
+    const secondTopic = topicById.get(connection.topicIds[1])!;
+    const alreadyDone = Boolean(progress.connectionsDone?.[connection.id]);
+    return (
+      <main className="page">
+        <Confetti burst={confettiBurst} />
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
+        <p className="hint breadcrumb">{connection.levelLabel} · Connection</p>
+        <h2>{connection.title}</h2>
+        <div className="stat-chips">
+          <span className="stat-chip">{firstTopic.short}</span>
+          <span className="stat-chip" aria-hidden="true">+</span>
+          <span className="stat-chip">{secondTopic.short}</span>
+          {alreadyDone && <span className="stat-chip">✓ done</span>}
+        </div>
+        <FreeTextCheck
+          topic={firstTopic}
+          chunk={{ id: connection.id, kind: 'interview', title: connection.title, body: null }}
+          prompt={connection.prompt}
+          concepts={connection.concepts}
+          keyPoints={[connection.modelAnswer]}
+          flags={flagHandlers}
+          flagSource="interview"
+          passLabel="Continue"
+          onPass={() => {
+            const next = recordConnectionChunk(progress, connection.id);
+            setProgress(next);
+            maybeConfetti(progress, next);
+            setCelebration(alreadyDone
+              ? 'Connection revisited. The seam between topics is where interviews live.'
+              : `Connection made: ${firstTopic.short} + ${secondTopic.short}. +20 XP.`);
+            setView({ name: 'home' });
+          }}
+        />
+        {connection.followUp && (
+          <details className="reference">
+            <summary>Push one step further</summary>
+            <p className="lesson-text">{connection.followUp}</p>
+          </details>
+        )}
+      </main>
+    );
+  }
+
   // Home
   const nextChunk = current?.chunks.find(
     (c) => !progress.topics[current.id]?.chunksDone[c.id],
@@ -837,14 +875,27 @@ export default function App() {
     <button
       key={topic.id}
       ref={current?.id === topic.id ? currentRef : undefined}
-      className={current?.id === topic.id ? 'topic-node current' : 'topic-node'}
+      className={`topic-node${current?.id === topic.id ? ' current' : ''}${['due', 'overdue'].includes(glowForTopic(progress.topics[topic.id]).stage ?? '') ? ' decay-due' : ''}`}
       style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
       onClick={() => {
         setCelebration('');
         setView({ name: 'topic', topicId: topic.id });
       }}
     >
-      <SegmentedRing topic={topic} progress={progress} color={color} />
+      <span className="topic-node-disc">
+        {current?.id === topic.id && (
+          <>
+            <span className="topic-today-bubble" aria-hidden="true">You are here</span>
+            <span className="topic-pin" aria-hidden="true">
+              <LandmarkIcon kind="pin" />
+            </span>
+          </>
+        )}
+        <SegmentedRing topic={topic} progress={progress} color={color} />
+        {progress.topics[topic.id]?.bankedOn && (
+          <span className="topic-check" aria-hidden="true">✓</span>
+        )}
+      </span>
       <span className="topic-label">{topic.short}</span>
       <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} topic-audience`}>
         {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
@@ -891,146 +942,46 @@ export default function App() {
     );
   };
 
+  const connectionNode = (connection: ConnectionChunk) => {
+    const pair = connection.topicIds
+      .map((id) => topicById.get(id))
+      .filter((t): t is Topic => Boolean(t));
+    const unlocked = pair.length === 2 && pair.every((t) => isTopicComplete(progress, t));
+    const doneConnection = Boolean(progress.connectionsDone?.[connection.id]);
+    return (
+      <button
+        key={connection.id}
+        className={`connection-node${doneConnection ? ' done' : ''}`}
+        disabled={!unlocked}
+        onClick={() => { setCelebration(''); setView({ name: 'connection', connectionId: connection.id }); }}
+      >
+        <span className="connection-badge" aria-hidden="true">{doneConnection ? '✓' : '⇄'}</span>
+        <span>
+          Connection: {connection.title}
+          <span className="connection-sub">
+            {pair.map((t) => t.short).join(' + ')}
+            {doneConnection ? ' · done' : unlocked ? '' : ' · finish both topics to unlock'}
+          </span>
+        </span>
+      </button>
+    );
+  };
+  // A connection sits at the end of the later of its two topics' stages
+  // on the current path, so it appears as soon as both are taught.
+  const connectionsForStage = (stageIndex: number) =>
+    allConnectionChunks.filter((connection) => {
+      const stageIndexes = connection.topicIds.map((id) =>
+        PATH_STAGES[pathMode].findIndex((st) => st.topicIds.includes(id)),
+      );
+      return stageIndexes.every((i) => i >= 0)
+        && Math.max(...stageIndexes) === stageIndex;
+    });
+
   return (
     <main className="page home-page">
       <Confetti burst={confettiBurst} />
       {questPopup}
       <header className="app-header">
-        <div className="menu-wrap">
-          <button
-            className="menu-button"
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span aria-hidden="true">☰</span>
-          </button>
-          {menuOpen && (
-            <>
-              <button
-                className="menu-backdrop"
-                aria-label="Close menu"
-                onClick={() => setMenuOpen(false)}
-              />
-              <nav className="menu-panel" role="menu" aria-label="App menu">
-                <p className="menu-group-label menu-group-study">Study</p>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'plan' })}>
-                  <span className="menu-item-main">Your plan</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
-                  <span className="menu-item-main">MFT Curriculum</span>
-                </button>
-                <button
-                  role="menuitem"
-                  className={banked === 0 && stillLearningCount === 0 ? 'menu-item menu-item-locked' : 'menu-item'}
-                  disabled={banked === 0 && stillLearningCount === 0}
-                  onClick={() => goFromMenu({ name: 'deck' })}
-                >
-                  <span className="menu-item-title">
-                    {banked === 0 && stillLearningCount === 0 && <LockIcon />}
-                    <span className="menu-item-main">Review deck</span>
-                  </span>
-                  {banked === 0 && stillLearningCount === 0 ? (
-                    <span className="menu-item-sub">Bank a topic to unlock</span>
-                  ) : stillLearningCount > 0 ? (
-                    <span className="menu-item-sub">
-                      {stillLearningCount} still learning
-                      {dueStillLearning.length > 0 ? ` · ${dueStillLearning.length} due` : ' · back tomorrow'}
-                    </span>
-                  ) : null}
-                </button>
-                {flaggedCount > 0 && (
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
-                    <span className="menu-item-main">Come back to this</span>
-                    <span className="menu-item-sub">{dueFlagged.length > 0 ? `${dueFlagged.length} due` : `${flaggedCount} flagged`}</span>
-                  </button>
-                )}
-                <p className="menu-group-label menu-group-practice">Practice</p>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'mock' })}>
-                  <span className="menu-item-main">Mock interview</span>
-                </button>
-                <button
-                  role="menuitem"
-                  className={bossLockReason(progress, topics) !== null ? 'menu-item menu-item-locked' : 'menu-item'}
-                  disabled={bossLockReason(progress, topics) !== null}
-                  onClick={() => goFromMenu({ name: 'boss' })}
-                >
-                  <span className="menu-item-title">
-                    {bossLockReason(progress, topics) && <LockIcon />}
-                    <span className="menu-item-main">Boss level</span>
-                  </span>
-                  {bossLockReason(progress, topics) && (
-                    <span className="menu-item-sub">Bank 4 topics to unlock · {learnedTopics(progress, topics).length}/4</span>
-                  )}
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'fake-student' })}>
-                  <span className="menu-item-main">Teach a fake student</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'coding' })}>
-                  <span className="menu-item-main">Coding patterns</span>
-                  {dueCodingReviews(progress).length > 0 && (
-                    <span className="menu-item-sub">{dueCodingReviews(progress).length} due</span>
-                  )}
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'simulation' })}>
-                  <span className="menu-item-main">MFT simulation</span>
-                  <span className="menu-item-sub">66 questions · 2 hours</span>
-                </button>
-                <p className="menu-group-label menu-group-reference">Reference</p>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'two-minute' })}>
-                  <span className="menu-item-main">Two-minute versions</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'glossary' })}>
-                  <span className="menu-item-main">Glossary</span>
-                </button>
-                <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'traps' })}>
-                  <span className="menu-item-main">Error patterns</span>
-                </button>
-                {progress.errors.some((e) => !e.resolved) && (
-                  <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'errors' })}>
-                    <span className="menu-item-main">Error review</span>
-                    <span className="menu-item-sub">{progress.errors.filter((e) => !e.resolved).length} to retest</span>
-                  </button>
-                )}
-                <p className="menu-group-label menu-group-settings">Settings</p>
-                <div className="menu-settings-row">
-                  <button
-                    role="menuitem"
-                    className="menu-item menu-item-small"
-                    onClick={() => { setMenuOpen(false); exportProgressFile(); }}
-                  >
-                    Export progress
-                  </button>
-                  <label role="menuitem" className="menu-item menu-item-small menu-import">
-                    Import progress
-                    <input
-                      type="file"
-                      accept="application/json,.json"
-                      className="import-input"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        setMenuOpen(false);
-                        await handleImportFile(file);
-                      }}
-                    />
-                  </label>
-                </div>
-                <div className="menu-settings-row">
-                  <button
-                    role="menuitem"
-                    className="menu-item menu-item-small"
-                    onClick={() => { setMenuOpen(false); requestUpdateCheck(); }}
-                  >
-                    Check for updates
-                  </button>
-                </div>
-                <p className="menu-version">Version {formatBuildStamp(__BUILD_ID__)}</p>
-              </nav>
-            </>
-          )}
-        </div>
         <h1>CS Duolingo</h1>
         <div className="header-controls">
           <div className="path-toggle" role="tablist" aria-label="Learning path">
@@ -1064,7 +1015,7 @@ export default function App() {
       )}
 
       <div className="home-layout">
-        <section className="quest-card dashboard">
+        <section className="quest-card dashboard home-quest-header" aria-label="Today">
           <div className="dashboard-top">
             <div className="dashboard-quest">
               <h2>Today&apos;s quest</h2>
@@ -1170,6 +1121,32 @@ export default function App() {
           </div>
         </section>
 
+        <div className="path-column">
+          <p className="path-intro-line">
+            {pathMode === 'interview'
+              ? 'Learn the topics interviews actually ask about, and practice saying them out loud.'
+              : 'Cover the whole ETS test, in the order and weight it is tested.'}
+          </p>
+          {PATH_STAGES[pathMode].map((stage, stageIndex) => {
+            const stageTopics = stage.topicIds
+              .map((id) => topicById.get(id))
+              .filter((t): t is Topic => Boolean(t));
+            return (
+              <section key={stage.id} className="unit">
+                <div className="unit-banner" style={{ background: stage.color }}>
+                  <h3>Stage {stageIndex + 1}: {stage.title}</h3>
+                  <p>{stage.tagline}</p>
+                </div>
+                <div className="path">
+                  {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}
+                  {connectionsForStage(stageIndex).map(connectionNode)}
+                  {checkpointNode(stage)}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+
         {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0 || stillLearningCount > 0) && (
           <section className="review-section">
             <h3>Review</h3>
@@ -1217,50 +1194,15 @@ export default function App() {
           </section>
         )}
 
-        <div className="path-column">
-          <p className="path-intro-line">
-            {pathMode === 'interview'
-              ? 'Learn the topics interviews actually ask about, and practice saying them out loud.'
-              : 'Cover the whole ETS test, in the order and weight it is tested.'}
-          </p>
-          {PATH_STAGES[pathMode].map((stage, stageIndex) => {
-            const stageTopics = stage.topicIds
-              .map((id) => topicById.get(id))
-              .filter((t): t is Topic => Boolean(t));
-            return (
-              <section key={stage.id} className="unit">
-                <div className="unit-banner" style={{ background: stage.color }}>
-                  <h3>Stage {stageIndex + 1}: {stage.title}</h3>
-                  <p>{stage.tagline}</p>
-                </div>
-                <div className="path">
-                  {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}
-                  {checkpointNode(stage)}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-
         <div className="reference-stack">
           <details className="reference">
             <summary>Progress</summary>
-            <p className="lesson-text">
-              Rank: {rank(progress.xp).title}
-              {rank(progress.xp).nextAt ? ` · next rank at ${rank(progress.xp).nextAt} XP` : ''}
-            </p>
-            <p className="lesson-text">
-              {banked} of {topics.length} topics banked (teach-back passed) ·{' '}
-              {doneSegments} of {totalSegments} segments green. Green only ever
-              means a chunk you actually finished; delayed recall in reviews is
-              the stronger claim.
-            </p>
-            <p className="lesson-text">
-              Streak freezes: {progress.streakFreezes} held. Finish your
-              quest on 7 days to earn one, up to 2 at a time. A freeze
-              automatically covers a missed day, so a rest day does not
-              break your streak.
-            </p>
+            <div className="stat-chips">
+              <span className="stat-chip">⭐ {rank(progress.xp).title}{rank(progress.xp).nextAt ? ` · next ${rank(progress.xp).nextAt} XP` : ''}</span>
+              <span className="stat-chip">🏦 {banked}/{topics.length} banked</span>
+              <span className="stat-chip">🟢 {doneSegments}/{totalSegments} green</span>
+              <span className="stat-chip">❄️ {progress.streakFreezes} freezes</span>
+            </div>
             <div className="progress-transfer">
               <button className="secondary" onClick={exportProgressFile}>
                 Export progress
@@ -1337,28 +1279,177 @@ export default function App() {
 
           <details className="reference">
             <summary>How this works</summary>
-            <p className="lesson-text">
-              Each topic is a circle of chunks: short lessons with clear
-              definitions before examples, a matching game, flashcards,
-              spot-the-mistake, practice questions, a teach-back in your own
-              words, and an interview challenge. A segment turns green only for
-              a chunk you actually finished.
-            </p>
-            <p className="lesson-text">
-              Passing a teach-back banks the topic and starts spaced review.
-              The schedule adapts to you: clean recalls stretch the gap
-              further, shaky ones bring the topic back sooner. Reviews are
-              capped at three a day so they never pile into debt, and one
-              round a day mixes in older topics so recall stays honest.
-            </p>
-            <p className="lesson-text">
-              Progress is saved only in this browser. Nothing is uploaded
-              anywhere. Export it from the Progress section above to move it
-              to another browser or keep a backup, and import it there.
-            </p>
+            <div className="stat-chips">
+              <span className="stat-chip">🟢 green = chunk finished</span>
+              <span className="stat-chip">🏦 teach-back banks it</span>
+              <span className="stat-chip">🔁 review max 3/day</span>
+              <span className="stat-chip">💾 saved in this browser</span>
+            </div>
           </details>
         </div>
       </div>
+
+
+      {navSheet && (
+        <>
+          <button
+            className="nav-sheet-backdrop"
+            aria-label="Close"
+            onClick={() => setNavSheet(null)}
+          />
+          <nav className="nav-sheet" aria-label={navSheet === 'practice' ? 'Practice' : 'More'}>
+            <div className="nav-grid">
+              {navSheet === 'practice' ? (
+                <>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'mock' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">🎙</span>
+                    <span>Mock</span>
+                  </button>
+                  <button
+                    className="nav-tile"
+                    disabled={bossLockReason(progress, topics) !== null}
+                    onClick={() => goFromMenu({ name: 'boss' })}
+                  >
+                    <span className="nav-tile-icon" aria-hidden="true">👑</span>
+                    <span>Boss</span>
+                    {bossLockReason(progress, topics) && (
+                      <span className="nav-tile-sub">{learnedTopics(progress, topics).length}/4 banked</span>
+                    )}
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'simulation' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">📝</span>
+                    <span>Simulation</span>
+                    <span className="nav-tile-sub">66 · 2h</span>
+                  </button>
+                  <button
+                    className="nav-tile"
+                    disabled={banked === 0 && stillLearningCount === 0}
+                    onClick={() => goFromMenu({ name: 'deck' })}
+                  >
+                    <span className="nav-tile-icon" aria-hidden="true">🃏</span>
+                    <span>Deck</span>
+                    {dueStillLearning.length > 0 && (
+                      <span className="nav-badge">{dueStillLearning.length}</span>
+                    )}
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'coding' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">⌨️</span>
+                    <span>Coding</span>
+                    {dueCodingReviews(progress).length > 0 && (
+                      <span className="nav-badge">{dueCodingReviews(progress).length}</span>
+                    )}
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'fake-student' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">🧑‍🏫</span>
+                    <span>Teach</span>
+                  </button>
+                  {flaggedCount > 0 && (
+                    <button className="nav-tile" onClick={() => goFromMenu({ name: 'flagged' })}>
+                      <span className="nav-tile-icon" aria-hidden="true">🔖</span>
+                      <span>Flagged</span>
+                      <span className="nav-badge">{dueFlagged.length || flaggedCount}</span>
+                    </button>
+                  )}
+                  {progress.errors.some((e) => !e.resolved) && (
+                    <button className="nav-tile" onClick={() => goFromMenu({ name: 'errors' })}>
+                      <span className="nav-tile-icon" aria-hidden="true">↩️</span>
+                      <span>Retest</span>
+                      <span className="nav-badge">{progress.errors.filter((e) => !e.resolved).length}</span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">🗺</span>
+                    <span>MFT map</span>
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'two-minute' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">⏱</span>
+                    <span>2-minute</span>
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'glossary' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">📖</span>
+                    <span>Glossary</span>
+                  </button>
+                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'traps' })}>
+                    <span className="nav-tile-icon" aria-hidden="true">🪤</span>
+                    <span>Traps</span>
+                  </button>
+                  <button
+                    className="nav-tile"
+                    onClick={() => { setNavSheet(null); exportProgressFile(); }}
+                  >
+                    <span className="nav-tile-icon" aria-hidden="true">⬇️</span>
+                    <span>Export</span>
+                  </button>
+                  <label className="nav-tile nav-tile-import">
+                    <span className="nav-tile-icon" aria-hidden="true">⬆️</span>
+                    <span>Import</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="import-input"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        setNavSheet(null);
+                        await handleImportFile(file);
+                      }}
+                    />
+                  </label>
+                  <button
+                    className="nav-tile"
+                    onClick={() => { setNavSheet(null); requestUpdateCheck(); }}
+                  >
+                    <span className="nav-tile-icon" aria-hidden="true">🔄</span>
+                    <span>Updates</span>
+                  </button>
+                </>
+              )}
+            </div>
+            {navSheet === 'more' && (
+              <p className="menu-version">Version {formatBuildStamp(__BUILD_ID__)}</p>
+            )}
+          </nav>
+        </>
+      )}
+
+      <nav className="bottom-nav" aria-label="Main">
+        <button
+          className="bottom-nav-item active"
+          aria-current="page"
+          onClick={() => { setNavSheet(null); currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+        >
+          <span className="bottom-nav-icon" aria-hidden="true">🛤</span>
+          <span>Path</span>
+        </button>
+        <button className="bottom-nav-item" onClick={() => goFromMenu({ name: 'plan' })}>
+          <span className="bottom-nav-icon" aria-hidden="true">🗓</span>
+          <span>Plan</span>
+        </button>
+        <button
+          className={navSheet === 'practice' ? 'bottom-nav-item active' : 'bottom-nav-item'}
+          aria-expanded={navSheet === 'practice'}
+          onClick={() => setNavSheet(navSheet === 'practice' ? null : 'practice')}
+        >
+          <span className="bottom-nav-icon" aria-hidden="true">🎯</span>
+          <span>Practice</span>
+          {(dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length) > 0 && (
+            <span className="nav-badge">
+              {dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length}
+            </span>
+          )}
+        </button>
+        <button
+          className={navSheet === 'more' ? 'bottom-nav-item active' : 'bottom-nav-item'}
+          aria-expanded={navSheet === 'more'}
+          onClick={() => setNavSheet(navSheet === 'more' ? null : 'more')}
+        >
+          <span className="bottom-nav-icon" aria-hidden="true">•••</span>
+          <span>More</span>
+        </button>
+      </nav>
 
       {current && !currentVisible && (
         <button
@@ -1429,12 +1520,24 @@ function MftCurriculum({
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>MFT Curriculum</h2>
-      <p className="lesson-text">
-        Coverage map, heaviest category first. Learn on the MFT Path; use
-        this as a checklist near the test. Interview-only topics are not
-        MFT material and never appear here. {totalBanked} of {totalTopics} topics banked.
-      </p>
-      <p className="banner weakest-category">{advice.message}</p>
+      <div className="stat-chips" aria-label="Coverage summary">
+        <span className="stat-chip">🏦 {totalBanked}/{totalTopics} banked</span>
+        <span className="stat-chip">🧩 {doneChunks}/{totalChunks} chunks</span>
+        <span className="stat-chip">⚖️ heaviest first</span>
+      </div>
+      <span
+        className="mft-progress mft-progress-overall"
+        role="progressbar"
+        aria-label="Overall MFT coverage"
+        aria-valuenow={totalChunks ? Math.round((doneChunks / totalChunks) * 100) : 0}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span className="mft-progress-fill" style={{ width: `${totalChunks ? Math.round((doneChunks / totalChunks) * 100) : 0}%` }} />
+      </span>
+      {advice.kind !== 'neutral' && (
+        <p className="banner weakest-category">{advice.message}</p>
+      )}
       <div className="mft-curriculum">
         {groups.map((group) => (
           <details key={group.category} className="mft-category" open={openCategory === group.category}>
@@ -1916,9 +2019,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Come back to this</h2>
       <p className="hint">
-        {index + 1} of {queue.length} · {entry.topicTitle} · flagged {entry.flaggedOn}.
-        Answer it, and leave the bookmark on if it still feels shaky. It clears
-        only when you get it right with the bookmark off. No hearts lost here.
+        {index + 1} of {queue.length} · {entry.topicTitle} · flagged {entry.flaggedOn}
       </p>
       <ComeBackFlag
         flagged={keepFlagged}
@@ -1930,7 +2031,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
         recallCorrect === null ? (
           !recallRevealed ? (
             <>
-              <p className="hint">Say the answer out loud from memory, then reveal and grade yourself honestly.</p>
+              <p className="hint">Out loud, from memory. Then reveal.</p>
               <button className="primary" onClick={() => setRecallRevealed(true)}>
                 Reveal the answer
               </button>
@@ -2023,7 +2124,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Coding patterns</h2>
-      <p className="lesson-text">Write your pseudocode first, then compare against the model. Producing the loop is the interview skill; recognizing it is not enough. Once you have written a pattern, it enters spaced review and resurfaces here and on your dashboard, because writing two-sum once does not mean you can write it cold, under pressure, weeks later.</p>
+      <p className="hint">Write first. Then compare.</p>
       {due.length > 0 && (
         <>
           <h3>Due for review</h3>
@@ -2064,7 +2165,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
     <main className="page">
       <button className="link-button" onClick={() => setSelected(null)}>← Patterns</button>
       <h2>{pattern.title}</h2>
-      {isReview && <p className="hint">Spaced review: rewrite it from memory before you look. Clean recall stretches the next review further out; shaky brings it back tomorrow.</p>}
+      {isReview && <p className="hint">From memory, before you look.</p>}
       <QuestionText text={pattern.prompt} />
       <p className="hint">Hint: <InlineCodeText text={pattern.hint} /></p>
       <StudyTools
@@ -2110,7 +2211,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
           <pre className="code-block">{pattern.model}</pre>
           <p className="lesson-text"><InlineCodeText text={pattern.walkthrough} /></p>
           <p className="lesson-text"><InlineCodeText text={pattern.complexity} /></p>
-          <p className="hint">Compare honestly: same idea, same edge cases? Your judgment after a real attempt sets the next review date.</p>
+          <p className="hint">Same idea? Same edge cases?</p>
           {isReview ? (
             <div className="button-row">
               <button className="primary" onClick={() => { onGrade(pattern.id, true); setSelected(null); }}>I had it</button>
@@ -2177,12 +2278,7 @@ function TwoMinuteSheet({ progress, onExit, onTopic, flags }: {
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Two-minute versions</h2>
-      <p className="lesson-text">
-        Every topic as the explanation you would give an interviewer, in path
-        order. Read the banked ones the morning of an interview or the MFT;
-        anything not banked yet is honestly marked, because a skim is not
-        the same as knowing it.
-      </p>
+
       <div className="button-row">
         <button className={onlyBanked ? 'secondary' : 'primary'} onClick={() => setOnlyBanked(false)}>All topics</button>
         <button className={onlyBanked ? 'primary' : 'secondary'} onClick={() => setOnlyBanked(true)}>Banked only</button>
@@ -2269,15 +2365,15 @@ function Simulation({ progress, onExit, onFinish, onWrong, flags }: {
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>MFT simulation</h2>
-      <p className="lesson-text">
-        Sixty-six questions in two hours, weighted like the real test
-        (Programming {quotas.Programming}, Systems {quotas.Systems},
-        Algorithms {quotas['Algorithms & Complexity']}, Discrete{' '}
-        {quotas['Discrete Structures']}, and the three light categories),
-        drawn from MFT material only and preferring questions you have
-        not seen. Choices are shuffled and explanations wait until the
-        end. Only correct answers score, so never leave a blank.
-      </p>
+      <div className="stat-chips">
+        <span className="stat-chip">66 questions</span>
+        <span className="stat-chip">⏱ 2 hours</span>
+        <span className="stat-chip">Programming {quotas.Programming}</span>
+        <span className="stat-chip">Systems {quotas.Systems}</span>
+        <span className="stat-chip">Algorithms {quotas['Algorithms & Complexity']}</span>
+        <span className="stat-chip">Discrete {quotas['Discrete Structures']}</span>
+        <span className="stat-chip">never leave a blank</span>
+      </div>
       <button className="primary" onClick={() => setStarted(true)}>Start timed simulation</button>
     </main>
   );
@@ -2301,12 +2397,7 @@ function MftSetupCard({
   return (
     <section className="mft-setup" aria-label="Set your MFT date">
       <h2>Welcome. When is your MFT?</h2>
-      <p className="lesson-text">
-        Add the date you are planning to take the Major Field Test and the
-        app will keep a calm countdown at the top and turn the remaining
-        chunks into an honest daily chunk pace. No alarms, no
-        guilt math, just clear math you can trust. You can change it anytime in the menu under Your plan.
-      </p>
+      <p className="hint">Powers the countdown and your daily pace. Change it anytime in Your plan.</p>
       <div className="mft-setup-row">
         <label className="mft-date-label">
           Planned MFT date
@@ -2738,12 +2829,6 @@ function PlanTrailView({
           );
         })}
       </div>
-      <p className="saga-key">
-        Bigger node, more chunks that day; warm is heavy, cool is
-        light. Green check is a day you did. Side flags show which
-        level you reach.
-        {!progress.interviewDate && ' Interview date: set it below.'}
-      </p>
       <p className="plan-pace-line">{paceLine}</p>
     </div>
   );

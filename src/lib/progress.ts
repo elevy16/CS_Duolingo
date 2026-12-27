@@ -147,6 +147,7 @@ export function emptyProgress(): Progress {
     bossDays: [],
     bossBest: null,
     fakeStudentDone: {},
+    connectionsDone: {},
     mftDate: null,
     interviewDate: null,
     seenQuestionIds: [],
@@ -1008,6 +1009,25 @@ export function recordFakeStudent(prev: Progress, topicId: string, today = today
   return p;
 }
 
+/**
+ * A connection chunk finished: two topics combined in one answer.
+ * XP only the first time; redoing it is practice, not farming.
+ */
+export function recordConnectionChunk(
+  prev: Progress,
+  connectionId: string,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  p.connectionsDone = p.connectionsDone ?? {};
+  if (!p.connectionsDone[connectionId]) {
+    p.connectionsDone[connectionId] = today;
+    p.xp += 20;
+    recordRound(p, today);
+  }
+  return p;
+}
+
 /** First topic on the path with an unfinished chunk: where "continue" goes. */
 export function currentTopic(p: Progress, topics: Topic[]): Topic | null {
   return topics.find((t) => !isTopicComplete(p, t)) ?? null;
@@ -1123,6 +1143,7 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.bossDays = raw.bossDays ?? [];
   migrated.bossBest = raw.bossBest ?? null;
   migrated.fakeStudentDone = raw.fakeStudentDone ?? {};
+  migrated.connectionsDone = raw.connectionsDone ?? {};
   migrated.mftDate = isISODate(raw.mftDate) ? raw.mftDate : null;
   migrated.interviewDate = isISODate(raw.interviewDate) ? raw.interviewDate : null;
   migrated.seenQuestionIds = Array.isArray(raw.seenQuestionIds)

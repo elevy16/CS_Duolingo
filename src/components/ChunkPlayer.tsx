@@ -423,9 +423,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
   if (!piece) return null;
   return (
     <div>
-      <p className="hint">
-        Short questions, one at a time. Piece {index + 1} of {pieces.length}. A few sentences each is plenty.
-      </p>
+      <p className="hint">Piece {index + 1} of {pieces.length}</p>
       {skippedNotice && phase === 'answering' && <p className="hint">{skippedNotice}</p>}
       {flags && (
         <ComeBackFlag
@@ -547,7 +545,7 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
           />
         )}
         <QuestionText text={chunk.predict ?? ''} />
-        <p className="hint">Take a genuine guess before reading. Guessing first, even wrong, makes the explanation stick better. This is never graded.</p>
+        <p className="hint">Guess first. Never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
         <button className="primary" disabled={guess.trim().length < 2} onClick={showLesson}>
           Show me the lesson
@@ -635,9 +633,7 @@ function Flashcards({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOut
     <div>
       <p className="hint">
         {secondPass ? 'Second pass · ' : ''}Card {pos + 1} of {queue.length} · {known} known so far
-        {stillCount > 0
-          ? ` · ${stillCount} still learning, ${stillCount === 1 ? 'it returns' : 'they return'} tomorrow in the review deck`
-          : ''}
+        {stillCount > 0 ? ` · ${stillCount} still learning` : ''}
       </p>
       <VoiceFlashcard
         key={`${queue[pos]}-${pos}-${secondPass ? 'again' : 'first'}`}
@@ -697,7 +693,7 @@ function Matching({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutco
 
   return (
     <div>
-      <p className="hint">Tap a term, then tap its meaning. {matched.size} of {pairs.length} matched.</p>
+      <p className="hint">{matched.size} of {pairs.length} matched</p>
       <div className="match-grid">
         {pairs.flatMap((card, index) => {
           const back = backs[index];
@@ -731,7 +727,7 @@ function Matching({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutco
           ];
         })}
       </div>
-      {wrong && <p className="hint">Not that one. Think about what the term actually does, then try again.</p>}
+      {wrong && <p className="hint">Not that one. Try again.</p>}
       {(() => {
         const focus =
           pairs.find((c) => c.front === selectedFront) ??
@@ -846,7 +842,14 @@ function MultipleChoice({
 }
 
 function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers }) {
-  const [queue, setQueue] = useState<number[]>(() => topic.questions.map((_, i) => i));
+  // The bank is deep (350+ across topics); a practice chunk deals five,
+  // rotating by day so revisits meet new questions instead of repeats.
+  const [queue, setQueue] = useState<number[]>(() =>
+    seededShuffle(
+      topic.questions.map((_, i) => i),
+      `practice-${topic.id}-${new Date().toISOString().slice(0, 10)}`,
+    ).slice(0, 5),
+  );
   const [pos, setPos] = useState(0);
   const [requeued, setRequeued] = useState<Set<number>>(new Set());
   const question = topic.questions[queue[pos]];
@@ -923,17 +926,14 @@ export function ChunkPlayer({
   return (
     <div>
       {alreadyDone && (
-        <p className="hint banner">
-          You already turned this segment green. Rereading is free and never
-          takes progress away.
-        </p>
+        <p className="hint banner">✓ Already green. Rereading is free.</p>
       )}
       {chunk.kind === 'learn' && <LearnChunk topic={topic} chunk={chunk} outcome={outcome} flags={flags} />}
       {chunk.kind === 'flashcards' && <Flashcards topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'matching' && <Matching topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'spot' && (
         <div>
-          <p className="hint">Three statements. One of them is the mistake. Find it.</p>
+          <p className="hint">One of these is wrong. Find it.</p>
           <MultipleChoice
             topicTitle={topic.title}
             question="Which statement is wrong?"

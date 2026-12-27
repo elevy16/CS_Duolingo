@@ -495,15 +495,13 @@ export function buildSagaLayout(
     // Room for the landmark date pill under the node.
     if (stone.milestones.length > 0) cursor += 18;
     // Sparse and meaningful only: a coffee where a heavy stretch
-    // begins, a moon where the buffer begins. No random scenery.
+    // begins. Buffer nodes already carry a moon inside them, so a
+    // second floating moon beside the buffer label is just clutter.
     const firstOfSegment = !decoratedSegments.has(stone.segmentKey);
     if (firstOfSegment) decoratedSegments.add(stone.segmentKey);
     const decoration = firstOfSegment && stone.milestones.length === 0
-      ? stone.kind === 'buffer'
-        ? 'moon' as const
-        : stone.kind === 'phase' && (stone.chunksPerDay ?? 0) > 18
-          ? 'coffee' as const
-          : null
+      && stone.kind === 'phase' && (stone.chunksPerDay ?? 0) > 18
+      ? 'coffee' as const
       : null;
     nodes.push({
       ...stone,
@@ -547,14 +545,16 @@ export function buildSagaLayout(
         });
       }
       if (texts.length > 0) {
-        // One notation per node: a level crossing on a landmark day
-        // joins the landmark note instead of colliding with it. The
-        // landmark kind wins so interview/flag notes stay distinct.
-        const kind = texts.find((t) => t.kind !== 'level')?.kind ?? 'level';
+        // One notation per node. A landmark note already says where
+        // you stand ("At the flag: all levels done"), so a level
+        // crossing on the same day does not repeat it ("All levels
+        // done · At the flag: all levels done" said it twice).
+        const landmark = texts.find((t) => t.kind !== 'level');
+        const kind = landmark?.kind ?? 'level';
         levelMarkers.push({
           key: `level-marker-${stone.id}`,
           kind,
-          text: texts.map((t) => t.text).join(' · '),
+          text: landmark ? landmark.text : texts.map((t) => t.text).join(' · '),
           y,
           side,
           nodeId: stone.id,

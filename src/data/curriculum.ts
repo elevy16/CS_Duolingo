@@ -1,4 +1,5 @@
 import raw from './curriculum.json';
+import { extraQuestions } from './extraQuestions';
 import type { Chunk, Topic, Unit } from '../lib/types';
 
 /**
@@ -25,6 +26,10 @@ export const units = raw.units as Unit[];
 export const topics = (raw.topics as Topic[]).map((topic) => ({
   ...topic,
   chunks: orderChunks(topic.chunks),
+  // The expanded ETS-style bank rides along everywhere topic.questions
+  // is read: practice (dealt five at a time), checkpoints, mixed,
+  // boss, and the weighted simulation preferring unseen questions.
+  questions: [...topic.questions, ...(extraQuestions[topic.id] ?? [])],
 }));
 export const topicById = new Map(topics.map((t) => [t.id, t]));
 export const topicsInUnit = (unitId: string) => topics.filter((t) => t.unit === unitId);

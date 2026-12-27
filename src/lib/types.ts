@@ -240,6 +240,8 @@ export interface Progress {
   bossBest?: { score: number; total: number; day: string } | null;
   /** Topic id -> ISO day the fake-student teach-back was completed. */
   fakeStudentDone?: Record<string, string>;
+  /** Connection-chunk id -> ISO day completed (two topics, one question). */
+  connectionsDone?: Record<string, string>;
   /** Planned MFT date (ISO day), chosen by the learner; null when unset. */
   mftDate?: string | null;
   /** Planned interview date (ISO day), chosen by the learner; null when unset. */

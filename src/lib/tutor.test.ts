@@ -229,6 +229,11 @@ describe('AI individualized grading', () => {
     expect(parseGrade({ grade: { verdict: 'Partially correct', gotRight: 'x', fix: 'y', modelAnswer: 'z' } })?.verdict).toBe('partly');
   });
 
+  it('defaults to the current Haiku model, never the retired 3.5', () => {
+    expect(tutorApiSource).toContain("process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5'");
+    expect(tutorApiSource).not.toMatch(/claude-3-5-haiku|haiku-3-5|claude-haiku-3/);
+  });
+
   it('keeps model answers analogy-free and interview-ready in the grade prompt', () => {
     // The perfect answer should not mention a coat check.
     expect(tutorApiSource).toContain('No analogies, similes, metaphors, or everyday pictures in modelAnswer');

@@ -14,7 +14,7 @@ describe('code questions teach the code', () => {
   );
 
   it('every fenced code question explains line by line in plain English', () => {
-    expect(fenced).toHaveLength(10);
+    expect(fenced.length).toBeGreaterThanOrEqual(35);
     for (const { topic, q } of fenced) {
       expect(q.explanation, `${topic.id}: ${q.q.slice(0, 40)}`).toContain(
         'In plain English, line by line',

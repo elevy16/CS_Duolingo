@@ -19,7 +19,7 @@ actually open every day.
   ask that the MFT does not name.
 - **483 chunks.** Every topic is a circle split into segments: short lesson
   chunks, a matching game, flashcards (264 cards), spot-the-mistake,
-  practice questions (204, choices shuffled per attempt so position and length do not leak answers), a teach-back, and an interview
+  practice questions (385 in the bank, ETS-style trace, diagram, and grouped-fragment questions included, choices shuffled per attempt so position and length do not leak answers; a practice chunk deals five at a time, rotating by day), a teach-back, and an interview
   challenge. Code in a question never hides inside the English: trace
   questions show a prompt, a monospace code block with real line breaks
   and indentation, then the question on its own line, and inline code
@@ -93,20 +93,28 @@ actually open every day.
   single progress store keyed by topic and chunk id. Dates are always
   the learner's own: set an MFT date and an interview date in Your
   plan, and each path shows its own countdown.
-- **MFT Curriculum map in the menu.** Test-weight order is a coverage
-  checklist, not a way to learn, so the hamburger menu holds an MFT
-  Curriculum progress view: ETS categories heaviest first with their
-  weight ranges, banked topics and chunks per category, a progress bar
-  each, the weakest heavily-tested category called out, and tappable
-  topics for walking the categories like a checklist before the test.
-  The same menu holds mock interview, boss level, teach-a-fake-student,
-  coding patterns, review deck, glossary, error patterns, the timed
-  MFT simulation, and export/import, keeping the dashboard to the
-  quest, Continue, and three even action buttons (review, mixed, mock).
+- **Home is the path, bottom nav for the rest.** Home opens on the
+  winding trail itself, quest and Continue as a header over it, the
+  current topic under a pin. A bottom nav (Path, Plan, Practice, More)
+  replaces the old hamburger list: Practice and More open a compact
+  icon grid with count badges for mock interview, boss level, the
+  timed simulation, review deck, coding patterns, teach-a-fake-student,
+  flagged and retest queues, the MFT Curriculum coverage map (ETS
+  categories heaviest first, chips and progress bars, no explaining
+  paragraphs), two-minute versions, glossary, error patterns, and
+  export/import. Screens explain themselves visually; where a number
+  matters it is a chip or a bar, not a paragraph.
+- **Connection chunks and honest decay.** At the end of each level,
+  connection nodes combine two topics in one question that needs both
+  (hash map plus Big O, recursion plus stacks, and so on), because
+  interviews and the MFT ask on the seam between topics. Green
+  segments also fade as a topic's review comes due, never below a
+  visible floor, so the path shows memory honestly; passing review
+  re-lights them.
 - **Your MFT date, countdown, and honest plan.** On first run the app
-  asks for your planned MFT date (skippable, editable anytime in the
-  menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows the plan under one short goal line as a vertical saga
+  asks for your planned MFT date (skippable, editable anytime in
+  Your plan). A calm countdown sits in the dashboard, and "Your plan" in the
+  bottom nav shows the plan under one short goal line as a vertical saga
   map: a few history days sit behind today as green checks with the
   chunks actually done, then chunky round nodes wind down the page,
   one node per planned day, each sized by that day's chunks with the

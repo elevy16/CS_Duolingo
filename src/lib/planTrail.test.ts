@@ -173,9 +173,9 @@ describe('vertical saga map', () => {
     expect(buffer.kind).toBe('buffer');
     expect(buffer.sizePx).toBeLessThan(light.sizePx);
     // Sparse meaningful icons only: coffee where a heavy stretch
-    // begins, a moon where the buffer begins. No random scenery.
+    // begins. Buffer nodes carry their own moon; no stray second moon.
     const decorated = saga.nodes.filter((n) => n.decoration !== null);
-    expect(decorated.map((n) => n.decoration)).toEqual(['coffee', 'coffee', 'moon']);
+    expect(decorated.map((n) => n.decoration)).toEqual(['coffee', 'coffee']);
     expect(decorated.every((n) => n.milestones.length === 0)).toBe(true);
     expect(decorated.every((n) => Math.abs(n.decorationXPct - n.xPct) > 30)).toBe(true);
     // The Today bubble clears the phase label above it: the label
@@ -245,6 +245,8 @@ describe('saga level markers', () => {
     expect(texts.some((t) => t.startsWith('By interview: into Level 4'))).toBe(true);
     // 472 planned against 465 remaining: flag says all levels done.
     expect(texts.some((t) => t.includes('At the flag: all levels done'))).toBe(true);
+    // Never said twice in one notation.
+    expect(texts.some((t) => /all levels done.*all levels done/i.test(t))).toBe(false);
     // Markers sit on the side opposite their node.
     for (const marker of saga.levelMarkers) {
       const node = saga.nodes.find((n) => n.id === marker.nodeId)!;

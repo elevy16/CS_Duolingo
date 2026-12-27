@@ -4,7 +4,6 @@ import { topicTags } from '../data/tags';
 import { fakeStudentScripts, fakeStudentTopicIds } from '../data/fakeStudent';
 import { patternById } from '../data/patterns';
 import type { Progress, Topic } from '../lib/types';
-import { todayISO } from '../lib/progress';
 import { gradeConcepts } from '../lib/grading';
 import {
   BOSS_MINUTES,
@@ -250,17 +249,10 @@ export function MockInterview({
       <main className="page interview-page">
         <button className="link-button" onClick={exit}>← Home</button>
         <h2>Mock interview</h2>
-        <p className="lesson-text">One problem, out loud, like the real thing. About 25 minutes, no lockout.</p>
-        <p className="hint">
-          {pool.note ??
-            'Drawn only from topics you have banked or mostly finished, with a spin on it, the way an interviewer would. A follow-up may teach you one small new thing; that is part of the point.'}
-        </p>
+        <div className="stat-chips"><span className="stat-chip">🎙 out loud</span><span className="stat-chip">⏱ about 25 min</span></div>
+        {pool.note && <p className="hint">{pool.note}</p>}
         <button className="primary interview-start" onClick={start}>Start interview</button>
-        <p className="hint">
-          {voice.supported
-            ? 'Your interviewer will speak the question. You answer by voice or typing.'
-            : 'Voice is not available in this browser, so this interview is text-only here.'}
-        </p>
+        {!voice.supported && <p className="hint">Text-only in this browser.</p>}
       </main>
     );
   }
@@ -476,12 +468,12 @@ export function BossLevel({
         <button className="link-button" onClick={onExit}>← Home</button>
         <h2>Boss level</h2>
         <p className="lesson-text">{lock}</p>
-        <p className="lesson-text">
-          When it unlocks, it is {BOSS_QUESTION_COUNT} mixed questions in {BOSS_MINUTES} minutes,
-          drawn only from topics you have banked, with no topic labels. Recognizing
-          what kind of problem you are looking at is half the test, so the boss
-          trains exactly that.
-        </p>
+        <div className="stat-chips">
+          <span className="stat-chip">{BOSS_QUESTION_COUNT} questions</span>
+          <span className="stat-chip">⏱ {BOSS_MINUTES} min</span>
+          <span className="stat-chip">banked topics only</span>
+          <span className="stat-chip">no labels</span>
+        </div>
       </main>
     );
   }
@@ -492,14 +484,15 @@ export function BossLevel({
       <main className="page">
         <button className="link-button" onClick={onExit}>← Home</button>
         <h2>Boss level</h2>
-        <p className="lesson-text">
-          {BOSS_QUESTION_COUNT} questions, {BOSS_MINUTES} minutes, mixed across your{' '}
-          {learned.length} banked topics with no labels. Explanations come at the
-          end, and misses go to your error log grouped by pattern.
-          {progress.bossBest
-            ? ` Your best so far is ${progress.bossBest.score} of ${progress.bossBest.total}.`
-            : ''}
-        </p>
+        <div className="stat-chips">
+          <span className="stat-chip">{BOSS_QUESTION_COUNT} questions</span>
+          <span className="stat-chip">⏱ {BOSS_MINUTES} min</span>
+          <span className="stat-chip">{learned.length} banked topics</span>
+          <span className="stat-chip">no labels</span>
+          {progress.bossBest && (
+            <span className="stat-chip">best {progress.bossBest.score}/{progress.bossBest.total}</span>
+          )}
+        </div>
         <button className="primary" onClick={() => setStarted(true)}>Start boss level</button>
       </main>
     );
@@ -522,10 +515,9 @@ export function BossLevel({
     return (
       <main className="page">
         <h2>Boss level result</h2>
-        <p className="lesson-text">
-          {result.score} of {result.total} correct, all from topics you have learned.
-          Misses are in your error log and clear only on a correct re-answer on a later day.
-        </p>
+        <div className="stat-chips">
+          <span className="stat-chip">{result.score}/{result.total} correct</span>
+        </div>
         <h4>By category</h4>
         {[...byCategory.entries()].map(([cat, v]) => (
           <p key={cat} className="lesson-text">{cat}: {v.right} of {v.total}</p>
@@ -619,7 +611,7 @@ export function BossLevel({
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="hint">Explanations and the pattern breakdown come at the end, like the real test.</p>
+          <p className="hint">Explanations at the end.</p>
           <button
             className="primary"
             onClick={() => {
@@ -673,11 +665,7 @@ export function FakeStudent({
       <main className="page">
         <button className="link-button" onClick={onExit}>← Home</button>
         <h2>Teach the fake student</h2>
-        <p className="lesson-text">
-          Pick a topic and your student will ask the follow-up questions a real
-          student asks, the “but why not just…” ones. Answer out loud in your
-          own words. The model answer appears only after you have genuinely tried.
-        </p>
+        <p className="hint">Pick a topic. Answer the “but why not just…” questions out loud.</p>
         <div className="chunk-list">
           {ordered.map((id) => {
             const topic = topicById.get(id);
@@ -715,10 +703,10 @@ export function FakeStudent({
     return (
       <main className="page">
         <h2>Lesson taught</h2>
-        <p className="lesson-text">
-          You answered {script.length} follow-up questions on {topic.short} and
-          covered the key ideas on {passedCount} of them. Teaching it is how it sticks.
-        </p>
+        <div className="stat-chips">
+          <span className="stat-chip">{topic.short}</span>
+          <span className="stat-chip">{passedCount}/{script.length} key ideas</span>
+        </div>
         <button className="primary" onClick={() => onFinish(topicId)}>Back home</button>
       </main>
     );
@@ -844,11 +832,9 @@ export function Glossary({
     <main className="page">
       <button className="link-button" onClick={onExit}>← Home</button>
       <h2>Your glossary</h2>
-      <p className="lesson-text">
-        This glossary builds itself. A term appears here only after you have
-        actually met it in a chunk or its flashcards, so it grows with you
-        instead of overwhelming you. You have met {all.length} terms so far.
-      </p>
+      <div className="stat-chips">
+        <span className="stat-chip">{all.length} terms met</span>
+      </div>
       <div className="answer-box">
         <input
           className="glossary-search"
@@ -860,10 +846,7 @@ export function Glossary({
         />
       </div>
       {all.length === 0 && (
-        <p className="lesson-text">
-          Nothing here yet. Finish a learn chunk and the terms it used will
-          show up here in plain words.
-        </p>
+        <p className="hint">Finish a learn chunk to start it.</p>
       )}
       {all.length > 0 && entries.length === 0 && (
         <p className="lesson-text">No met term matches “{query}” yet.</p>
@@ -919,11 +902,7 @@ export function TrapsView({ progress }: { progress: Progress }) {
   return (
     <section className="traps-section">
       <h3>Your traps</h3>
-      <p className="hint">
-        Your misses, grouped by the named pattern behind them. A pattern
-        clears only when its misses are re-answered correctly on a later day.
-        Today is {todayISO()}, so same-day retests are practice, not proof.
-      </p>
+      <p className="hint">Clears on a correct re-answer, later day.</p>
       <div className="chunk-list">
         {groups.map(({ pattern, unresolved, resolvedCount }) => (
           <div key={pattern.id} className="trap-entry">

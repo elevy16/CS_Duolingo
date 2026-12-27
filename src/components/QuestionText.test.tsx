@@ -65,9 +65,8 @@ describe('curriculum question formatting audit', () => {
 
   it('every code-bearing trace question uses a fenced block with prompt and question apart', () => {
     const fenced = questions.filter(({ q }) => q.q.includes('```'));
-    // hash-map, linked-list, stacks-queues, big-o, recursion,
-    // programming-fundamentals, strings, pseudocode x2, sql
-    expect(fenced).toHaveLength(10);
+    // Original ten plus the expanded ETS trace bank.
+    expect(fenced.length).toBeGreaterThanOrEqual(35);
     for (const { topic, q } of fenced) {
       const parts = q.q.split('```');
       expect(parts, topic).toHaveLength(3);

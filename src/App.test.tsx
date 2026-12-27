@@ -13,7 +13,7 @@ describe('curriculum data', () => {
     expect(units).toHaveLength(6);
     expect(topics).toHaveLength(52);
     expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(483);
-    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(204);
+    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(385);
     expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(264);
     for (const topic of topics) {
       expect(topic.chunks.length).toBeGreaterThanOrEqual(9);
@@ -30,7 +30,7 @@ describe('home screen', () => {
     expect(html).toContain('Hash Maps &amp; Sets');
     for (const stage of PATH_STAGES.mft) expect(html).toContain(stage.title);
     // Fresh learner: nothing banked, no green claimed.
-    expect(html.replace(/<!-- -->/g, '')).toContain('0 of 52 topics banked');
+    expect(html.replace(/<!-- -->/g, '')).toContain('0/52 banked');
   });
 });
 
@@ -145,7 +145,7 @@ describe('topic tags and two paths', () => {
     expect(chunksDoneCount(progress, automataInMap)).toBe(1);
   });
 
-  it('home renders dashboard, Interview/MFT toggle, chips, and hamburger menu', () => {
+  it('home renders dashboard, Interview/MFT toggle, chips, and bottom nav', () => {
     const html = renderToString(<App />);
     expect(html).toContain('dashboard');
     expect(html).toContain('Interview Path');
@@ -160,27 +160,31 @@ describe('topic tags and two paths', () => {
     expect(styles).toContain('.tag-chip.audience-interview');
     expect(styles).toContain('.tag-chip.audience-mft');
     expect(styles).toContain('.tag-chip.audience-both');
-    expect(html).toContain('aria-label="Open menu"');
-    expect(html).toContain('aria-haspopup="menu"');
-    expect(styles).toContain('.menu-panel');
-    const appSource = Object.values(import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string;
-    // Menu is grouped with subtitles dropped.
-    for (const group of ['Study', 'Practice', 'Reference', 'Settings']) {
-      expect(appSource).toContain(`menu-group-label menu-group-${group.toLowerCase()}">${group}<`);
-      expect(styles).toContain(`.menu-group-${group.toLowerCase()}`);
+    // Bottom nav replaces the hamburger list: Path / Plan / Practice /
+    // More, with Practice and More opening a compact icon grid.
+    expect(html).toContain('bottom-nav');
+    for (const label of ['>Path<', '>Plan<', '>Practice<', '>More<']) {
+      expect(html).toContain(label);
     }
-    // Headers are colored labels with dot + divider, never grey like
-    // locked items; locked rows carry a lock icon and unlock hint.
-    expect(styles).toContain('.menu-group-label::before');
-    expect(styles).toContain('.menu-group-label::after');
-    expect(styles).not.toMatch(/\.menu-group-label \{[^}]*opacity/);
-    expect(appSource).toContain('menu-item-locked');
-    expect(appSource).toContain('LockIcon');
-    expect(appSource).toContain('Bank 4 topics to unlock');
-    expect(appSource).toContain('Bank a topic to unlock');
-    // Menu row text must not clip descenders: real line-height, no
-    // overflow-hidden truncation on names or subtitles.
-    expect(styles).toMatch(/\.menu-item-main, \.menu-item-sub \{\s*overflow: visible; white-space: normal;[^}]*line-height: 1\.4; padding-bottom: 2px;/);
+    expect(html).not.toContain('aria-label="Open menu"');
+    const appSource = Object.values(import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string;
+    expect(appSource).toContain('nav-sheet');
+    expect(appSource).toContain('nav-grid');
+    expect(appSource).toContain('nav-badge');
+    expect(appSource).not.toContain('menu-panel');
+    expect(styles).toContain('.bottom-nav');
+    expect(styles).toContain('.nav-grid');
+    // No explaining paragraphs where a visual should speak.
+    expect(appSource).not.toContain('Bigger node, more chunks that day');
+    expect(appSource).not.toContain('saga-key');
+    expect(appSource).toContain('stat-chips');
+    // Home is the path: quest header over the trail, pin on current node.
+    expect(appSource).toContain('home-quest-header');
+    expect(appSource).toContain('topic-pin');
+    expect(styles).toContain('.home-quest-header');
+    // Connection chunks sit at level ends; decay fades done segments.
+    expect(appSource).toContain('connection-node');
+    expect(appSource).toContain('glowForTopic');
     expect(appSource).not.toContain('Coverage map by ETS category');
     expect(appSource).not.toContain('Download a backup file');
     // Plan page: calm summary lines, math collapsed, proposal behind Edit.
@@ -201,7 +205,7 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('saga-check');
     expect(appSource).toContain('saga-count-badge');
     expect(appSource).toContain('saga-date-pill');
-    expect(appSource).toContain('Side flags');
+    expect(appSource).not.toContain('Side flags show');
     expect(appSource).toContain('saga-level-marker');
     expect(appSource).toContain('levelGroups');
     expect(styles).toContain('.saga-level-marker');
@@ -330,7 +334,7 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).toContain('>Mock<');
     expect(html).toContain('journey-strip');
     expect(html).toContain('Mock interview');
-    expect(html).toContain('aria-label="Open menu"');
+    expect(html).toContain('bottom-nav');
   });
 });
 
@@ -429,19 +433,15 @@ describe('MFT date setup and countdown', () => {
     expect(styles).toContain('.mft-countdown');
     expect(styles).toContain('.plan-card');
     expect(styles).toContain('.effort-option');
-    // Regression: menu panel anchored to the wrapped header button
-    // opened off-screen on phones, clipping every title. It must be
-    // viewport-fixed with margins and a viewport max-width.
-    expect(styles).toMatch(/\.menu-panel \{[^}]*position: fixed/);
-    expect(styles).toContain('max-width: calc(100vw - 32px)');
+    // Bottom nav is viewport-fixed and thumb-reachable; the sheet
+    // above it fits the phone width.
+    expect(styles).toMatch(/\.bottom-nav \{[^}]*position: fixed/);
+    expect(styles).toContain('max-width: calc(100vw - 20px)');
     expect(styles).toContain('overflow-x: hidden');
-    // Hamburger top-left, title beside it, panel anchored under it.
     const appSource = Object.values(
       import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
     )[0] as string;
-    expect(appSource.indexOf('menu-wrap')).toBeLessThan(appSource.indexOf('<h1>'));
-    expect(styles).toMatch(/\.app-header \.menu-wrap \{ order: 0/);
-    expect(styles).toMatch(/@media \(min-width: 900px\) \{[^}]*\.menu-panel \{ left: 24px; right: auto/);
+    expect(appSource).not.toContain('menu-wrap');
   });
 
   it('short applied plan offers one-tap fix with preview, and gap line separates average from heavy', () => {
