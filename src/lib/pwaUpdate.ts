@@ -53,3 +53,35 @@ export function formatBuildStamp(iso: string): string {
 export function requestUpdateCheck(): void {
   window.dispatchEvent(new Event(CHECK_UPDATE_EVENT));
 }
+
+export type UpdateDecision = 'ready' | 'uptodate' | 'unknown';
+
+/** Extract the deployed build id from version.json, or null if unusable. */
+export function parseRemoteBuildId(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const buildId = (payload as { buildId?: unknown }).buildId;
+  return typeof buildId === 'string' && buildId.trim() ? buildId : null;
+}
+
+/**
+ * The service-worker check alone is not proof of freshness: iOS and
+ * GitHub Pages' CDN can both answer it with a stale sw.js, which is
+ * how Check for updates said "up to date" over a newer deploy. Only
+ * a version.json fetched from the network matching this build earns
+ * "up to date"; a different build is an update even if no worker is
+ * waiting yet, and an unreachable manifest is honestly unknown.
+ */
+export function decideUpdateState(args: {
+  currentBuildId: string;
+  remoteBuildId: string | null;
+  hasWaitingWorker: boolean;
+}): UpdateDecision {
+  if (args.hasWaitingWorker) return 'ready';
+  if (!args.remoteBuildId) return 'unknown';
+  return args.remoteBuildId === args.currentBuildId ? 'uptodate' : 'ready';
+}
+
+/** Cache-busting manifest URL so neither HTTP cache nor precache answers. */
+export function versionManifestUrl(baseUrl: string, now: number): string {
+  return `${baseUrl}version.json?check=${now}`;
+}

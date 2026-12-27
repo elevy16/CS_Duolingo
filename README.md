@@ -232,7 +232,10 @@ actually open every day.
   with a confirmation step before anything is overwritten.
   Updates check themselves whenever the app comes back to the foreground;
   when a new version is ready, a "New version ready" banner offers a
-  one-tap refresh (the menu also has Check for updates and shows the
+  one-tap refresh. Checks compare the running build against a
+  network-fetched `version.json`, so a stale service-worker check
+  can never claim the app is up to date over a newer deploy (the
+  menu also has Check for updates and shows the
   running version's build stamp), so there is no close-and-reopen dance.
 
 ## How free-text answers are graded

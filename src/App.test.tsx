@@ -188,6 +188,14 @@ describe('topic tags and two paths', () => {
     expect(styles).toContain('.home-quest-header');
     // Connection chunks sit at level ends; decay fades done segments.
     expect(appSource).toContain('connection-node');
+    // Connection nodes are disc-only on the trail: icon plus tiny
+    // pair initials, no title/pair text beside them. The title is
+    // inside the opened connection.
+    expect(appSource).toContain('connection-initials');
+    expect(appSource).not.toContain('<span className="topic-label">{connection.title}</span>');
+    expect(appSource).toContain('<h2>{connection.title}</h2>');
+    // Review ring segments have wide, visible gaps.
+    expect(appSource).toContain('Math.min(16, (circumference / reviewSegments) * 0.38)');
     expect(appSource).toContain('glowForTopic');
     expect(appSource).not.toContain('Coverage map by ETS category');
     expect(appSource).not.toContain('Download a backup file');

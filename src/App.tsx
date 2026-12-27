@@ -1403,11 +1403,10 @@ export default function App() {
           {isNext && (
             <span className="topic-pin" aria-hidden="true"><LandmarkIcon kind="pin" /></span>
           )}
-          {doneConnection ? '✓' : '⇄'}
-        </span>
-        <span className={`topic-meta trail-meta ${offset > 0 ? 'meta-left' : 'meta-right'}`}>
-          <span className="topic-label">{connection.title}</span>
-          <span className="trail-sub">{pair.map((t) => t.short).join(' + ')}</span>
+          <span className="connection-icon">{doneConnection ? '✓' : '⇄'}</span>
+          <span className="connection-initials">
+            {pair.map((t) => t.short.charAt(0)).join('+')}
+          </span>
         </span>
       </button>
     );
@@ -1510,7 +1509,7 @@ export default function App() {
                 <svg viewBox="0 0 84 84">
                   {Array.from({ length: reviewSegments }, (_, i) => {
                     const circumference = 2 * Math.PI * 36;
-                    const gap = reviewSegments > 1 ? 6 : 0;
+                    const gap = reviewSegments > 1 ? Math.min(16, (circumference / reviewSegments) * 0.38) : 0;
                     const seg = circumference / reviewSegments - gap;
                     return (
                       <circle

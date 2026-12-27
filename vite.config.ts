@@ -3,13 +3,28 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const BUILD_ID = new Date().toISOString();
+
 export default defineConfig(({ mode }) => ({
   test: { css: true },
   // Build stamp shown in the menu so it is obvious which version is
-  // actually running after an update.
-  define: { __BUILD_ID__: JSON.stringify(new Date().toISOString()) },
+  // actually running after an update. The same id is emitted as
+  // version.json so a running app can fetch it from the network and
+  // compare, instead of trusting a possibly stale service-worker
+  // update check to declare it up to date.
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   base: loadEnv(mode, '.', '').VITE_BASE ?? '/',
   plugins: [
+    {
+      name: 'emit-version-manifest',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ buildId: BUILD_ID }),
+        });
+      },
+    },
     react(),
     VitePWA({
       // Prompt, not autoUpdate: the app registers the worker itself
