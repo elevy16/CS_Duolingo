@@ -384,4 +384,16 @@ describe('MFT date setup and countdown', () => {
     expect(styles).toMatch(/\.app-header \.menu-wrap \{ order: 0/);
     expect(styles).toMatch(/@media \(min-width: 900px\) \{[^}]*\.menu-panel \{ left: 24px; right: auto/);
   });
+
+  it('short applied plan offers one-tap fix with preview, and gap line separates average from heavy', () => {
+    const appSource = Object.values(
+      import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
+    )[0] as string;
+    expect(appSource).toContain('Fix my plan to finish everything');
+    expect(appSource).toContain('fixAppliedPlan(plan.phases');
+    expect(appSource).toContain('see\n              the recalculated math before anything applies');
+    expect(appSource).toContain('if every day were equal; keeping light days light, heavy days need');
+    expect(appSource).not.toContain('chunks short · needs ~${plan.pace.requiredPerDay}/day`');
+    expect(styles).toContain('.plan-fix-button');
+  });
 });

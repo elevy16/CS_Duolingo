@@ -57,7 +57,7 @@ import {
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
-import { diffDaysISO, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
 import { buildPlanTrail, buildTrailStones, layoutTrailStones, trailLinkPath, zoomTrailStones } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
@@ -2421,7 +2421,10 @@ function PlanTrailView({
   const paceLine = plan.pace
     ? plan.pace.onPace
       ? `On pace · ${plan.pace.plannedChunks}/${plan.remainingChunks} chunks planned`
-      : `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · needs ~${plan.pace.requiredPerDay}/day`
+      : plan.pace.heavyRequiredPerDay !== null
+          && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay
+        ? `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · ~${plan.pace.requiredPerDay}/day if every day were equal; keeping light days light, heavy days need ~${plan.pace.heavyRequiredPerDay}/day`
+        : `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · needs ~${plan.pace.requiredPerDay}/day on average`
     : `${plan.doneChunks}/${plan.totalChunks} chunks done`;
   const milestoneKind: Record<string, LandmarkKind> = {
     start: 'sprout',
@@ -2620,6 +2623,27 @@ function YourPlan({
     }
   };
 
+  const planFallsShort = plan.personalized && plan.remainingChunks > 0
+    && plan.pace !== null && !plan.pace.onPace;
+  const fixMyPlan = () => {
+    const fixed = fixAppliedPlan(plan.phases, {
+      today: todayISO(),
+      mftDate: plan.mftDate,
+      remainingChunks: plan.remainingChunks,
+      defaultChunksPerDay: plan.effort,
+      interviewDate: progress.interviewDate ?? null,
+      bufferDays: plan.pace?.bufferDays ?? 3,
+    });
+    setProposal(fixed);
+    setProposalEditing(false);
+    setEditing(false);
+    setPlanError('');
+    requestAnimationFrame(() => {
+      document.getElementById('personalize-plan')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
   const updateProposalPhase = (index: number, patch: Partial<PlanPhase>) => {
     setProposal((prev) =>
       prev
@@ -2695,6 +2719,17 @@ function YourPlan({
 
       <section className="plan-card" aria-label="Plan summary">
         <PlanTrailView progress={progress} />
+        {planFallsShort && !proposal && (
+          <>
+            <button className="primary plan-fix-button" onClick={fixMyPlan}>
+              Fix my plan to finish everything
+            </button>
+            <p className="hint">
+              Same shape, light and interview days stay light. You will see
+              the recalculated math before anything applies.
+            </p>
+          </>
+        )}
         <details className="plan-details">
           <summary>How the math works</summary>
         <ul className="plan-summary-lines">
@@ -2720,8 +2755,13 @@ function YourPlan({
             <li>
               <strong>Honest check:</strong> your plan schedules{' '}
               {plan.pace.plannedChunks} of the {plan.remainingChunks} chunks left by then, so
-              finishing with buffer needs about {plan.pace.requiredPerDay} chunks a day on
-              average. More chunks in a heavy phase closes it.
+              finishing with buffer averages about {plan.pace.requiredPerDay} chunks a day
+              if every day were equal
+              {plan.pace.heavyRequiredPerDay !== null
+                && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay
+                ? `; keeping light and interview days light, heavy days need about ${plan.pace.heavyRequiredPerDay} chunks a day`
+                : ''}
+              . More chunks in a heavy phase closes it.
             </li>
           )}
         </ul>
@@ -2832,7 +2872,7 @@ function YourPlan({
         </div>
       </section>
 
-      <section className="plan-card" aria-label="Personalize with AI">
+      <section className="plan-card" id="personalize-plan" aria-label="Personalize with AI">
         <h3>Personalize with AI <span className="plan-optional">optional</span></h3>
         {plan.personalized && !proposal && !editing ? (
           <>
@@ -2853,8 +2893,13 @@ function YourPlan({
               <p className="hint">
                 {plan.pace.onPace
                   ? `Confidence check: this plan finishes every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your test.`
-                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} needs about ${plan.pace.requiredPerDay} chunks a day on average. Add chunks to a phase below and watch this line change.`}
+                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} averages about ${plan.pace.requiredPerDay} chunks a day if every day were equal${plan.pace.heavyRequiredPerDay !== null && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay ? `; keeping light and interview days light, heavy days need about ${plan.pace.heavyRequiredPerDay} chunks a day` : ''}. Fix it in one tap, or add chunks to a phase below.`}
               </p>
+            )}
+            {planFallsShort && (
+              <button className="primary plan-fix-button" onClick={fixMyPlan}>
+                Fix my plan to finish everything
+              </button>
             )}
             <div className="button-row">
               <button

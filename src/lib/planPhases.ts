@@ -478,6 +478,49 @@ export function adjustPlanProposal(
   };
 }
 
+/**
+ * One-tap repair for an already-applied plan that falls short.
+ * This is the same deterministic math as a new AI proposal, applied
+ * to the learner's existing phases: shape, labels, focus, and dates
+ * are preserved, light days keep their count while heavy days can
+ * carry the shortfall, and an interview/event day stays light.
+ * Nothing here applies the result; callers preview it first.
+ */
+export function fixAppliedPlan(
+  phases: PlanPhase[],
+  input: PlanProposalInput,
+): PlanProposal {
+  const fixed = adjustPlanProposal(
+    { phases, explanation: '' },
+    { ...input, finishAll: true, note: undefined },
+  );
+  const intro = fixed.math?.coversRemaining
+    ? 'Same shape, recalculated to finish everything. Light days stay light and the interview day stays light; the heavy days carry the gap. Check the math, then apply.'
+    : 'Same shape, recalculated as far as the daily limit allows. Check the math before applying.';
+  return {
+    ...fixed,
+    explanation: [intro, fixed.explanation].filter(Boolean).join(' '),
+  };
+}
+
+/**
+ * The daily count heavy days need if light/event days stay light.
+ * This is deliberately different from the flat average across every
+ * study day: with light days preserved, heavy days must exceed it.
+ */
+export function requiredHeavyChunksPerDay(
+  phases: PlanPhase[],
+  input: PlanProposalInput,
+): number | null {
+  if (phases.length === 0) return null;
+  const fixed = fixAppliedPlan(phases, input);
+  const heavy = fixed.phases.filter(
+    (phase) => phase.focus !== 'light' && !isEventPhase(phase, input.interviewDate),
+  );
+  if (heavy.length === 0) return null;
+  return Math.max(...heavy.map((phase) => phase.chunksPerDay));
+}
+
 export function phaseForDate(phases: PlanPhase[] | undefined, day: string): PlanPhase | null {
   if (!phases) return null;
   return phases.find((p) => day >= p.start && day <= p.end) ?? null;
@@ -694,7 +737,13 @@ export interface FinishPace {
   finishBy: string;
   bufferDays: number;
   studyDays: number;
+  /** Flat average if every study day carried the same count. */
   requiredPerDay: number;
+  /**
+   * Heavy-day count needed when light/event days stay light.
+   * Null with no applied phases or no heavy phase to carry a gap.
+   */
+  heavyRequiredPerDay: number | null;
   todayTarget: number;
   todayShare: number;
   plannedToday: number;
@@ -717,6 +766,7 @@ export function finishPace(input: {
   defaultChunksPerDay: number;
   today: string;
   mftDate?: string | null;
+  interviewDate?: string | null;
   bufferDays?: number;
 }): FinishPace | null {
   const { remainingChunks, phases, today } = input;
@@ -749,6 +799,17 @@ export function finishPace(input: {
     bufferDays,
     studyDays,
     requiredPerDay: studyDays > 0 ? Math.ceil(remainingChunks / studyDays) : remainingChunks,
+    heavyRequiredPerDay:
+      phases && phases.length > 0 && plannedChunks < remainingChunks
+        ? requiredHeavyChunksPerDay(phases, {
+            today,
+            mftDate: input.mftDate,
+            remainingChunks,
+            defaultChunksPerDay: defaultChunks,
+            interviewDate: input.interviewDate ?? null,
+            bufferDays,
+          })
+        : null,
     todayTarget: quest.target,
     todayShare: quest.share,
     plannedToday: quest.plannedToday,

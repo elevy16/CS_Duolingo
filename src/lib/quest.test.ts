@@ -64,8 +64,8 @@ describe('plan-based quest', () => {
     expect(light.pace?.plannedChunks).toBe(342);
     expect(light.paceState).toBe('plan');
     expect(light.paceLine).toContain('Plan schedules 342 chunks by Jan 11');
-    expect(light.paceLine).toContain('finishing all averages about 34/day');
-    expect(light.paceLine).toContain('Heavy phases can carry it, or adjust the plan');
+    expect(light.paceLine).toContain('~34/day if every day were equal');
+    expect(light.paceLine).toContain('heavy days need ~42/day keeping light days light');
     expect(light.paceLine).not.toMatch(/behind/i);
     expect(light.paceLine!.length).toBeLessThan(140);
     // Comfortable date and few chunks: on pace.

@@ -136,7 +136,13 @@ actually open every day.
   total. Only an explicit request not to finish everything, or a
   stated daily cap, turns that goal off. You review and can edit every
   phase before applying; nothing changes until you confirm, and
-  resetting to the default plan is one tap. Applied phases drive today's quest finish line, the
+  resetting to the default plan is one tap. An already-applied plan
+  that falls short gets a one-tap "Fix my plan to finish everything"
+  button: it recalculates the existing phases with the same math,
+  preserving their shape and keeping light and interview days light,
+  and shows the preview math before applying. Gap lines separate the
+  flat daily average from the higher heavy-day count that keeping
+  light days light requires. Applied phases drive today's quest finish line, the
   chunks-per-day target, and the finish projection, which stays honest
   when phases are not enough and names the options plainly. Only your
   note and aggregate facts (dates, remaining chunks, default chunk pace,

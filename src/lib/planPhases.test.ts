@@ -4,7 +4,9 @@ import {
   bufferLabel,
   finishPace,
   chunksFromLegacyHours,
+  fixAppliedPlan,
   questLearnTarget,
+  requiredHeavyChunksPerDay,
   parsePlanProposal,
   phaseForDate,
   planNoteOptsOutOfFinishAll,
@@ -289,5 +291,49 @@ describe('AI proposal finish-everything math', () => {
       .toBe(math.totalChunks);
     expect(math.totalChunks).toBe(292);
     expect(math.shortfallChunks).toBe(173);
+  });
+
+  it('fixes an already-applied short plan, preserving shape, light, and interview day', () => {
+    // The applied plan from the screenshot: interview day sits inside
+    // the heavy MFT phase, and the plan is 173 chunks short.
+    const applied: PlanPhase[] = [
+      { label: 'Light until biology final', start: '2026-12-26', end: '2026-12-28', chunksPerDay: 4, focus: 'light' },
+      { label: 'Heavy before interview', start: '2026-12-29', end: '2027-01-03', chunksPerDay: 20, focus: 'interview' },
+      { label: 'Heavy until the MFT', start: '2027-01-04', end: '2027-01-13', chunksPerDay: 20, focus: 'mft' },
+    ];
+    const fixInput = { ...input, interviewDate: '2027-01-04' };
+    const fixed = fixAppliedPlan(applied, fixInput);
+    expect(fixed.phases.map((phase) => phase.chunksPerDay)).toEqual([4, 35, 5, 35]);
+    expect(fixed.phases.map((phase) => phase.label)).toEqual([
+      'Light until biology final',
+      'Heavy before interview',
+      'Interview day',
+      'Heavy until the MFT',
+    ]);
+    expect(fixed.phases[0].focus).toBe('light');
+    expect(fixed.phases[2]).toMatchObject({
+      start: '2027-01-04', end: '2027-01-04', focus: 'light',
+    });
+    expect(fixed.phases[3].end).toBe('2027-01-11');
+    expect(fixed.math?.phaseTotals.map((item) => item.totalChunks))
+      .toEqual([12, 210, 5, 245]);
+    expect(fixed.math?.totalChunks).toBe(472);
+    expect(fixed.math?.coversRemaining).toBe(true);
+    expect(fixed.explanation).toContain('Same shape');
+
+    // 28 is only the flat average; heavy days need 35 with light kept.
+    expect(requiredHeavyChunksPerDay(applied, fixInput)).toBe(35);
+    const pace = finishPace({
+      remainingChunks: 465,
+      phases: applied,
+      defaultChunksPerDay: 5,
+      today: '2026-12-26',
+      mftDate: '2027-01-14',
+      interviewDate: '2027-01-04',
+    });
+    expect(pace?.plannedChunks).toBe(292);
+    expect(pace?.requiredPerDay).toBe(28);
+    expect(pace?.heavyRequiredPerDay).toBe(35);
+    expect(pace?.onPace).toBe(false);
   });
 });

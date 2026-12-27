@@ -127,6 +127,7 @@ export function questStatus(
     defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
     today,
     mftDate: progress.mftDate,
+    interviewDate: progress.interviewDate ?? null,
     bankBeforeToday: bank.bankBeforeToday,
   });
   let paceLine: string | null = null;
@@ -140,7 +141,10 @@ export function questStatus(
       paceLine = `On pace to finish by ${shortDate(pace.finishBy)} (${pace.bufferDays} days spare).`;
     } else {
       paceState = 'plan';
-      paceLine = `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; finishing all averages about ${pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`;
+      paceLine = pace.heavyRequiredPerDay !== null
+        && pace.heavyRequiredPerDay > pace.requiredPerDay
+        ? `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; ~${pace.requiredPerDay}/day if every day were equal, so heavy days need ~${pace.heavyRequiredPerDay}/day keeping light days light.`
+        : `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; finishing all averages about ${pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`;
     }
   }
 
