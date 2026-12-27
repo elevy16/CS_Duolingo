@@ -247,7 +247,7 @@ export function MockInterview({
   if (stage === 'ready') {
     return (
       <main className="page interview-page">
-        <button className="link-button" onClick={exit}>← Home</button>
+        <button className="link-button" onClick={exit}>← Path</button>
         <h2>Mock interview</h2>
         <div className="stat-chips"><span className="stat-chip">🎙 out loud</span><span className="stat-chip">⏱ about 25 min</span></div>
         {pool.note && <p className="hint">{pool.note}</p>}
@@ -259,7 +259,7 @@ export function MockInterview({
 
   return (
     <main className="page interview-page">
-      <button className="link-button" onClick={exit}>← Home</button>
+      <button className="link-button" onClick={exit}>← Path</button>
       <div className="interview-head">
         <h2>Mock interview</h2>
         <span className="hint mock-timer" aria-label="Elapsed time">⏱ {clock(elapsed)}</span>
@@ -269,7 +269,7 @@ export function MockInterview({
           {voice.voiceOn ? '🔊 Voice on' : '🔇 Muted'}
         </button>
         <button className="secondary" onClick={voice.replay} disabled={!voice.voiceOn || !lastInterviewer}>
-          ↻ Replay question
+          ↻ Replay
         </button>
       </div>
       {!voice.supported && (
@@ -304,7 +304,7 @@ export function MockInterview({
         )}
       </div>
       {builtInNote && stage === 'conversation' && (
-        <p className="hint">The AI interviewer could not be reached, so that was a built-in follow-up question.</p>
+        <p className="hint">Built-in check</p>
       )}
 
       {stage === 'conversation' && (
@@ -361,9 +361,9 @@ export function MockInterview({
             <GradeFeedback grade={grade} />
           ) : (
             <>
+              <p className="hint">Built-in check</p>
               <p className="lesson-text">
-                The AI tutor could not be reached, so compare against the model
-                yourself and check the rubric honestly.
+                Compare against the model yourself and check the rubric honestly.
               </p>
               <h4>Model solution</h4>
               <pre className="code-block">{spin.model}</pre>
@@ -428,7 +428,7 @@ export function MockInterview({
             disabled={grading}
             onClick={() => onFinish(pattern.id, Object.values(rubric).filter(Boolean).length)}
           >
-            Finish mock interview
+            Finish
           </button>
         </div>
       )}
@@ -447,7 +447,7 @@ export function BossLevel({
 }: {
   progress: Progress;
   onExit: () => void;
-  onFinish: (score: number, total: number) => void;
+  onFinish: (score: number, total: number, seenQuestionIds?: string[]) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string, patternId: string) => void;
   flags?: FlagHandlers;
 }) {
@@ -465,7 +465,7 @@ export function BossLevel({
   if (lock) {
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <h2>Boss level</h2>
         <p className="lesson-text">{lock}</p>
         <div className="stat-chips">
@@ -482,7 +482,7 @@ export function BossLevel({
     const learned = learnedTopics(progress, topics);
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <h2>Boss level</h2>
         <div className="stat-chips">
           <span className="stat-chip">{BOSS_QUESTION_COUNT} questions</span>
@@ -493,7 +493,7 @@ export function BossLevel({
             <span className="stat-chip">best {progress.bossBest.score}/{progress.bossBest.total}</span>
           )}
         </div>
-        <button className="primary" onClick={() => setStarted(true)}>Start boss level</button>
+        <button className="primary" onClick={() => setStarted(true)}>Start</button>
       </main>
     );
   }
@@ -530,8 +530,8 @@ export function BossLevel({
               {patternById.get(id)?.label ?? id}: {v.right} of {v.total}
             </p>
           ))}
-        <button className="primary" onClick={() => onFinish(result.score, result.total)}>
-          Back home
+        <button className="primary" onClick={() => onFinish(result.score, result.total, items.map((i) => i.questionId))}>
+          Back to Path
         </button>
       </main>
     );
@@ -541,7 +541,7 @@ export function BossLevel({
   if (!current) {
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <p className="lesson-text">No boss questions available yet.</p>
       </main>
     );
@@ -551,13 +551,13 @@ export function BossLevel({
 
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Boss level</h2>
       <p className="hint">
         Question {index + 1} of {items.length} · score {score} · {clock(secondsLeft)} left
       </p>
       {secondsLeft === 0 && (
-        <p className="banner">Time is up. Finish this question, then see your breakdown.</p>
+        <p className="banner">Time is up.</p>
       )}
       <StudyTools
         topicTitle={topic.title}
@@ -622,7 +622,7 @@ export function BossLevel({
               }
             }}
           >
-            {index + 1 >= items.length ? 'Finish boss level' : 'Next question'}
+            {index + 1 >= items.length ? 'Finish' : 'Next question'}
           </button>
         </div>
       )}
@@ -663,7 +663,7 @@ export function FakeStudent({
   if (!topicId) {
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <h2>Teach the fake student</h2>
         <p className="hint">Pick a topic. Answer the “but why not just…” questions out loud.</p>
         <div className="chunk-list">
@@ -707,7 +707,7 @@ export function FakeStudent({
           <span className="stat-chip">{topic.short}</span>
           <span className="stat-chip">{passedCount}/{script.length} key ideas</span>
         </div>
-        <button className="primary" onClick={() => onFinish(topicId)}>Back home</button>
+        <button className="primary" onClick={() => onFinish(topicId)}>Back to Path</button>
       </main>
     );
   }
@@ -767,7 +767,7 @@ export function FakeStudent({
             });
           }}
         >
-          {grading ? 'Grading your answer…' : 'Answer your student'}
+          {grading ? 'Grading your answer…' : 'Answer'}
         </button>
       ) : (
         <div className="reveal">
@@ -775,10 +775,11 @@ export function FakeStudent({
 <GradeFeedback grade={revealed.grade} />
           ) : (
             <>
+              <p className="hint">Built-in check</p>
               <p className="lesson-text">
                 {revealed.passed
-                  ? 'The AI tutor could not be reached, so this is the built-in check: that covers it. Your student gets it now.'
-                  : `The AI tutor could not be reached, so this is the built-in check. Close. The piece still missing: ${revealed.missed.join(', ')}. Read the model answer, then say it back in your own words before moving on.`}
+                  ? 'That covers it. Your student gets it now.'
+                  : `Close. The piece still missing: ${revealed.missed.join(', ')}. Read the model answer, then say it back in your own words before moving on.`}
               </p>
               <h4>Model answer</h4>
               <p className="lesson-text">{current.model}</p>
@@ -800,7 +801,7 @@ export function FakeStudent({
               setIndex(index + 1);
             }}
           >
-            {index + 1 >= script.length ? 'Finish the lesson' : 'Next student question'}
+            {index + 1 >= script.length ? 'Finish' : 'Next question'}
           </button>
         </div>
       )}
@@ -830,7 +831,7 @@ export function Glossary({
 
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Your glossary</h2>
       <div className="stat-chips">
         <span className="stat-chip">{all.length} terms met</span>
@@ -869,7 +870,7 @@ export function Glossary({
                     flags
                       ? {
                           flagged: flags.isCardFlagged(entry.topicId, entry.term),
-                          flaggedLabel: 'Still learning · back tomorrow',
+                          flaggedLabel: 'Still learning · review tomorrow',
                           onToggle: () => {
                             const topic = topicById.get(entry.topicId);
                             if (topic) {
@@ -902,7 +903,6 @@ export function TrapsView({ progress }: { progress: Progress }) {
   return (
     <section className="traps-section">
       <h3>Your traps</h3>
-      <p className="hint">Clears on a correct re-answer, later day.</p>
       <div className="chunk-list">
         {groups.map(({ pattern, unresolved, resolvedCount }) => (
           <div key={pattern.id} className="trap-entry">

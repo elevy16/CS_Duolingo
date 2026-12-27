@@ -338,3 +338,119 @@ describe('export and import progress', () => {
     expect(restored.frozenDays).toEqual([]);
   });
 });
+
+describe('completion honesty and review cap scaling', () => {
+  it('spot wrong completes the chunk and schedules review tomorrow', () => {
+    const spotTopic: Topic = {
+      ...topic,
+      chunks: [
+        { id: 'spot', kind: 'spot', title: 'Spot it', body: null },
+        { id: 'teachback', kind: 'teachback', title: 'Teach it back', body: null },
+      ],
+    };
+    let p = recordError(emptyProgress(), {
+      topicId: topic.id, topicTitle: topic.title,
+      question: 'Which statement is wrong?', chosen: 'x', correct: 'y',
+      explanation: '', day: '2027-01-01',
+    });
+    p = completeChunk(p, spotTopic, 'spot', '2027-01-01');
+    expect(p.topics[topic.id].chunksDone['spot']).toBe('2027-01-01');
+    expect(p.topics[topic.id].shaky).toBe(true);
+    expect(p.topics[topic.id].reviewDue).toBe('2027-01-02');
+  });
+
+  it('mark-complete and teach-back move-on schedule review tomorrow', () => {
+    const marked = completeChunk(emptyProgress(), topic, 'learn-1', '2027-01-01', {
+      outcome: 'marked-complete',
+      failures: 2,
+    });
+    expect(marked.topics[topic.id].shaky).toBe(true);
+    expect(marked.topics[topic.id].reviewDue).toBe('2027-01-02');
+
+    const movedOn = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01', {
+      outcome: 'moved-on',
+    });
+    expect(movedOn.topics[topic.id].bankedOn).toBe('2027-01-01');
+    expect(movedOn.topics[topic.id].shaky).toBe(true);
+    expect(movedOn.topics[topic.id].reviewDue).toBe('2027-01-02');
+  });
+
+  it('review mark-complete does not stretch the interval', () => {
+    let p = completeChunk(emptyProgress(), topic, 'teachback', '2027-01-01');
+    p = gradeReview(p, topic, true, '2027-01-02', {
+      markedCompleteAfterFailures: true,
+      failures: 2,
+    });
+    expect(p.topics[topic.id].reviewIntervalDays).toBe(1);
+    expect(p.topics[topic.id].reviewDue).toBe('2027-01-03');
+    expect(p.topics[topic.id].shaky).toBe(true);
+    expect(p.topics[topic.id].reviewStreak).toBe(0);
+  });
+
+  it('review cap rises as the test date approaches', () => {
+    const topics = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(makeTopic);
+    let p = emptyProgress();
+    for (const t of topics) p = completeChunk(p, t, 'teachback', '2027-01-01');
+    // No date: everyday cap.
+    expect(dueReviews(p, topics, '2027-01-05')).toHaveLength(3);
+    p.mftDate = '2027-01-12';
+    expect(dueReviews(p, topics, '2027-01-05').length).toBeGreaterThan(3);
+    p.mftDate = '2027-01-08';
+    expect(dueReviews(p, topics, '2027-01-05')).toHaveLength(8);
+  });
+
+  it('consistently clean topics stretch longer while the test is far', () => {
+    let p = emptyProgress();
+    p.mftDate = '2027-03-01';
+    p.topics[topic.id] = {
+      chunksDone: { teachback: '2027-01-01' },
+      reviewDue: '2027-01-20',
+      reviewIntervalDays: 7,
+      timesReviewed: 3,
+      shaky: false,
+      bankedOn: '2027-01-01',
+      ease: 2.8,
+      reviewStreak: 3,
+    };
+    p = gradeReview(p, topic, true, '2027-01-20');
+    expect(p.topics[topic.id].reviewIntervalDays).toBeGreaterThan(7);
+    // Inside the final weeks the weekly cap applies again.
+    p.mftDate = '2027-01-27';
+    p.topics[topic.id].reviewDue = '2027-01-20';
+    p.topics[topic.id].reviewIntervalDays = 7;
+    p = gradeReview(p, topic, true, '2027-01-20');
+    expect(p.topics[topic.id].reviewIntervalDays).toBeLessThanOrEqual(7);
+  });
+
+  it('migration preserves plan, flagged, still-learning, and seen counts', () => {
+    const legacy = {
+      ...emptyProgress(),
+      xp: 40,
+      seenQuestionIds: ['hash-map::q1?'],
+      bossDays: ['2026-12-20', '2026-12-21'],
+      flaggedQuestions: [{
+        id: 'hash-map::q2?', topicId: 'hash-map', topicTitle: 'Hash',
+        question: 'q2?', choices: ['a'], correct: 'a', explanation: '',
+        source: 'practice' as const, flaggedOn: '2026-12-20', due: '2026-12-21',
+      }],
+      stillLearningCards: [{
+        id: 'hash-map::Key', topicId: 'hash-map', topicTitle: 'Hash',
+        front: 'Key', back: 'Lookup', flaggedOn: '2026-12-20',
+        due: '2026-12-21', misses: 2,
+      }],
+      planPhases: [{
+        label: 'Heavy', start: '2026-12-25', end: '2027-01-10',
+        chunksPerDay: 20, focus: 'mft' as const,
+      }],
+    } as Record<string, unknown>;
+    delete legacy.questionSeenCounts;
+    delete legacy.bossAttempts;
+    const restored = parseProgressImport(JSON.stringify(legacy));
+    expect(restored.questionSeenCounts).toEqual({ 'hash-map::q1?': 1 });
+    expect(restored.bossAttempts).toBe(2);
+    expect(restored.flaggedQuestions).toHaveLength(1);
+    expect(restored.stillLearningCards).toHaveLength(1);
+    expect(restored.planPhases).toHaveLength(1);
+    expect(restored.xp).toBe(40);
+  });
+});

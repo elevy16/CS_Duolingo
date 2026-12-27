@@ -237,7 +237,7 @@ export function AskTutor({
             {thread.map((m, i) => (
               <div key={i} className={`ask-bubble ${m.role}`}>
                 {m.role === 'tutor' && m.source === 'fallback' && (
-                  <span className="ask-source">Built-in guidance</span>
+                  <span className="ask-source">Built-in check</span>
                 )}
                 <p>{m.text}</p>
               </div>

@@ -3,6 +3,15 @@ import { patternForQuestion } from '../data/patterns';
 import { DEFAULT_CHUNKS_PER_DAY, sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
 import { deckOutcome, type CardOutcome } from './flashcardVoice';
+import {
+  difficultyRank,
+  orderEasyToHard,
+  rotatingWindow,
+  sampledQuestionId,
+  takeTopicQuestions,
+  type SampledItem,
+} from './sampling';
+import { shuffleChoices } from './shuffle';
 
 export const DAILY_ROUND_GOAL = 3;
 export const REVIEW_CAP = 3;
@@ -16,12 +25,48 @@ export const MAX_REVIEW_INTERVAL = 60;
 /**
  * Pre-test horizon: while a learner-chosen MFT date is still ahead,
  * intervals cap at a week so recall is proven repeatedly before the
- * test. With no date chosen there is no horizon to protect, so the
- * normal long cap applies. No date is ever assumed for the learner.
+ * test. A topic recalled cleanly several times in a row may stretch
+ * a little longer while the test is still far enough away that the
+ * longer interval still lands well before it; inside the final three
+ * weeks the weekly cap applies to everything. With no date chosen
+ * there is no horizon to protect, so the normal long cap applies. No
+ * date is ever assumed for the learner.
  */
-export function maxReviewInterval(today = todayISO(), mftDate?: string | null): number {
+export function maxReviewInterval(
+  today = todayISO(),
+  mftDate?: string | null,
+  options?: { cleanStreak?: number },
+): number {
   if (!isISODate(mftDate)) return MAX_REVIEW_INTERVAL;
-  return today <= mftDate ? 7 : MAX_REVIEW_INTERVAL;
+  if (today > mftDate) return MAX_REVIEW_INTERVAL;
+  const daysLeft = daysUntilMft(mftDate, today);
+  const cleanStreak = options?.cleanStreak ?? 0;
+  if (cleanStreak >= 3 && daysLeft > 35) return 14;
+  if (cleanStreak >= 2 && daysLeft > 21) return 10;
+  return 7;
+}
+
+/**
+ * How many due reviews a day asks for. The everyday cap stays small;
+ * as a chosen test date approaches the cap rises so the due queue can
+ * actually clear before the test instead of growing past it. The
+ * queue-clearing term spreads today's due count over the days left.
+ */
+export function reviewCapFor(
+  progress: Pick<Progress, 'mftDate'>,
+  today = todayISO(),
+  dueCount = 0,
+): number {
+  if (!isISODate(progress.mftDate)) return REVIEW_CAP;
+  const daysLeft = daysUntilMft(progress.mftDate, today);
+  if (daysLeft < 0) return REVIEW_CAP;
+  const byProximity =
+    daysLeft <= 7 ? 8 : daysLeft <= 14 ? 6 : daysLeft <= 28 ? 4 : REVIEW_CAP;
+  const toClearQueue =
+    daysLeft <= 28 && dueCount > 0
+      ? Math.ceil(dueCount / Math.max(1, daysLeft))
+      : 0;
+  return Math.min(12, Math.max(byProximity, toClearQueue));
 }
 
 /** Strict YYYY-MM-DD check, so a stray import value cannot drive pacing. */
@@ -88,12 +133,36 @@ export function setInterviewDate(prev: Progress, date: string | null): Progress 
   return p;
 }
 
-/** Remember questions a simulation showed, so the next one prefers unseen. */
+/**
+ * Record questions actually shown, in place on an already-cloned
+ * progress object. Each id counts once per call, so re-recording a
+ * finished set cannot inflate exposure. Only ids passed in are
+ * marked: dealing five practice questions never marks a whole bank.
+ */
+export function addSeenQuestions(p: Progress, ids: Iterable<string>): void {
+  const unique = [...new Set(ids)].filter(
+    (id) => typeof id === 'string' && id.length > 0,
+  );
+  if (unique.length === 0) return;
+  const seen = new Set(p.seenQuestionIds ?? []);
+  p.questionSeenCounts = { ...(p.questionSeenCounts ?? {}) };
+  for (const id of unique) {
+    const prior = p.questionSeenCounts[id];
+    p.questionSeenCounts[id] =
+      (typeof prior === 'number' && Number.isFinite(prior)
+        ? Math.max(0, Math.floor(prior))
+        : seen.has(id)
+          ? 1
+          : 0) + 1;
+    seen.add(id);
+  }
+  p.seenQuestionIds = [...seen];
+}
+
+/** Remember questions a session showed, so later sets prefer unseen. */
 export function recordSeenQuestions(prev: Progress, ids: string[]): Progress {
   const p: Progress = structuredClone(prev);
-  const seen = new Set(p.seenQuestionIds ?? []);
-  for (const id of ids) seen.add(id);
-  p.seenQuestionIds = [...seen];
+  addSeenQuestions(p, ids);
   return p;
 }
 
@@ -145,12 +214,14 @@ export function emptyProgress(): Progress {
     mockInterviewRecent: [],
     mockInterviewDays: [],
     bossDays: [],
+    bossAttempts: 0,
     bossBest: null,
     fakeStudentDone: {},
     connectionsDone: {},
     mftDate: null,
     interviewDate: null,
     seenQuestionIds: [],
+    questionSeenCounts: {},
     mftSetupSeen: false,
     studyChunksPerDay: DEFAULT_CHUNKS_PER_DAY,
     planPhases: [],
@@ -188,30 +259,103 @@ export function isTopicComplete(p: Progress, topic: Topic): boolean {
   return chunksDoneCount(p, topic) === topic.chunks.length;
 }
 
+export interface CompleteChunkOptions {
+  /**
+   * How the chunk finished when it was not a clean pass: a wrong spot
+   * answer, "mark complete" after failed attempts, or teach-back
+   * "move on". Any of these completes the chunk and also marks the
+   * topic for review tomorrow. 'clean' is the default.
+   */
+  outcome?: 'clean' | 'spot-wrong' | 'marked-complete' | 'moved-on' | 'shaky';
+  /** Failed attempts before finishing; 2 or more also marks review. */
+  failures?: number;
+  /** Question ids actually shown in this chunk, recorded as seen. */
+  seenQuestionIds?: string[];
+}
+
+/**
+ * Mark a topic for review tomorrow, in place on a cloned progress
+ * object. An earlier due date is kept: review that is already due
+ * does not get pushed out by a shaky finish.
+ */
+export function markTopicForReviewTomorrow(
+  p: Progress,
+  topicId: string,
+  today = todayISO(),
+): void {
+  const tp = topicProgress(p, topicId);
+  const tomorrow = addDays(today, 1);
+  tp.shaky = true;
+  tp.reviewStreak = 0;
+  if (!tp.reviewDue || tp.reviewDue > tomorrow) {
+    tp.reviewDue = tomorrow;
+    tp.reviewIntervalDays = 1;
+  }
+}
+
+/** Standalone form of markTopicForReviewTomorrow for UI callers. */
+export function recordShakyCompletion(
+  prev: Progress,
+  topicId: string,
+  today = todayISO(),
+): Progress {
+  const p: Progress = structuredClone(prev);
+  markTopicForReviewTomorrow(p, topicId, today);
+  return p;
+}
+
 /**
  * Mark a chunk complete. XP and the daily round are awarded only the first
  * time, so reopening a green chunk to reread it can never inflate progress
- * or take anything away.
+ * or take anything away. A finish that was not clean (see
+ * CompleteChunkOptions) still completes the chunk, and marks the topic
+ * for review tomorrow. A spot chunk finished after a wrong spot answer
+ * today is detected from the error log, so existing callers get the
+ * honest scheduling without passing options.
  */
 export function completeChunk(
   prev: Progress,
   topic: Topic,
   chunkId: string,
   today = todayISO(),
+  options: CompleteChunkOptions = {},
 ): Progress {
   const p: Progress = structuredClone(prev);
   const tp = topicProgress(p, topic.id);
-  if (tp.chunksDone[chunkId]) return p;
+  const chunk = topic.chunks.find((c) => c.id === chunkId);
+  const spotWrongToday =
+    chunk?.kind === 'spot' &&
+    p.errors.some(
+      (e) =>
+        e.topicId === topic.id &&
+        e.question === 'Which statement is wrong?' &&
+        e.day === today &&
+        !e.resolved,
+    );
+  const shakyFinish =
+    spotWrongToday ||
+    (options.outcome !== undefined && options.outcome !== 'clean') ||
+    (options.failures ?? 0) >= 2;
+  if (options.seenQuestionIds) addSeenQuestions(p, options.seenQuestionIds);
+  if (tp.chunksDone[chunkId]) {
+    // Re-finishing a green chunk earns nothing, but a shaky redo still
+    // schedules review: the latest evidence is what counts.
+    if (shakyFinish) markTopicForReviewTomorrow(p, topic.id, today);
+    return p;
+  }
   tp.chunksDone[chunkId] = today;
   p.xp += 10;
   recordRound(p, today);
-  const chunk = topic.chunks.find((c) => c.id === chunkId);
   if (chunk?.kind === 'teachback' && !tp.bankedOn) {
-    // Banking a topic starts its spaced-review clock.
+    // Banking a topic starts its spaced-review clock. An earlier due
+    // date from a shaky finish stays earlier.
     tp.bankedOn = today;
-    tp.reviewIntervalDays = REVIEW_INTERVALS[0];
-    tp.reviewDue = addDays(today, tp.reviewIntervalDays);
+    if (!tp.reviewDue || tp.reviewDue > addDays(today, 1)) {
+      tp.reviewIntervalDays = REVIEW_INTERVALS[0];
+      tp.reviewDue = addDays(today, tp.reviewIntervalDays);
+    }
   }
+  if (shakyFinish) markTopicForReviewTomorrow(p, topic.id, today);
   return p;
 }
 
@@ -368,23 +512,25 @@ export interface ReviewItem {
 }
 
 /**
- * Due reviews, shakiest first, capped so the queue never becomes debt.
+ * Due reviews, review-marked topics first, then longest waiting.
+ * The default cap is reviewCapFor: small on ordinary days, rising as
+ * a chosen test date approaches so the queue can clear before it.
  * Anything past the cap simply stays due for tomorrow.
  */
 export function dueReviews(
   p: Progress,
   topics: Topic[],
   today = todayISO(),
-  cap = REVIEW_CAP,
+  cap?: number,
 ): ReviewItem[] {
-  return topics
+  const due = topics
     .flatMap((topic) => {
       const tp = p.topics[topic.id];
       if (!tp?.reviewDue || tp.reviewDue > today) return [];
       return [{ topic, shaky: tp.shaky, due: tp.reviewDue }];
     })
-    .sort((a, b) => Number(b.shaky) - Number(a.shaky) || a.due.localeCompare(b.due))
-    .slice(0, cap);
+    .sort((a, b) => Number(b.shaky) - Number(a.shaky) || a.due.localeCompare(b.due));
+  return due.slice(0, cap ?? reviewCapFor(p, today, due.length));
 }
 
 /**
@@ -395,20 +541,33 @@ export function dueReviews(
  * topic back tomorrow. Passing a review that was overdue stretches a
  * little further, because recalling after a longer gap is stronger proof.
  */
+export interface GradeReviewOptions {
+  /**
+   * The learner chose "mark complete" after failed attempts instead of
+   * passing. The review counts, but the interval does not stretch:
+   * the topic returns tomorrow, marked for review.
+   */
+  markedCompleteAfterFailures?: boolean;
+  failures?: number;
+}
+
 export function gradeReview(
   prev: Progress,
   topic: Topic,
   passed: boolean,
   today = todayISO(),
+  options: GradeReviewOptions = {},
 ): Progress {
   const p: Progress = structuredClone(prev);
   const tp = topicProgress(p, topic.id);
   tp.timesReviewed += 1;
-  if (passed) {
+  const cleanPass =
+    passed && !options.markedCompleteAfterFailures && (options.failures ?? 0) < 2;
+  if (cleanPass) {
     const overdue = tp.reviewDue !== null && tp.reviewDue < today;
     const growth = tp.ease * (overdue ? 1.2 : 1);
     tp.reviewIntervalDays = Math.min(
-      maxReviewInterval(today, p.mftDate),
+      maxReviewInterval(today, p.mftDate, { cleanStreak: tp.reviewStreak + 1 }),
       Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * growth)),
     );
     tp.ease = Math.min(MAX_EASE, tp.ease + 0.15);
@@ -431,8 +590,8 @@ export function gradeReview(
 
 /**
  * The mixed daily round: interleaved retrieval from older banked topics,
- * shakiest and longest-waiting first. Returns null for a brand-new learner
- * with nothing banked yet, or once today's mixed round is done.
+ * review-marked and longest-waiting first. Returns null for a brand-new
+ * learner with nothing banked yet, or once today's mixed round is done.
  */
 export function mixedReviewTopic(
   p: Progress,
@@ -456,22 +615,73 @@ export function mixedReviewTopic(
   })[0];
 }
 
+/**
+ * Topics for one mixed round. The most urgent topics (review-marked,
+ * longest waiting) always take the first slots; the remaining slots
+ * rotate through the rest by completed-round count, so every banked
+ * topic appears over successive rounds instead of the same top five
+ * every day.
+ */
 export function mixedReviewTopics(p: Progress, topics: Topic[], today = todayISO(), count = 5): Topic[] {
   if (p.mixedReviewDays.includes(today)) return [];
   const candidates = topics.filter((t) => {
     const tp = p.topics[t.id];
     return tp?.bankedOn && tp.bankedOn < today;
   });
-  return [...candidates].sort((a, b) => {
+  const ranked = [...candidates].sort((a, b) => {
     const ta = p.topics[a.id]; const tb = p.topics[b.id];
     return Number(tb.shaky) - Number(ta.shaky) ||
       (ta.reviewDue ?? '9999').localeCompare(tb.reviewDue ?? '9999') || ta.ease - tb.ease;
-  }).slice(0, count);
+  });
+  if (ranked.length <= count) return ranked;
+  const prioritySlots = Math.ceil(count / 2);
+  const rotatingSlots = count - prioritySlots;
+  const attempt = p.mixedReviewDays.length;
+  return [
+    ...ranked.slice(0, prioritySlots),
+    ...rotatingWindow(ranked.slice(prioritySlots), rotatingSlots, attempt),
+  ];
 }
 
-export function recordMixedReview(prev: Progress, today = todayISO()): Progress {
+/**
+ * One mixed round as questions: rotating topics, one rotating
+ * question each (unseen first, whole bank reachable), easy to hard
+ * where tagged. Record the returned questionIds as seen on finish
+ * (recordMixedReview accepts them).
+ */
+export function mixedQuestions(
+  p: Progress,
+  topics: Topic[],
+  today = todayISO(),
+  count = 5,
+): SampledItem[] {
+  const attempt = p.mixedReviewDays.length;
+  const items = mixedReviewTopics(p, topics, today, count).flatMap((topic) => {
+    if (topic.questions.length === 0) return [];
+    const [question] = takeTopicQuestions(topic, 1, attempt, p);
+    if (!question) return [];
+    const shuffled = shuffleChoices(
+      question.choices,
+      question.answer,
+      `mixed-${today}-${question.q}`,
+    );
+    return [{
+      topic,
+      question: { ...question, choices: shuffled.choices, answer: shuffled.answer },
+      questionId: sampledQuestionId(topic.id, question.q),
+    }];
+  });
+  return orderEasyToHard(items);
+}
+
+export function recordMixedReview(
+  prev: Progress,
+  today = todayISO(),
+  seenQuestionIds: string[] = [],
+): Progress {
   const p: Progress = structuredClone(prev);
   if (!p.mixedReviewDays.includes(today)) p.mixedReviewDays.push(today);
+  addSeenQuestions(p, seenQuestionIds);
   return p;
 }
 
@@ -487,7 +697,7 @@ export interface DeckCard {
  * The review deck: due still-learning cards first (never dropped, even
  * before their topic banks), then flashcards from banked topics
  * (teach-back passed), so review never becomes guessing at unlearned
- * material. Shakiest and longest-waiting topics deal first, interleaved
+ * material. Review-marked and longest-waiting topics deal first, interleaved
  * round-robin so one topic cannot fill the whole session. Capped so a
  * session stays one small round.
  */
@@ -528,9 +738,16 @@ export function reviewDeck(
     let dealt = false;
     for (const topic of banked) {
       if (deck.length >= cap) break;
-      // Rotate the starting card per topic so repeat sessions vary.
-      const card = topic.cards[(round + p.topics[topic.id].timesReviewed) % topic.cards.length];
-      if (round >= topic.cards.length) continue;
+      // Easy cards before hard ones where tagged; rotate the starting
+      // card per topic so repeat sessions vary.
+      const cards = [...topic.cards].sort(
+        (a, b) => difficultyRank(a.difficulty) - difficultyRank(b.difficulty),
+      );
+      const offset = topic.cards.some((c) => c.difficulty)
+        ? 0
+        : p.topics[topic.id].timesReviewed;
+      const card = cards[(round + offset) % cards.length];
+      if (round >= cards.length) continue;
       if (dealtCards.has(stillLearningCardId(topic.id, card.front))) continue;
       deck.push({ topic, card });
       dealt = true;
@@ -602,7 +819,7 @@ export function gradeDeckSession(
     tp.timesReviewed += 1;
     if (scheduling === 'stretch') {
       tp.reviewIntervalDays = Math.min(
-        maxReviewInterval(today, p.mftDate),
+        maxReviewInterval(today, p.mftDate, { cleanStreak: tp.reviewStreak }),
         Math.max(tp.reviewIntervalDays + 1, Math.round(tp.reviewIntervalDays * 1.5)),
       );
       tp.ease = Math.min(MAX_EASE, tp.ease + 0.1);
@@ -610,7 +827,7 @@ export function gradeDeckSession(
       tp.reviewDue = addDays(today, tp.reviewIntervalDays);
     } else if (scheduling === 'sooner') {
       // Yellow: partly there. Back in two days, ease dips a little,
-      // but not flagged shaky — she had most of it.
+      // but not flagged for review, since she had most of it.
       tp.ease = Math.max(MIN_EASE, tp.ease - 0.05);
       tp.shaky = false;
       tp.reviewIntervalDays = 2;
@@ -633,7 +850,8 @@ export function gradeDeckSession(
   return p;
 }
 
-export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
+/** Topics marked for review: shaky, missed, flagged, or still learning. */
+export function reviewTopics(p: Progress, topics: Topic[]): Topic[] {
   const unresolved = new Set(
     p.errors.filter((e) => !e.resolved).map((e) => e.topicId),
   );
@@ -646,6 +864,11 @@ export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
       flagged.has(t.id) ||
       stillLearning.has(t.id),
   );
+}
+
+/** @deprecated Use reviewTopics; kept for existing callers. */
+export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
+  return reviewTopics(p, topics);
 }
 
 export function recordError(
@@ -661,6 +884,12 @@ export function recordError(
   });
   const tp = topicProgress(p, entry.topicId);
   tp.shaky = true;
+  // The question was on screen, so it counts as seen. A miss on a
+  // banked topic also pulls its review to tomorrow.
+  addSeenQuestions(p, [sampledQuestionId(entry.topicId, entry.question)]);
+  if (tp.bankedOn && isISODate(entry.day)) {
+    markTopicForReviewTomorrow(p, entry.topicId, entry.day);
+  }
   return p;
 }
 
@@ -737,6 +966,7 @@ export function toggleFlaggedQuestion(
   }
   const tomorrow = addDays(today, 1);
   p.flaggedQuestions.push({ ...snapshot, id, flaggedOn: today, due: tomorrow });
+  addSeenQuestions(p, [id]);
   const tp = topicProgress(p, snapshot.topicId);
   tp.shaky = true;
   if (tp.bankedOn && (!tp.reviewDue || tp.reviewDue > tomorrow)) {
@@ -878,11 +1108,45 @@ export function toggleStillLearningCard(
   return recordStillLearningCards(prev, [card], today);
 }
 
-export function recordSimulation(prev: Progress, today = todayISO()): Progress {
+export function recordSimulation(
+  prev: Progress,
+  today = todayISO(),
+  seenQuestionIds: string[] = [],
+): Progress {
   const p: Progress = structuredClone(prev);
   p.simulationDays = p.simulationDays ?? [];
   if (!p.simulationDays.includes(today)) p.simulationDays.push(today);
+  addSeenQuestions(p, seenQuestionIds);
   recordRound(p, today);
+  return p;
+}
+
+/**
+ * Record a finished checkpoint: pass state, best score, attempt count
+ * (which drives topic rotation on the next attempt), first-pass XP,
+ * and the questions actually shown. Replaces hand-built checkpoint
+ * updates in the UI so exposure is never dropped.
+ */
+export function recordCheckpoint(
+  prev: Progress,
+  stageId: string,
+  score: number,
+  total: number,
+  seenQuestionIds: string[] = [],
+): Progress {
+  const p: Progress = structuredClone(prev);
+  const prior = p.checkpoints[stageId] ?? { passed: false, best: 0, attempts: 0 };
+  const passed = total > 0 && score / total >= 0.7;
+  if (passed && !prior.passed) p.xp += 30;
+  p.checkpoints = {
+    ...p.checkpoints,
+    [stageId]: {
+      passed: prior.passed || passed,
+      best: Math.max(prior.best, score),
+      attempts: prior.attempts + 1,
+    },
+  };
+  addSeenQuestions(p, seenQuestionIds);
   return p;
 }
 
@@ -908,17 +1172,17 @@ export function recordCoding(prev: Progress, patternId: string, today = todayISO
   return p;
 }
 
-/** Coding patterns due for spaced review, shakiest and oldest first. */
+/** Coding patterns due for spaced review, review-marked and oldest first. */
 export function dueCodingReviews(
   p: Progress,
   today = todayISO(),
-  cap = REVIEW_CAP,
+  cap?: number,
 ): { patternId: string; shaky: boolean; due: string }[] {
-  return Object.entries(p.codingReviews ?? {})
+  const due = Object.entries(p.codingReviews ?? {})
     .filter(([, r]) => r.due <= today)
     .map(([patternId, r]) => ({ patternId, shaky: r.shaky, due: r.due }))
-    .sort((a, b) => Number(b.shaky) - Number(a.shaky) || a.due.localeCompare(b.due))
-    .slice(0, cap);
+    .sort((a, b) => Number(b.shaky) - Number(a.shaky) || a.due.localeCompare(b.due));
+  return due.slice(0, cap ?? reviewCapFor(p, today, due.length));
 }
 
 /**
@@ -984,11 +1248,23 @@ export function recordMockInterview(prev: Progress, patternId: string, today = t
   return p;
 }
 
-/** Boss level: one quest round and XP for the first completion each day. */
-export function recordBoss(prev: Progress, score: number, total: number, today = todayISO()): Progress {
+/**
+ * Boss level: one quest round and XP for the first completion each
+ * day. Every attempt counts toward topic rotation, including same-day
+ * repeats, and shown questions are recorded as seen.
+ */
+export function recordBoss(
+  prev: Progress,
+  score: number,
+  total: number,
+  today = todayISO(),
+  seenQuestionIds: string[] = [],
+): Progress {
   const p: Progress = structuredClone(prev);
   p.bossDays = p.bossDays ?? [];
+  p.bossAttempts = (p.bossAttempts ?? p.bossDays.length) + 1;
   if (!p.bossBest || score > p.bossBest.score) p.bossBest = { score, total, day: today };
+  addSeenQuestions(p, seenQuestionIds);
   if (!p.bossDays.includes(today)) {
     p.bossDays.push(today);
     p.xp += 20;
@@ -1140,15 +1416,38 @@ export function migrateProgress(parsed: unknown): Progress {
     ? raw.mockInterviewRecent.filter((id) => typeof id === 'string').slice(-10)
     : [];
   migrated.mockInterviewDays = raw.mockInterviewDays ?? [];
-  migrated.bossDays = raw.bossDays ?? [];
+  migrated.bossDays = Array.isArray(raw.bossDays)
+    ? raw.bossDays.filter(isISODate)
+    : [];
+  migrated.bossAttempts =
+    typeof raw.bossAttempts === 'number' && Number.isFinite(raw.bossAttempts)
+      ? Math.max(migrated.bossDays.length, Math.floor(raw.bossAttempts))
+      : migrated.bossDays.length;
   migrated.bossBest = raw.bossBest ?? null;
   migrated.fakeStudentDone = raw.fakeStudentDone ?? {};
   migrated.connectionsDone = raw.connectionsDone ?? {};
   migrated.mftDate = isISODate(raw.mftDate) ? raw.mftDate : null;
   migrated.interviewDate = isISODate(raw.interviewDate) ? raw.interviewDate : null;
   migrated.seenQuestionIds = Array.isArray(raw.seenQuestionIds)
-    ? raw.seenQuestionIds.filter((id) => typeof id === 'string')
+    ? [...new Set(raw.seenQuestionIds.filter((id) => typeof id === 'string'))]
     : [];
+  // Exposure counts: keep valid saved counts, and derive 1 for any
+  // seen id saved before counts existed. Plan, flagged questions, and
+  // still-learning cards above are preserved untouched.
+  migrated.questionSeenCounts = {};
+  if (raw.questionSeenCounts && typeof raw.questionSeenCounts === 'object') {
+    for (const [id, count] of Object.entries(raw.questionSeenCounts)) {
+      if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+        migrated.questionSeenCounts[id] = Math.floor(count);
+      }
+    }
+  }
+  for (const id of migrated.seenQuestionIds) {
+    migrated.questionSeenCounts[id] ??= 1;
+  }
+  migrated.seenQuestionIds = [
+    ...new Set([...migrated.seenQuestionIds, ...Object.keys(migrated.questionSeenCounts)]),
+  ];
   migrated.mftSetupSeen = raw.mftSetupSeen ?? Boolean(migrated.mftDate);
   // The old hours field was default-filled for everyone, so it does
   // not reliably represent a chosen pace. Explicit phases migrate

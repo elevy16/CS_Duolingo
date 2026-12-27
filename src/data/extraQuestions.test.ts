@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extraQuestionCount, extraQuestions } from './extraQuestions';
 import { topics } from './curriculum';
+import { topicTags } from './tags';
 import rawCurriculum from './curriculum.json';
 
 // `topics` from './curriculum' already merges extraQuestions into each
@@ -108,6 +109,21 @@ describe('extra practice questions', () => {
       expect(parts[2].trim(), topicId).toMatch(/\?$/);
       expect(question.explanation, topicId).toContain('In plain English, line by line');
       expect(question.explanation.split(/\s+/).length, topicId).toBeGreaterThan(60);
+    }
+  });
+
+  it('keeps depth where ETS weight is: Software Engineering, Systems, Discrete', () => {
+    // The December 26 audit found Software Engineering supplying 4 of
+    // every 66 simulation questions from a bank of 6, repeating after
+    // about 1.5 simulations, with Systems and Discrete under-built
+    // against their ETS weights. These floors keep that fixed.
+    const softwareEngineering = topics.find((t) => t.id === 'software-engineering')!;
+    expect(softwareEngineering.questions.length).toBeGreaterThanOrEqual(18);
+    for (const topic of topics) {
+      const { ets, audience } = topicTags[topic.id];
+      if (audience !== 'interview' && (ets === 'Systems' || ets === 'Discrete Structures')) {
+        expect(topic.questions.length, `${topic.id} (${ets})`).toBeGreaterThanOrEqual(9);
+      }
     }
   });
 

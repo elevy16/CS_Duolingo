@@ -17,8 +17,7 @@ export function GradeFeedback({ grade }: { grade: AiGrade }) {
       <p>
         <span className={`verdict-chip verdict-${grade.verdict}`}>
           {VERDICT_LABEL[grade.verdict]}
-        </span>{' '}
-        <span className="hint">graded by your AI tutor, on your answer</span>
+        </span>
       </p>
       <h4>What you got right</h4>
       <p className="lesson-text">{grade.gotRight}</p>

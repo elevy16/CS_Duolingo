@@ -63,9 +63,9 @@ describe('plan-based quest', () => {
     expect(light.pace?.plannedToday).toBe(5);
     expect(light.pace?.plannedChunks).toBe(342);
     expect(light.paceState).toBe('plan');
-    expect(light.paceLine).toContain('Plan schedules 342 chunks by Jan 11');
-    expect(light.paceLine).toContain('~34/day if every day were equal');
-    expect(light.paceLine).toContain('heavy days need ~42/day keeping light days light');
+    expect(light.paceLine).toContain('Finishing everything by Jan 11');
+    expect(light.paceLine).toContain('about 34 chunks a day');
+    expect(light.paceLine).toContain('heavy days at about 42');
     expect(light.paceLine).not.toMatch(/behind/i);
     expect(light.paceLine!.length).toBeLessThan(140);
     // Comfortable date and few chunks: on pace.
@@ -101,9 +101,8 @@ describe('plan-based quest', () => {
     expect(summary.tomorrowTarget).toBe(3);
     expect(summary.projectedFinish).toBe('2026-12-26');
     expect(summary.projectedFinishWithoutExtra).toBe('2026-12-27');
-    expect(summary.recalcLine).toContain('banked as slack');
-    expect(summary.recalcLine).toContain('Tomorrow still asks 3');
-    expect(summary.planLine).toContain('Slack bank: 4');
+    expect(summary.recalcLine).toBe('9 chunks today. Tomorrow: 3 chunks.');
+    expect(summary.planLine).toContain('Tomorrow: 3 chunks');
   });
 
   it('shortfall spreads over heavy days; reward and popup once a day', () => {
@@ -122,8 +121,8 @@ describe('plan-based quest', () => {
     expect(summary.tomorrowTarget).toBe(5); // light tomorrow, no spike
     expect(summary.heavyDaysAhead).toBe(14);
     expect(summary.catchUpPerHeavyDay).toBe(1);
-    expect(summary.recalcLine).toContain('5 chunks carry forward');
-    expect(summary.recalcLine).toContain('Heavy days absorb them');
+    expect(summary.recalcLine).toBe('5 chunks today. Tomorrow: 5 chunks.');
+    expect(summary.planLine).toContain('Tomorrow: 5 chunks');
     expect(summary.recalcLine).not.toMatch(/behind/i);
     // XP bonus pays once; popup dismissal sticks for the day.
     const rewarded = claimQuestReward(p, true, '2026-12-26');

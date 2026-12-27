@@ -7,6 +7,13 @@ export type ChunkKind =
   | 'teachback'
   | 'interview';
 
+/**
+ * Optional assessment metadata. Data files may add these gradually;
+ * sampling treats a missing difficulty as medium and a missing
+ * subtopic as the whole topic, so untagged content keeps working.
+ */
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
 export interface Chunk {
   id: string;
   kind: ChunkKind;
@@ -16,11 +23,15 @@ export interface Chunk {
   predict?: string;
   /** Diagram kind rendered inside this chunk, when present. */
   diagram?: string;
+  difficulty?: Difficulty;
+  subtopic?: string;
 }
 
 export interface Card {
   front: string;
   back: string;
+  difficulty?: Difficulty;
+  subtopic?: string;
 }
 
 export interface Question {
@@ -28,6 +39,8 @@ export interface Question {
   choices: string[];
   answer: number;
   explanation: string;
+  difficulty?: Difficulty;
+  subtopic?: string;
 }
 
 export interface Topic {
@@ -236,6 +249,8 @@ export interface Progress {
   mockInterviewDays?: string[];
   /** ISO days a boss level was completed. */
   bossDays?: string[];
+  /** Boss attempts including same-day repeats; drives topic rotation. */
+  bossAttempts?: number;
   /** Best boss-level score so far. */
   bossBest?: { score: number; total: number; day: string } | null;
   /** Topic id -> ISO day the fake-student teach-back was completed. */
@@ -248,6 +263,12 @@ export interface Progress {
   interviewDate?: string | null;
   /** Question ids (topicId::question) already seen, so simulations prefer unseen. */
   seenQuestionIds?: string[];
+  /**
+   * How many times each question id was actually shown. Sampling uses
+   * this to rotate through a topic bank instead of repeating the first
+   * questions; older progress derives a count of 1 from seenQuestionIds.
+   */
+  questionSeenCounts?: Record<string, number>;
   /** True once the first-run MFT-date setup was answered or skipped. */
   mftSetupSeen?: boolean;
   /** Chosen default pace in new chunks per day, for plan projections. */

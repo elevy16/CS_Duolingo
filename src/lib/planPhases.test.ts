@@ -90,8 +90,8 @@ describe('phase math and quest target', () => {
     expect(projection.finishesByMft).toBe(false);
     expect(projection.bufferDays).toBeLessThan(0);
     expect(projection.finishDate > '2027-01-14').toBe(true);
-    expect(bufferLabel(projection.bufferDays)).toMatch(/days short/);
-    expect(bufferLabel(-3)).toBe('3 days short of finishing');
+    expect(bufferLabel(projection.bufferDays)).toMatch(/days past the test date/);
+    expect(bufferLabel(-3)).toBe('finish 3 days past the test date');
     expect(bufferLabel(3)).toBe('3 days spare for review');
     expect(bufferLabel(null)).toContain('Set a date');
   });
@@ -232,7 +232,7 @@ describe('AI proposal finish-everything math', () => {
     expect(adjusted.math?.totalChunks).toBe(472);
     expect(adjusted.math?.coversRemaining).toBe(true);
     expect(adjusted.explanation).not.toContain('20 chunks a day');
-    expect(adjusted.explanation).toContain('total 472 chunks');
+    expect(adjusted.explanation).toContain('totals 472 chunks');
     expect(adjusted.adjusted).toBe(true);
   });
 

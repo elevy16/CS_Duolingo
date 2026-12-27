@@ -130,47 +130,57 @@ const stage = (
  * topic and chunk id, never by path. What differs is order and
  * emphasis: Interview puts the core structures and patterns first and
  * adds interview-only pattern topics; MFT orders by ETS weight while
- * keeping prerequisites sensible, pulls Systems earlier than the old
- * level order did, and includes ETS test craft. Every topic is
- * notated Interview only, MFT only, or Both wherever it appears.
+ * keeping prerequisites sensible and includes ETS test craft. Every
+ * topic is notated Interview only, MFT only, or Both wherever it
+ * appears.
+ *
+ * Order respects the hard prerequisite edges in connections.ts
+ * wherever that does not fight the point of the path: trees and
+ * graphs come before traversals and graph algorithms, logic and sets
+ * before digital logic, and sorting before binary search. The known
+ * deliberate exceptions are soft edges: Interview still opens with
+ * the hash map before programming fundamentals and Big O, because
+ * that is the first thing interviews reach for, and MFT keeps its
+ * ETS-category stages even where a topic borrows from a later stage.
+ * pathOrder.test.ts pins the hard edges and the overall edge count.
  */
 export const PATH_STAGES: Record<PathMode, PathStage[]> = {
   interview: [
     stage('interview-core', 'Core Structures', 'The structures every interview reaches for first, and how to talk about their costs.', 0, [
-      'hash-map', 'big-o', 'linked-list', 'stacks-queues', 'trees', 'tree-traversals', 'graphs', 'advanced-data-structures',
+      'hash-map', 'big-o', 'linked-list', 'stacks-queues', 'recursion', 'trees', 'tree-traversals', 'graphs', 'advanced-data-structures',
     ], 'storage'),
-    stage('interview-algorithms', 'Algorithms That Come Up', 'Search, sort, and the one-pass patterns that replace brute force.', 1, [
-      'recursion', 'binary-search', 'binary-search-patterns', 'sorting', 'two-pointers-sliding-window', 'prefix-sums', 'intervals',
+    stage('interview-algorithms', 'Algorithms That Come Up', 'Sort first, then search, and the one-pass patterns that replace brute force.', 1, [
+      'sorting', 'binary-search', 'binary-search-patterns', 'two-pointers-sliding-window', 'prefix-sums', 'intervals',
     ], 'algorithms'),
-    stage('interview-patterns', 'Patterns in Practice', 'Recognizing the costume: grids, top-K, strategies, and bits.', 2, [
-      'graph-traversal-patterns', 'heap-top-k', 'algorithm-strategies', 'graph-algorithms', 'dynamic-programming', 'bit-basics',
+    stage('interview-patterns', 'Patterns in Practice', 'Recognizing the costume: grids, top-K, bits, and strategies.', 2, [
+      'graph-traversal-patterns', 'heap-top-k', 'bit-basics', 'algorithm-strategies', 'graph-algorithms', 'dynamic-programming',
     ]),
     stage('interview-talking', 'Talking Like an Engineer', 'Language, objects, memory, and thinking out loud with structure.', 3, [
-      'programming-fundamentals', 'strings', 'pseudocode', 'oop-pillars', 'polymorphism', 'memory', 'logic-estimation',
+      'pseudocode', 'programming-fundamentals', 'data-representation', 'strings', 'oop-pillars', 'polymorphism', 'memory', 'logic-estimation',
     ], 'programming'),
-    stage('interview-systems', 'Systems You Will Be Asked About', 'Data, APIs, operating systems, and a first design sketch.', 4, [
-      'sql', 'web-apis', 'processes-threads', 'operating-systems', 'networking', 'databases-deep',
-      'software-engineering', 'data-representation', 'concurrency-and-scheduling', 'security-basics', 'system-design-basics',
+    stage('interview-systems', 'Systems You Will Be Asked About', 'Operating systems, data, APIs, and a first design sketch.', 4, [
+      'processes-threads', 'operating-systems', 'networking', 'sql', 'databases-deep', 'web-apis',
+      'concurrency-and-scheduling', 'security-basics', 'system-design-basics', 'software-engineering',
     ], 'systems-web'),
   ],
   mft: [
-    stage('mft-programming', 'Programming', 'The heaviest ETS category first: fundamentals, pseudocode, structures, objects, and test craft.', 0, [
-      'programming-fundamentals', 'pseudocode', 'ets-test-craft', 'strings', 'hash-map', 'linked-list',
-      'stacks-queues', 'recursion', 'oop-pillars', 'polymorphism', 'memory', 'programming-languages',
+    stage('mft-programming', 'Programming', 'The heaviest ETS category first: pseudocode, fundamentals, structures, objects, and test craft.', 0, [
+      'pseudocode', 'programming-fundamentals', 'ets-test-craft', 'strings', 'hash-map', 'linked-list',
+      'stacks-queues', 'recursion', 'oop-pillars', 'polymorphism', 'programming-languages', 'memory',
     ], 'programming'),
-    stage('mft-systems', 'Systems', 'Second-heaviest category, pulled earlier: bits, architecture, operating systems, networks.', 1, [
+    stage('mft-discrete', 'Discrete Structures', 'Logic, counting, proofs, trees, and graphs: the mathematical backbone the later stages build on.', 3, [
+      'logic-sets', 'discrete-math', 'relations-and-proofs', 'probability-and-number-theory', 'trees', 'graphs',
+    ], 'storage'),
+    stage('mft-systems', 'Systems', 'Bits, architecture, operating systems, and networks, built on the logic from the stage before.', 1, [
       'data-representation', 'digital-logic', 'architecture', 'processes-threads', 'operating-systems',
       'concurrency-and-scheduling', 'networking', 'distributed-systems',
     ], 'systems-web'),
-    stage('mft-algorithms', 'Algorithms and Complexity', 'Costs, search, sorting, traversals, strategies, and the theory behind them.', 2, [
-      'big-o', 'binary-search', 'sorting', 'tree-traversals', 'advanced-data-structures',
-      'algorithm-strategies', 'graph-algorithms', 'complexity-classes', 'automata',
+    stage('mft-algorithms', 'Algorithms and Complexity', 'Costs, sorting, search, traversals, strategies, and the theory behind them.', 2, [
+      'big-o', 'sorting', 'binary-search', 'tree-traversals', 'advanced-data-structures',
+      'graph-algorithms', 'algorithm-strategies', 'automata', 'complexity-classes',
     ], 'algorithms'),
-    stage('mft-discrete', 'Discrete Structures', 'Logic, counting, proofs, trees, and graphs: the mathematical backbone.', 3, [
-      'logic-sets', 'discrete-math', 'relations-and-proofs', 'probability-and-number-theory', 'trees', 'graphs',
-    ], 'storage'),
-    stage('mft-rest', 'Software Engineering, Data, and Other', 'The lighter categories, finished properly: process, databases, security, and society.', 4, [
-      'software-engineering', 'sql', 'databases-deep', 'web-apis', 'security-basics', 'intelligent-systems', 'hci-graphics-ethics',
+    stage('mft-rest', 'Software Engineering, Data, and Other', 'The lighter categories, finished properly: data, process, security, and society.', 4, [
+      'sql', 'databases-deep', 'web-apis', 'software-engineering', 'security-basics', 'intelligent-systems', 'hci-graphics-ethics',
     ], 'mft-coverage'),
   ],
 };

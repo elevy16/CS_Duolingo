@@ -221,6 +221,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 3,
       explanation: "A perfect tree of height 3 has levels of 1, 2, 4, and 8 nodes, which sum to 15. The value 8 counts only the leaves on the bottom level, and 7 would be the total for a perfect tree of height 2.",
     },
+    {
+      q: "A binary search tree diagram has root 8, left child 3 with children 1 and 6, and right child 10. In what order does an in-order traversal visit the nodes?",
+      choices: [
+        "8, 3, 1, 6, 10, visiting each node before its children",
+        "1, 6, 3, 10, 8, visiting each node after its children",
+        "1, 3, 6, 8, 10, in sorted order",
+        "8, 3, 10, 1, 6, level by level from the root",
+      ],
+      answer: 2,
+      explanation: "In-order traversal visits the left subtree, then the node, then the right subtree. On a binary search tree that yields sorted order: 1, 3, 6, 8, 10, unlike pre-order, post-order, or level order.",
+    },
+    {
+      q: "A binary search tree has root 20, left child 10, and right child 30, where 30 has left child 25 and right child 40, and 25 has left child 22. Deleting 20 by replacing it with its in-order successor uses which value?",
+      choices: [
+        "25, the left child of the right child of the root",
+        "30, the right child of the root itself",
+        "10, the largest value in the left subtree",
+        "22, the smallest value in the right subtree",
+      ],
+      answer: 3,
+      explanation: "The in-order successor is the smallest value greater than 20, found by going right once then left as far as possible. That path reaches 22, and copying it to the root keeps the search-tree ordering valid.",
+    },
   ],
   "tree-traversals": [
     {
@@ -312,6 +334,28 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 0,
       explanation: "Alternating the two groups around a cycle of length 4 returns to the start consistently, so it is bipartite. An odd cycle such as a cycle of length 5 or a triangle forces two adjacent vertices into the same group, which breaks the condition.",
+    },
+    {
+      q: "An undirected graph has adjacency lists A: B, C and B: A, D and C: A, D and D: B, C. Breadth-first search starts at A and visits neighbors in alphabetical order. In what order are vertices first visited?",
+      choices: [
+        "A, then B, then C, then D",
+        "A, then B, then D, then C, diving deep first",
+        "A, then C, then D, then B, following the last neighbor",
+        "A, then D, then B, then C, jumping to the farthest vertex",
+      ],
+      answer: 0,
+      explanation: "BFS queues A's neighbors B and C before exploring either, so both are visited before D, which is discovered from B. That level-by-level order is A, B, C, D, while A, B, D, C would be depth-first.",
+    },
+    {
+      q: "A weighted graph has edges A-B costing 2, A-C costing 5, B-C costing 1, B-D costing 4, and C-D costing 1. Tracing shortest paths from A, what is the cheapest cost to reach D?",
+      choices: [
+        "5, by the path A to C to D using two edges",
+        "4, by the path A to B to C to D",
+        "6, by the path A to B to D using two edges",
+        "7, because every edge on some path must be paid for",
+      ],
+      answer: 1,
+      explanation: "The path through B and C costs 2 plus 1 plus 1, totaling 4. Both two-edge routes cost more, 5 via C directly and 6 via B directly, so the three-edge path wins.",
     },
   ],
   "advanced-data-structures": [
@@ -1071,6 +1115,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 1,
       explanation: "Although SELECT is written first, the database logically starts with FROM to gather rows, filters them with WHERE, forms groups, filters groups with HAVING, computes the SELECT expressions, and sorts last with ORDER BY. This order explains why a column alias defined in SELECT usually cannot be used in WHERE.",
     },
+    {
+      q: "The table Customers(id, name) has rows (1, Ana) and (2, Ben). The table Orders(id, customer_id) has rows (10, 1) and (11, 1). Trace this query.\n\n```\nSELECT c.name, COUNT(o.id)\nFROM Customers c\nLEFT JOIN Orders o ON o.customer_id = c.id\nGROUP BY c.name\n```\n\nWhat does it return?",
+      choices: [
+        "Ana with 2 and Ben with 0",
+        "Ana with 2 only, because Ben has no matching orders",
+        "Ana with 2 and Ben with 1, counting his empty joined row",
+        "Ana with 1 and Ben with 1, one row per customer",
+      ],
+      answer: 0,
+      explanation: "In plain English, line by line: `SELECT c.name, COUNT(o.id)` asks for each name and a count of matching order ids, `FROM Customers c` starts from every customer, and `LEFT JOIN Orders o ON o.customer_id = c.id` attaches matching orders while keeping customers who have none. Then `GROUP BY c.name` collapses the joined rows into one group per customer for counting. This is the left-join counting idiom: Ben survives the join with a null order id, and COUNT of that column ignores nulls, so Ben correctly gets 0 rather than disappearing or counting 1.",
+    },
+    {
+      q: "The table Employees(id, name, manager_id) has rows (1, Ana, null), (2, Ben, 1), and (3, Cid, 1). A self-join matches each employee row to the row of their manager. How many employee-manager pairs does it produce?",
+      choices: [
+        "3 pairs, because every employee row matches some manager row",
+        "2 pairs: Ben with Ana, and Cid with Ana",
+        "1 pair, because Ana is the only manager in the table",
+        "6 pairs, because each employee matches every other employee",
+      ],
+      answer: 1,
+      explanation: "Ben and Cid each match Ana as their manager, giving two pairs. Ana's manager_id is null, so she matches nobody and produces no pair in an inner self-join.",
+    },
   ],
   "web-apis": [
     {
@@ -1130,6 +1196,39 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 1,
       explanation: "Both threads read the starting value 0, each computes 0 plus 1, and each writes back 1, so one increment is lost. The final value is 1 rather than 2, which is why a lock or an atomic increment is needed to make the read-modify-write sequence indivisible.",
     },
+    {
+      q: "Trace the state sequence of one process: it is running, then it requests disk input and must wait, then the disk finishes, then the scheduler picks it again. In what order do its states occur?",
+      choices: [
+        "Running, waiting, ready, running",
+        "Running, ready, waiting, running, in that order",
+        "Running, waiting, running, ready, in that order",
+        "Ready, waiting, running, ready, in that order",
+      ],
+      answer: 0,
+      explanation: "Requesting input moves a running process to waiting. When the input completes it becomes ready, not running, and only the scheduler moving it onto the CPU makes it running again.",
+    },
+    {
+      q: "Trace this code, where fork creates a child process that continues from the same point.\n\n```\nprint(\"start\")\nfork()\nprint(\"hello\")\n```\n\nHow many times does each line print?",
+      choices: [
+        "\"start\" twice and \"hello\" twice, because the child reruns the whole program",
+        "\"start\" once and \"hello\" twice, once per process",
+        "\"start\" once and \"hello\" once, because the child replaces the parent",
+        "\"start\" twice and \"hello\" once, because only the parent continues after fork",
+      ],
+      answer: 1,
+      explanation: "In plain English, line by line: `print(\"start\")` runs once in the original process, then `fork()` duplicates that process so a parent and a child both exist, each about to execute the next line. Finally `print(\"hello\")` runs in both processes, so it appears twice. This is the fork idiom: the child does not restart the program, it continues from the fork point with a copy of the parent's state, which is why \"start\" prints only once.",
+    },
+    {
+      q: "Threads of one process share the heap and global variables. Which of these does each thread keep separately?",
+      choices: [
+        "Its own copy of the heap, isolated from the other threads",
+        "Its own program code, loaded separately for each thread",
+        "Its own stack and registers",
+        "Its own global variables, so threads cannot interfere",
+      ],
+      answer: 2,
+      explanation: "Each thread has its own stack, holding its call frames and locals, plus its own registers. The heap, globals, and code are shared, which is exactly why unsynchronized thread access races.",
+    },
   ],
   "digital-logic": [
     {
@@ -1175,6 +1274,39 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 2,
       explanation: "The select bits form the binary number 10, which is 2 in decimal, so the multiplexer routes input I2 to the output. Reading the select bits in the wrong order would give 01 and wrongly select I1.",
+    },
+    {
+      q: "A circuit computes F = A AND (NOT B). In its truth table, for which input row is F equal to 1?",
+      choices: [
+        "Only when A is 1 and B is 1, so both inputs are on",
+        "Whenever A is 1, whatever value B happens to have",
+        "Whenever B is 0, whatever value A happens to have",
+        "Only when A is 1 and B is 0",
+      ],
+      answer: 3,
+      explanation: "NOT B is 1 only when B is 0, and AND also needs A to be 1. So the single row A equals 1 and B equals 0 makes F equal to 1, and every other row gives 0.",
+    },
+    {
+      q: "A full adder adds three bits: A is 1, B is 1, and the carry-in is 1. What are its sum and carry-out outputs?",
+      choices: [
+        "Sum 1 and carry-out 1, because the total is three",
+        "Sum 0 and carry-out 1, because two of the inputs cancel out",
+        "Sum 1 and carry-out 0, because a full adder never carries twice",
+        "Sum 0 and carry-out 0, because three ones overflow the adder",
+      ],
+      answer: 0,
+      explanation: "Three ones add to three, which in binary is 11. The low bit is the sum output, 1, and the high bit is the carry-out, also 1.",
+    },
+    {
+      q: "Using Boolean algebra, the expression A OR (A AND B) simplifies to which of these?",
+      choices: [
+        "A AND B, because the AND term is the more specific one",
+        "A, by the absorption law",
+        "A OR B, because both variables appear in the expression",
+        "B, because A cancels out of both terms",
+      ],
+      answer: 1,
+      explanation: "If A is true the OR is true regardless, and if A is false both terms are false, so the expression always equals A. This simplification is the absorption law, and it removes a gate from the circuit.",
     },
   ],
   "architecture": [
@@ -1222,6 +1354,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 3,
       explanation: "Repeated access to a small region keeps its data in the fast cache, which is temporal locality, and sequential access also uses neighboring bytes brought in together, which is spatial locality. Random jumps through a huge array keep evicting cached data, so most accesses pay the slower main-memory latency.",
     },
+    {
+      q: "Trace a direct-mapped cache with 4 lines, where a block numbered n goes to line n mod 4 and the cache starts empty. Blocks are requested in the order 0, 4, 0, 8, 0. How many hits occur?",
+      choices: [
+        "Two hits, because block 0 is requested three times in the sequence",
+        "One hit, on the final request for block 0",
+        "Zero hits, because every request evicts the block the next one needs",
+        "Four hits, because only the first request can miss in a warm cache",
+      ],
+      answer: 2,
+      explanation: "Blocks 0, 4, and 8 all map to line 0, so each request evicts the previous block. Every access therefore misses, even though block 0 is requested three times, which is the classic conflict-miss pattern.",
+    },
+    {
+      q: "A cache has a hit time of 1 nanosecond, a miss rate of 10 percent, and a miss penalty of 100 nanoseconds. What is the average memory access time?",
+      choices: [
+        "10 nanoseconds, which is the miss rate times the miss penalty alone",
+        "5.5 nanoseconds, halfway between the hit time and the miss penalty",
+        "101 nanoseconds, because most accesses pay the full miss penalty",
+        "11 nanoseconds: 1 plus 0.1 times 100",
+      ],
+      answer: 3,
+      explanation: "Average access time is hit time plus miss rate times miss penalty, which is 1 plus 0.1 times 100, giving 11 nanoseconds. The 90 percent of accesses that hit keep the average close to the hit time.",
+    },
   ],
   "logic-sets": [
     {
@@ -1268,6 +1422,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 1,
       explanation: "The power set contains every subset of A, and each of the 4 elements is either in or out, giving 2 to the 4th power, which is 16 subsets. The Cartesian product pairs each element of A with each element of B, giving 4 times 3, which is 12 ordered pairs.",
     },
+    {
+      q: "A truth table shows that P implies Q is true, and P itself is true. What must be true about Q?",
+      choices: [
+        "Q must be false, because the implication already used up its truth",
+        "Q could be either, because implications say nothing about Q",
+        "Q must be true, by modus ponens",
+        "Q is true only if P is also implied by Q",
+      ],
+      answer: 2,
+      explanation: "An implication P implies Q is false only when P is true and Q is false. Since the implication and P are both true, Q cannot be false, which is the modus ponens rule.",
+    },
+    {
+      q: "Set A has 10 elements, set B has 6 elements, and their intersection has 4 elements. How many elements are in the union of A and B?",
+      choices: [
+        "16, because the sizes of the two sets simply add together",
+        "20, because each shared element is counted twice on purpose",
+        "8, because the intersection is subtracted twice from the total",
+        "12, because the 4 shared elements are counted once",
+      ],
+      answer: 3,
+      explanation: "Inclusion-exclusion adds the sizes and subtracts the overlap once, since shared elements were counted twice. That gives 10 plus 6 minus 4, which is 12 elements in the union.",
+    },
   ],
   "discrete-math": [
     {
@@ -1313,6 +1489,28 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 2,
       explanation: "Ordered choices give 7 times 6, which is 42, but each committee is counted twice, once in each order. Dividing by 2 gives 21 committees, which is the binomial coefficient C(7, 2).",
+    },
+    {
+      q: "A sequence is defined by a0 = 1 and each later term is twice the previous term plus 1. Trace the sequence: what is the fourth term, a3?",
+      choices: [
+        "15, from the sequence 1, 3, 7, 15",
+        "9, from doubling each term and adding 1 only at the end",
+        "7, because a3 is the third term when counting from a0",
+        "31, from applying the rule one extra time",
+      ],
+      answer: 0,
+      explanation: "Applying the recurrence step by step gives a1 equals 3, a2 equals 7, and a3 equals 15. Each term is one less than a power of two, which is the pattern the recurrence builds.",
+    },
+    {
+      q: "How many strings of length 4 can be formed from a 3-letter alphabet if letters may repeat?",
+      choices: [
+        "24, which is 4 factorial arrangements of the positions",
+        "81, which is 3 choices multiplied together 4 times",
+        "12, which is 3 letters times 4 positions",
+        "64, which is 4 choices multiplied together 3 times",
+      ],
+      answer: 1,
+      explanation: "Each of the 4 positions independently has 3 choices, and independent choices multiply. That gives 3 to the fourth power, which is 81 strings, with repetition allowed throughout.",
     },
   ],
   "complexity-classes": [
@@ -1452,6 +1650,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 2,
       explanation: "An offset must distinguish every byte within a page, so a page of 2 to the 12th power bytes needs exactly 12 offset bits. The remaining high bits form the virtual page number, which the page table translates into a physical frame number while the offset passes through unchanged.",
     },
+    {
+      q: "Three processes run under preemptive shortest-remaining-time-first scheduling. P1 arrives at time 0 needing 8 units, P2 arrives at time 1 needing 4, and P3 arrives at time 2 needing 2. In what order do they finish?",
+      choices: [
+        "P3 first, then P2, then P1",
+        "P1 first, then P2, then P3, in arrival order",
+        "P2 first, then P3, then P1, shortest job first",
+        "P3 first, then P1, then P2, because P1 started first",
+      ],
+      answer: 0,
+      explanation: "P1 runs until P2 arrives with less remaining time, then P3 arrives shorter still and preempts. P3 finishes at time 4, P2 resumes and finishes next, and P1, with the most remaining, finishes last.",
+    },
+    {
+      q: "A diagram shows process P1 holding resource R1 and waiting for R2, while P2 holds R2 and waits for R1. Each resource has exactly one instance. What is this situation?",
+      choices: [
+        "Starvation, because one process keeps losing to the other",
+        "Deadlock, because each process waits forever for the other",
+        "Thrashing, because the system spends its time swapping pages",
+        "A race condition, because the result depends on timing",
+      ],
+      answer: 1,
+      explanation: "The waits form a cycle with single-instance resources, so neither process can ever proceed, which is deadlock. Starvation is indefinite postponement while others progress, and thrashing is about paging, not resource waits.",
+    },
   ],
   "networking": [
     {
@@ -1486,6 +1706,39 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 1,
       explanation: "IP is the network-layer protocol responsible for addressing and routing packets across networks, but it offers no delivery guarantee. TCP sits above it at the transport layer and adds reliability, ordering, and flow control between the two endpoints.",
+    },
+    {
+      q: "Trace a message down the protocol stack as it is sent. In what order are the headers added around the application data?",
+      choices: [
+        "Link header first, then network, then transport, wrapping outward",
+        "Network header first, then link, then transport, wrapping outward",
+        "Transport header first, then network, then link, wrapping outward",
+        "All headers at once, in a single combined header block",
+      ],
+      answer: 2,
+      explanation: "Encapsulation wraps layer by layer: transport adds its header making a segment, network wraps that in a packet, and the link layer wraps the packet in a frame. The receiver unwraps them in reverse order.",
+    },
+    {
+      q: "A routing table has entries for 10.0.0.0/8, 10.1.0.0/16, 10.1.2.0/24, and a default route. A packet arrives addressed to 10.1.2.5. Which entry does the router choose?",
+      choices: [
+        "10.0.0.0/8, because it is the first entry that matches",
+        "The default route, because the address is not listed exactly",
+        "10.1.0.0/16, because it balances specificity against table size",
+        "10.1.2.0/24, the longest matching prefix",
+      ],
+      answer: 3,
+      explanation: "All three prefixes match the address, and routers choose the longest matching prefix because it is the most specific route. The /24 entry wins over the /16 and /8 entries and the default.",
+    },
+    {
+      q: "A sender transmits a TCP segment starting at sequence number 1000 with 1000 bytes of data. The receiver replies with an acknowledgment number of 2000. What does that acknowledgment mean?",
+      choices: [
+        "All bytes before 2000 arrived, and 2000 is the next byte expected",
+        "The receiver is asking for byte 2000 to be sent again",
+        "Exactly 2000 bytes were lost and must be retransmitted",
+        "The connection will close after 2000 more bytes",
+      ],
+      answer: 0,
+      explanation: "TCP acknowledgments are cumulative: ACK 2000 means every byte up to 1999 arrived in order. It also names the next byte the receiver expects, which is how the sender knows the segment landed.",
     },
   ],
   "databases-deep": [
@@ -1522,6 +1775,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 0,
       explanation: "Each B-tree node holds many keys and is sized to match a disk page, so the tree height stays small even for millions of rows. A lookup therefore reads only a few pages from disk, whereas a binary tree would need one page read per level over many more levels.",
     },
+    {
+      q: "In a transaction schedule, transaction T1 reads a balance, then T2 updates that balance and commits, then T1 reads the balance again and sees a different value. What is this anomaly called?",
+      choices: [
+        "A dirty read, because T1 read data that was never committed",
+        "A lost update, because one of the writes overwrote the other",
+        "A non-repeatable read",
+        "A phantom read, because new rows appeared between the reads",
+      ],
+      answer: 2,
+      explanation: "Reading the same row twice in one transaction and getting different values, because another transaction committed in between, is a non-repeatable read. A dirty read involves uncommitted data, which T2's commit rules out.",
+    },
+    {
+      q: "A table has columns (order_id, product_id, product_name, quantity), its key is (order_id, product_id), and product_name depends only on product_id. Which normal form does this table violate?",
+      choices: [
+        "First normal form, because the table contains repeating groups",
+        "Third normal form only, because the dependency is transitive",
+        "No normal form, because the key uniquely identifies every row",
+        "Second normal form, because of the partial dependency on part of the key",
+      ],
+      answer: 3,
+      explanation: "A non-key attribute depending on only part of a composite key is a partial dependency, which second normal form forbids. Moving product_name to a product table keyed by product_id fixes it.",
+    },
   ],
   "software-engineering": [
     {
@@ -1545,6 +1820,138 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 1,
       explanation: "Cohesion measures how focused a module is on a single responsibility, and coupling measures how strongly it depends on other modules. High cohesion with low coupling is the goal because such a module is easier to understand, test, and change without ripple effects.",
+    },
+    {
+      q: "A developer follows this sequence for each small feature: write a failing unit test, write just enough code to pass it, then refactor while keeping the test green. What practice is this sequence?",
+      choices: [
+        "Test-driven development",
+        "Waterfall development, because each phase finishes before the next begins",
+        "Regression testing, because the same test is run again after refactoring",
+        "Acceptance testing, because the customer checks the feature at the end",
+      ],
+      answer: 0,
+      explanation: "Writing the test first, then the code that passes it, then refactoring is test-driven development. Regression testing reruns old tests after a change, and acceptance testing is the customer checking the finished system.",
+    },
+    {
+      q: "A requirements document states: the system must answer 95 percent of search requests within 200 milliseconds. What kind of requirement is this?",
+      choices: [
+        "A functional requirement, because it describes what the search feature does",
+        "A nonfunctional performance requirement",
+        "A design constraint, because it names the database the search must use",
+        "A user story, because it is written from the searcher's point of view",
+      ],
+      answer: 1,
+      explanation: "Response time says how well the system must perform, not what it must do, so it is a nonfunctional requirement. Functional requirements name behaviors, such as returning matching results for a query.",
+    },
+    {
+      q: "Two branches both edit the same line of the same file in different ways, and then one branch is merged into the other. What happens in version control?",
+      choices: [
+        "The newer edit silently wins, because version control always keeps the latest change",
+        "Both edits are kept one after the other, so the file ends up with two copies of the line",
+        "A merge conflict that a person must resolve by choosing the final text",
+        "The merge is refused forever, and one branch has to be deleted and rewritten",
+      ],
+      answer: 2,
+      explanation: "When both sides changed the same line, the tool cannot know which version is intended, so it reports a merge conflict. A person edits the file to the intended final text and completes the merge.",
+    },
+    {
+      q: "Trace this test code.\n\n```\ndef add(a, b):\n    return a - b\nassert add(2, 3) == 5\nprint(\"passed\")\n```\n\nWhat happens when it runs?",
+      choices: [
+        "\"passed\" prints, because assert only warns when a check fails",
+        "5 prints, because assert prints the value it checked",
+        "Nothing runs, because a function must be defined after it is called",
+        "The assertion fails and \"passed\" is never printed",
+      ],
+      answer: 3,
+      explanation: "In plain English, line by line: `def add(a, b):` defines a function taking two inputs, and `return a - b` hands back their difference, which is a bug because the name promises addition. The `assert` line calls add(2, 3), gets -1, and checks it against 5, and a failed assert stops the program with an error. So the `print` line is never reached and \"passed\" does not appear. This is the unit-test idiom: one small check that fails loudly the moment behavior drifts from the specification.",
+    },
+    {
+      q: "A stock-price display, a chart, and an alert service must all update whenever a price changes, without the price object knowing who they are. Which design pattern fits this diagram of one source and many listeners?",
+      choices: [
+        "Observer, where listeners subscribe and get notified of changes",
+        "Singleton, where only one instance of the price object may exist",
+        "Adapter, where one interface is converted into another interface",
+        "Factory, where object creation is delegated to a separate method",
+      ],
+      answer: 0,
+      explanation: "One subject notifying many subscribed listeners is the Observer pattern. Singleton restricts instance count, Adapter converts interfaces, and Factory hides how objects are created, none of which broadcast changes.",
+    },
+    {
+      q: "An input field accepts integers from 1 to 100 inclusive. Which set of test values best follows boundary value analysis for this range?",
+      choices: [
+        "1, 50, and 100, covering the start, middle, and end of the range",
+        "0, 1, 100, and 101",
+        "0, 50, and 101, covering below, inside, and above the range",
+        "1 and 100 only, because those are the smallest and largest legal values",
+      ],
+      answer: 1,
+      explanation: "Boundary value analysis tests just inside and just outside each edge, where off-by-one bugs live. For 1 to 100 that means 0 and 1 at the low edge and 100 and 101 at the high edge.",
+    },
+    {
+      q: "A continuous integration pipeline runs these steps in order: build, unit tests, integration tests, deploy to staging. A change breaks a unit test. What should the pipeline do?",
+      choices: [
+        "Skip to deployment, because staging is where real problems are found",
+        "Run the integration tests twice, to check whether the failure was a fluke",
+        "Stop and report failure, without deploying the broken change",
+        "Deploy only the files that changed, since the rest of the system still works",
+      ],
+      answer: 2,
+      explanation: "Each pipeline step gates the next, so a failing unit test stops the sequence and the change is not deployed. That fast, automatic feedback is the point of continuous integration.",
+    },
+    {
+      q: "Trace this code and count its independent paths.\n\n```\ndef grade(score, bonus):\n    result = \"fail\"\n    if score >= 60:\n        result = \"pass\"\n    if bonus:\n        result = result + \"+\"\n    return result\n```\n\nWhat is the cyclomatic complexity of this function?",
+      choices: [
+        "2, one for each if statement in the function",
+        "4, one for every line that can execute",
+        "1, because the function always returns a single value",
+        "3, one for each decision plus one",
+      ],
+      answer: 3,
+      explanation: "In plain English, line by line: `def grade(score, bonus):` defines the function, `result = \"fail\"` sets the default outcome, and the first `if` upgrades it to \"pass\" when the score reaches 60. The second `if` appends a plus when a bonus applies, and `return result` hands back the final string. Cyclomatic complexity counts decision points plus one, and this is the branching idiom it measures: two independent ifs give three independent paths through the code, so the complexity is 3, not 2.",
+    },
+    {
+      q: "Before final delivery, the customer runs the system against the agreed requirements to decide whether to accept it. What is this stage called?",
+      choices: [
+        "Acceptance testing",
+        "Unit testing, because the customer checks one requirement at a time",
+        "Integration testing, because the whole system is assembled by then",
+        "Regression testing, because earlier features might have broken",
+      ],
+      answer: 0,
+      explanation: "The customer checking the finished system against the requirements, to accept or reject it, is acceptance testing. Unit and integration testing are done by developers earlier, on smaller pieces.",
+    },
+    {
+      q: "A team follows waterfall: all requirements are frozen up front, then design, then code, then testing at the very end. What is the classic risk of this sequence?",
+      choices: [
+        "The team ships too often, so users cannot keep up with the changes",
+        "A misunderstood requirement is discovered late, when fixing it is most expensive",
+        "Developers refactor too much, because no phase ever officially ends",
+        "Testing happens before coding, so tests are written against imaginary behavior",
+      ],
+      answer: 1,
+      explanation: "Waterfall delays working software until late, so a wrong assumption in the frozen requirements surfaces at final testing. Changing requirements then means redoing design and code, which is why iterative processes seek feedback earlier.",
+    },
+    {
+      q: "In a class diagram, an Order contains OrderLine objects, and deleting an Order deletes its OrderLines with it. Which relationship is this?",
+      choices: [
+        "Aggregation, where the parts exist independently of the whole",
+        "Inheritance, where OrderLine is a specialized kind of Order",
+        "Composition, where the parts cannot outlive the whole",
+        "Association, where the two classes merely know about each other",
+      ],
+      answer: 2,
+      explanation: "When the part's lifetime is bound to the whole, so deleting the order deletes its lines, the relationship is composition. Aggregation is the weaker form where parts survive on their own.",
+    },
+    {
+      q: "A tool scans source code without running it and reports an unused variable and a possible null dereference. What kind of analysis is this?",
+      choices: [
+        "Dynamic analysis, because the tool watches the program while it runs",
+        "Black-box testing, because the tool only sees inputs and outputs",
+        "Load testing, because the tool checks behavior under heavy traffic",
+        "Static analysis, examining code without executing it",
+      ],
+      answer: 3,
+      explanation: "Examining code without executing it is static analysis, which catches problems like unused variables early. Dynamic analysis and testing require the program to actually run.",
     },
   ],
   "programming-languages": [
@@ -1616,6 +2023,39 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 0,
       explanation: "A universal claim is destroyed by a single counterexample, and n = 1 gives 1 + 1 = 2, which is even. Checking a few cases where a claim holds can never prove it for all integers, which is why the counterexample is the decisive move here.",
     },
+    {
+      q: "A relation on the set {1, 2, 3} contains the pairs (1,1), (2,2), (3,3), (1,2), (2,1), (2,3), and (3,2). Which properties does it have?",
+      choices: [
+        "Reflexive, symmetric, and transitive, so it is an equivalence relation",
+        "Symmetric and transitive, but not reflexive",
+        "Reflexive and symmetric, but not transitive",
+        "Reflexive and transitive, but not symmetric",
+      ],
+      answer: 2,
+      explanation: "Every element relates to itself and every pair appears in both directions, so it is reflexive and symmetric. But 1 relates to 2 and 2 relates to 3 while 1 does not relate to 3, so transitivity fails.",
+    },
+    {
+      q: "The relation 'has the same remainder when divided by 3' is applied to the numbers 0 through 8. Into how many equivalence classes does it partition them?",
+      choices: [
+        "9 classes, because every number is its own class",
+        "1 class, because all the numbers are related to each other",
+        "6 classes, because the numbers pair up by remainder",
+        "3 classes, one for each possible remainder",
+      ],
+      answer: 3,
+      explanation: "Remainders modulo 3 can only be 0, 1, or 2, and numbers sharing a remainder form one class. So the nine numbers split into exactly 3 equivalence classes of three numbers each.",
+    },
+    {
+      q: "Consider all functions from a 3-element set to a 2-element set. Which statement about them is correct?",
+      choices: [
+        "There are 8 functions, and none of them is injective",
+        "There are 6 functions, and some of them are injective",
+        "There are 9 functions, and exactly one is bijective",
+        "There are 8 functions, and exactly half of them are surjective",
+      ],
+      answer: 0,
+      explanation: "Each of the 3 inputs chooses one of 2 outputs, giving 2 cubed, which is 8 functions. By the pigeonhole principle two inputs must share an output, so no function can be injective, let alone bijective.",
+    },
   ],
   "probability-and-number-theory": [
     {
@@ -1650,6 +2090,39 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 1,
       explanation: "Multiplying 3 by 5 gives 15, and 15 mod 7 is 1, so 5 is the inverse of 3 modulo 7. The other candidates give 3 times 2 = 6, 3 times 3 = 2, and 3 times 6 = 4 modulo 7, none of which equals 1.",
+    },
+    {
+      q: "In a table of 1000 people, 10 have a condition and 9 of those test positive, while 99 of the 990 without it also test positive. Given a positive test, what is the probability the person has the condition?",
+      choices: [
+        "90 percent, matching how often the test catches the condition",
+        "9 out of 108, about 8 percent",
+        "9 out of 1000, just under 1 percent of everyone tested",
+        "About 50 percent, because positive results split evenly",
+      ],
+      answer: 1,
+      explanation: "There are 9 true positives and 99 false positives, so 108 positives in total. Only 9 of those have the condition, giving 9 out of 108, about 8 percent, far below the test's detection rate.",
+    },
+    {
+      q: "Three fair coins are flipped. What is the probability of getting exactly two heads?",
+      choices: [
+        "1 out of 4, because two heads is one of four head counts",
+        "1 out of 2, because heads and tails are equally likely",
+        "3 out of 8, since three of the eight outcomes qualify",
+        "3 out of 6, because order does not matter for coin flips",
+      ],
+      answer: 2,
+      explanation: "There are 8 equally likely outcomes, and exactly two heads occurs in three of them, depending on which coin shows tails. So the probability is 3 out of 8.",
+    },
+    {
+      q: "Working modulo 5, the powers of 2 cycle through 2, 4, 3, 1. What is 2 to the 10th power modulo 5?",
+      choices: [
+        "1, because every tenth power is a multiple of the modulus",
+        "2, because the exponent 10 is even",
+        "0, because 1024 is divisible by 5",
+        "4, because the cycle position of the 10th power matches the 2nd",
+      ],
+      answer: 3,
+      explanation: "The cycle length is 4, and 10 mod 4 is 2, so the 10th power matches the 2nd power in the cycle, which is 4. Directly, 1024 divided by 5 leaves remainder 4.",
     },
   ],
   "data-representation": [
@@ -1697,6 +2170,28 @@ export const extraQuestions: Record<string, Question[]> = {
       answer: 0,
       explanation: "UTF-8 encodes the ASCII range in a single byte, identical to plain ASCII, and uses two to four bytes for the rest of Unicode. That keeps text in common scripts compact while still representing every character, which a fixed 4-byte encoding would waste space doing.",
     },
+    {
+      q: "What decimal value does the binary fraction 0.101 represent?",
+      choices: [
+        "0.101, because the digits keep their decimal meaning",
+        "0.625, from one half plus one eighth",
+        "0.5, because only the first bit after the point counts",
+        "0.75, from one half plus one quarter",
+      ],
+      answer: 1,
+      explanation: "Bits after the binary point are worth halves, quarters, and eighths. So 0.101 is 1/2 plus 0/4 plus 1/8, which is 0.625, and the zero bit contributes nothing.",
+    },
+    {
+      q: "The 8-bit two's complement pattern for -5 is 11111011. Sign-extending it to 16 bits gives which pattern?",
+      choices: [
+        "0000000011111011, padding the new positions with zeros",
+        "1111111100000101, moving the magnitude into the low byte",
+        "1111111111111011, copying the sign bit into the new positions",
+        "0000000000000101, because the sign is stored separately",
+      ],
+      answer: 2,
+      explanation: "Sign extension copies the sign bit into every new high position, preserving the value -5. Padding with zeros would turn the pattern into a large positive number instead.",
+    },
   ],
   "concurrency-and-scheduling": [
     {
@@ -1742,6 +2237,39 @@ export const extraQuestions: Record<string, Question[]> = {
       ],
       answer: 3,
       explanation: "Starvation means a process waits indefinitely without making progress even though the system as a whole is busy. Aging fixes it by slowly increasing the effective priority of processes that have waited a long time, guaranteeing they eventually run.",
+    },
+    {
+      q: "A bounded buffer uses semaphores empty, full, and mutex, starting at N, 0, and 1. The buffer is completely full and a producer tries to add an item. On which semaphore does the producer block?",
+      choices: [
+        "On full, because the buffer has no items to take",
+        "On mutex, because the consumer holds the lock forever",
+        "On none of them, because producers never wait in this scheme",
+        "On empty, because no free slot exists yet",
+      ],
+      answer: 3,
+      explanation: "The producer waits on empty before inserting, and empty is zero when the buffer is full. It blocks there until a consumer removes an item and signals empty, while full is what consumers wait on.",
+    },
+    {
+      q: "Three processes run under nonpreemptive shortest-job-first scheduling. P1 arrives at time 0 needing 6 units, P2 arrives at time 1 needing 2, and P3 arrives at time 2 needing 3. What is the average waiting time?",
+      choices: [
+        "About 3.67 units, from waits of 0, 5, and 6",
+        "About 1.67 units, because the shortest job runs first overall",
+        "About 5 units, the average of the three burst times",
+        "Zero, because shortest-job-first never makes a process wait",
+      ],
+      answer: 0,
+      explanation: "Only P1 is present at time 0, so it runs first despite being longest, finishing at time 6. P2 then waits 5 units and P3 waits 6, averaging 11 divided by 3, about 3.67.",
+    },
+    {
+      q: "Trace this code, where two threads each run the loop shown.\n\n```\ncounter = 0\nlock = Lock()\n# each of two threads runs:\nfor i in range(1000):\n    with lock:\n        counter = counter + 1\nprint(counter)\n```\n\nWhat prints?",
+      choices: [
+        "Some value below 2000, because increments overwrite each other",
+        "Exactly 2000, because the lock makes each increment atomic",
+        "Exactly 1000, because the threads share one loop counter",
+        "Exactly 2001, because the initial zero is counted as an increment",
+      ],
+      answer: 1,
+      explanation: "In plain English, line by line: `counter = 0` creates the shared total, `lock = Lock()` creates the guard, and the comment says both threads run the loop below. Each pass enters `with lock:`, which lets only one thread inside at a time, then `counter = counter + 1` reads, adds, and writes back safely before the lock is released. Finally `print(counter)` shows the total. This is the mutual-exclusion idiom: without the lock the read-add-write steps could interleave and lose updates, but with it all 2000 increments land.",
     },
   ],
   "distributed-systems": [

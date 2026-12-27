@@ -136,7 +136,7 @@ export function buildPlanTrail(input: {
   ];
 
   // The stretch between finish-by and the test is always buffer.
-  // A shortfall is shown before the finish flag, scaled to the share
+  // Chunks still to add are shown before the finish flag, scaled to the share
   // of remaining work the plan does not schedule, so a huge gap does
   // not hide inside the three buffer days.
   const gapShare = input.remainingChunks > 0
@@ -148,7 +148,7 @@ export function buildPlanTrail(input: {
   if (gapChunks > 0 && input.finishBy) {
     raw.push({
       key: 'gap',
-      label: `Gap: ${gapChunks} chunks short`,
+      label: `${gapChunks} chunks to add`,
       start: input.finishBy,
       end: input.finishBy,
       chunksPerDay: null,
@@ -326,7 +326,7 @@ export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] 
       milestones: [],
       chunksPerDay: null,
       segmentKey: gapSegment?.key ?? 'gap',
-      segmentLabel: gapSegment?.label ?? `Gap: ${trail.gapChunks} chunks short`,
+      segmentLabel: gapSegment?.label ?? `${trail.gapChunks} chunks to add`,
       segmentStart: gapSegment?.start ?? gapDate,
       segmentEnd: gapSegment?.end ?? gapDate,
       xPct: 50,
@@ -540,7 +540,7 @@ export function buildSagaLayout(
         texts.push({
           kind: 'finish',
           text: short > 0
-            ? `${describeLevel(after, 'At the flag')} · ${short} short`
+            ? `${describeLevel(after, 'At the flag')} · ${short} chunks to add`
             : describeLevel(after, 'At the flag'),
         });
       }

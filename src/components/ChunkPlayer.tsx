@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import type { Chunk, FlaggedQuestion, Topic } from '../lib/types';
+import type { Chunk, FlaggedQuestion, Progress, Topic } from '../lib/types';
+import type { CompleteChunkOptions } from '../lib/progress';
+import { practiceQuestions } from '../lib/sampling';
 import { chunkConcepts, gradeConcepts, relevantKeyPoints, keyPointsForConcepts } from '../lib/grading';
 import { shuffleChoices, seededShuffle } from '../lib/shuffle';
 import { Diagram, type DiagramKind } from './Diagram';
@@ -50,9 +52,38 @@ export function recallFlag(
   };
 }
 
+/**
+ * Completion honesty: a chunk finished after a miss, repeated failed
+ * attempts, or a teach-back move-on still completes (never a lockout),
+ * and the exact question is flagged for review tomorrow through the
+ * existing come-back flag, which also marks the topic shaky. Guarded
+ * by isFlagged so an already-flagged question is never toggled off.
+ * Returns false when no flag handlers were supplied, in which case
+ * there is no shaky record (every current call site passes flags).
+ */
+export function flagForReview(
+  flags: FlagHandlers | undefined,
+  snapshot: Omit<FlaggedQuestion, 'id' | 'flaggedOn' | 'due'>,
+): boolean {
+  if (!flags || flags.isFlagged(snapshot.topicId, snapshot.question)) return false;
+  flags.onToggle(snapshot);
+  return true;
+}
+
+/** Feedback for the built-in concept check. The tag is rendered separately. */
+export function builtInCheckFeedback(matched: string[], passed: boolean): string {
+  if (passed) {
+    return `You used ${matched.join(', ').toLowerCase()} in your own words. That is the idea, not just the vocabulary.`;
+  }
+  if (matched.length > 0) {
+    return `You have part of it (${matched.join(', ').toLowerCase()}). Compare with the key points below, then hide them and retry from memory.`;
+  }
+  return 'Compare your answer with the key points below, then hide them and retry from memory.';
+}
+
 export interface ChunkOutcome {
   /** Called when the learner has genuinely finished the chunk. */
-  onComplete: () => void;
+  onComplete: (options?: CompleteChunkOptions) => void;
   onWrongAnswer: (question: string, chosen: string, correct: string, explanation: string) => void;
   onRightAnswer: () => void;
   /** First voice-graded card in a set: counts as Speak in today's quest. */
@@ -88,7 +119,7 @@ export function FreeTextCheck({
   prompt: string;
   concepts: string[];
   keyPoints: string[];
-  onPass: () => void;
+  onPass: (options?: CompleteChunkOptions) => void;
   passLabel?: string;
   flags?: FlagHandlers;
   flagSource?: FlaggedQuestion['source'];
@@ -116,14 +147,7 @@ export function FreeTextCheck({
     });
     setGrade(aiGrade);
     if (!aiGrade) {
-      // Honest fallback: AI unreachable, built-in concept check decides.
-      setFeedback(
-        concept.passed
-          ? `The AI tutor could not be reached, so this is the built-in check: you used ${concept.matched.join(', ').toLowerCase()} in your own words. That is the idea, not just the vocabulary.`
-          : concept.matched.length > 0
-            ? `The AI tutor could not be reached, so this is the built-in check: you have part of it (${concept.matched.join(', ').toLowerCase()}). Compare with the key points below, then hide them and retry from memory.`
-            : 'The AI tutor could not be reached, so this is the built-in check. Compare your answer with the key points below, then hide them and retry from memory. That second attempt is where the learning happens.',
-      );
+      setFeedback(builtInCheckFeedback(concept.matched, concept.passed));
     }
     setPhase('revealed');
   }
@@ -160,6 +184,7 @@ export function FreeTextCheck({
             <GradeFeedback grade={grade} />
           ) : (
             <>
+              <p className="hint">Built-in check</p>
               <p className="lesson-text">{feedback}</p>
               <h4>Key points to compare against</h4>
               <ul>
@@ -170,10 +195,11 @@ export function FreeTextCheck({
             </>
           )}
           {passed ? (
-            <button className="primary" onClick={onPass}>
+            <button className="primary" onClick={() => onPass()}>
               {passLabel}
             </button>
           ) : (
+            <>
             <div className="button-row">
               <button
                 className="primary"
@@ -184,14 +210,25 @@ export function FreeTextCheck({
                   setAnswer('');
                 }}
               >
-                Hide feedback and retry
+                Retry
               </button>
               {attempts >= 2 && (
-                <button className="secondary" onClick={onPass}>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    onPass({ outcome: 'marked-complete', failures: attempts });
+                    flagForReview(
+                      flags,
+                      recallFlag(topic, prompt, keyPoints.join(' '), flagSource),
+                    );
+                  }}
+                >
                   Mark complete
                 </button>
               )}
             </div>
+            {attempts >= 2 && <p className="hint">Review tomorrow.</p>}
+            </>
           )}
         </div>
       )}
@@ -354,6 +391,10 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
 
   function moveOn() {
     if (!piece) return;
+    flagForReview(
+      flags,
+      recallFlag(topic, piece.question, pieceKeyPoints.join(' '), 'teachback'),
+    );
     const coveredNext = new Set(covered);
     piece.concepts.forEach((concept) => coveredNext.add(concept));
     setCovered(coveredNext);
@@ -387,7 +428,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                 <p className="lesson-text">{result.answer}</p>
                 {result.fix && <p className="hint">Sharpen: {result.fix}</p>}
                 {result.status === 'moved-on' && (
-                  <p className="hint">Moved on after two tries. It will come back in review.</p>
+                  <p className="hint">Review tomorrow.</p>
                 )}
               </>
             )}
@@ -413,7 +454,14 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
             }
           />
         )}
-        <button className="primary" onClick={outcome.onComplete}>
+        <button
+          className="primary"
+          onClick={() =>
+            outcome.onComplete(
+              sorted.some((r) => r.status === 'moved-on') ? { outcome: 'moved-on' } : undefined,
+            )
+          }
+        >
           Continue
         </button>
       </div>
@@ -458,18 +506,17 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                 : feedback.verdict === 'partly'
                   ? '◐ Partly there'
                   : '↺ Not yet'}
-            </span>{' '}
-            <span className="hint">
-              {feedback.source === 'ai' ? 'graded by your AI tutor' : 'built-in check, AI tutor unreachable'}
             </span>
+            {feedback.source !== 'ai' && <span className="hint"> Built-in check</span>}
           </p>
           <p className="lesson-text">{feedback.brief}</p>
           {feedback.fix && <p className="lesson-text">{feedback.fix}</p>}
           {feedback.passed ? (
             <button className="primary" onClick={() => advance(covered, results)}>
-              {nextIndex === -1 ? 'See the pieces together' : 'Next question'}
+              {nextIndex === -1 ? 'See summary' : 'Next question'}
             </button>
           ) : (
+            <>
             <div className="button-row">
               <button
                 className="primary"
@@ -479,7 +526,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                   setAnswer('');
                 }}
               >
-                Hide feedback and retry
+                Retry
               </button>
               {attempts >= 2 && (
                 <button className="secondary" onClick={moveOn}>
@@ -487,6 +534,8 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                 </button>
               )}
             </div>
+            {attempts >= 2 && <p className="hint">Review tomorrow.</p>}
+            </>
           )}
         </div>
       ) : null}
@@ -548,7 +597,7 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
         <p className="hint">Guess first. Never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
         <button className="primary" disabled={guess.trim().length < 2} onClick={showLesson}>
-          Show me the lesson
+          Show lesson
         </button>
         <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} prompt={chunk.predict} learnerAnswer={guess} context={chunk.body ?? undefined} />
       </div>
@@ -653,7 +702,7 @@ function Flashcards({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOut
           flags
             ? {
                 flagged: flags.isCardFlagged(topic.id, card.front),
-                flaggedLabel: 'Still learning · back tomorrow',
+                flaggedLabel: 'Still learning · review tomorrow',
                 onToggle: () => flags.onToggleCard(topic, card),
               }
             : undefined
@@ -775,6 +824,7 @@ function MultipleChoice({
   outcome,
   flag,
   topicTitle,
+  reviewOnWrong = false,
 }: {
   question: string;
   choices: string[];
@@ -785,6 +835,8 @@ function MultipleChoice({
   /** Bookmark state for this question; shown before and after answering. */
   flag?: { flagged: boolean; onToggle: () => void };
   topicTitle?: string;
+  /** A wrong pick completes anyway and returns in review tomorrow. */
+  reviewOnWrong?: boolean;
 }) {
   const shuffled = useMemo(
     () => shuffleChoices(choices, answer, `${question}-${choices.join('|')}`),
@@ -820,6 +872,7 @@ function MultipleChoice({
             {correct ? 'Right. ' : 'Not quite. '}
             <InlineCodeText text={explanation} />
           </p>
+          {reviewOnWrong && !correct && <p className="hint">Review tomorrow.</p>}
           <button className="primary" onClick={() => onDone(correct)}>
             Continue
           </button>
@@ -841,29 +894,26 @@ function MultipleChoice({
   );
 }
 
-function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers }) {
-  // The bank is deep (350+ across topics); a practice chunk deals five,
-  // rotating by day so revisits meet new questions instead of repeats.
-  const [queue, setQueue] = useState<number[]>(() =>
-    seededShuffle(
-      topic.questions.map((_, i) => i),
-      `practice-${topic.id}-${new Date().toISOString().slice(0, 10)}`,
-    ).slice(0, 5),
-  );
+function Practice({ topic, outcome, flags, progress }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers; progress?: Progress }) {
+  // Deal five unseen-first questions; only the dealt ids are recorded
+  // as seen, so the rest of the bank stays unseen for simulation.
+  const [items] = useState(() => practiceQuestions(topic, progress, progress?.topics[topic.id]?.timesReviewed ?? 0));
+  const [queue, setQueue] = useState<number[]>(() => items.map((_, i) => i));
   const [pos, setPos] = useState(0);
   const [requeued, setRequeued] = useState<Set<number>>(new Set());
-  const question = topic.questions[queue[pos]];
+  const item = items[queue[pos]];
+  const question = item?.question;
   if (!question) {
     return (
       <div>
         <p className="lesson-text">No practice questions for this topic yet.</p>
-        <button className="primary" onClick={outcome.onComplete}>Mark complete</button>
+        <button className="primary" onClick={() => outcome.onComplete()}>Mark complete</button>
       </div>
     );
   }
   return (
     <div>
-      <p className="hint">Question {pos + 1} of {queue.length}{requeued.size ? ' · misses return until answered correctly' : ''}</p>
+      <p className="hint">Question {pos + 1} of {queue.length}</p>
       <MultipleChoice
         key={`${queue[pos]}-${pos}`}
         topicTitle={topic.title}
@@ -890,8 +940,6 @@ function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutco
             : undefined
         }
         onDone={(correct) => {
-          // Missed questions are re-queued at the end; the chunk turns
-          // green only after every question has been answered correctly.
           let nextQueue = queue;
           if (!correct && !requeued.has(queue[pos])) {
             nextQueue = [...queue, queue[pos]];
@@ -901,7 +949,8 @@ function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutco
             nextQueue = [...queue, queue[pos]];
             setQueue(nextQueue);
           }
-          if (pos + 1 >= nextQueue.length) outcome.onComplete();
+          if (pos + 1 >= nextQueue.length)
+            outcome.onComplete({ seenQuestionIds: items.map((i) => i.questionId) });
           else setPos(pos + 1);
         }}
       />
@@ -915,18 +964,20 @@ export function ChunkPlayer({
   alreadyDone,
   outcome,
   flags,
+  progress,
 }: {
   topic: Topic;
   chunk: Chunk;
   alreadyDone: boolean;
   outcome: ChunkOutcome;
   flags?: FlagHandlers;
+  progress?: Progress;
 }) {
   const concepts = useMemo(() => chunkConcepts(topic, chunk, 5), [topic, chunk]);
   return (
     <div>
       {alreadyDone && (
-        <p className="hint banner">✓ Already green. Rereading is free.</p>
+        <p className="hint banner">✓ Already green.</p>
       )}
       {chunk.kind === 'learn' && <LearnChunk topic={topic} chunk={chunk} outcome={outcome} flags={flags} />}
       {chunk.kind === 'flashcards' && <Flashcards topic={topic} outcome={outcome} flags={flags} />}
@@ -941,6 +992,7 @@ export function ChunkPlayer({
             answer={topic.spot.correctIndex}
             explanation={topic.spot.explanation}
             outcome={outcome}
+            reviewOnWrong
             flag={
               flags
                 ? {
@@ -958,11 +1010,24 @@ export function ChunkPlayer({
                   }
                 : undefined
             }
-            onDone={() => outcome.onComplete()}
+            onDone={(correct) => {
+              outcome.onComplete();
+              if (!correct) {
+                flagForReview(flags, {
+                  topicId: topic.id,
+                  topicTitle: topic.title,
+                  question: 'Which statement is wrong?',
+                  choices: topic.spot.options,
+                  correct: topic.spot.options[topic.spot.correctIndex],
+                  explanation: topic.spot.explanation,
+                  source: 'spot',
+                });
+              }
+            }}
           />
         </div>
       )}
-      {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} flags={flags} />}
+      {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} flags={flags} progress={progress} />}
       {chunk.kind === 'teachback' && (
         <TeachBackCheck topic={topic} chunk={chunk} outcome={outcome} flags={flags} />
       )}

@@ -47,7 +47,7 @@ describe('ask and flag everywhere', () => {
     expect(app).toContain("'two-minute'");
     // Still-learning count is visible, never silently dropped.
     expect(app).toContain('still learning');
-    expect(app).toContain('Still learning cards');
+    expect(app).toContain('Still learning');
   });
 
   it('mock feedback, boss, fake student, and glossary carry the tools', () => {

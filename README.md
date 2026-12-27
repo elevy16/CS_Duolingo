@@ -19,7 +19,7 @@ actually open every day.
   ask that the MFT does not name.
 - **483 chunks.** Every topic is a circle split into segments: short lesson
   chunks, a matching game, flashcards (264 cards), spot-the-mistake,
-  practice questions (385 in the bank, ETS-style trace, diagram, and grouped-fragment questions included, choices shuffled per attempt so position and length do not leak answers; a practice chunk deals five at a time, rotating by day), a teach-back, and an interview
+  practice questions (433 in the bank, ETS-style trace, diagram, and grouped-fragment questions included, choices shuffled per attempt so position and length do not leak answers; a practice chunk deals five at a time, rotating by day), a teach-back, and an interview
   challenge. Code in a question never hides inside the English: trace
   questions show a prompt, a monospace code block with real line breaks
   and indentation, then the question on its own line, and inline code
@@ -88,23 +88,26 @@ actually open every day.
   Systems earlier, and adds ETS test craft: the pseudocode dialect,
   grouped stems, pacing, and never leaving a blank. Every topic and
   chunk is notated Interview only, MFT only, or Both with a visible
-  chip on both paths and on topic pages. Chunks finished on either
+  chip on both paths and once at the top of its topic page. Chunks finished on either
   path are green on both, because paths only order topics over a
   single progress store keyed by topic and chunk id. Dates are always
-  the learner's own: set an MFT date and an interview date in Your
-  plan, and each path shows its own countdown.
+  the learner's own: set an MFT date and an interview date in Plan,
+  and each path shows its own countdown.
 - **Home is the path, bottom nav for the rest.** Home opens on the
   winding trail itself, quest and Continue as a header over it, the
-  current topic under a pin. A bottom nav (Path, Plan, Practice, More)
-  replaces the old hamburger list: Practice and More open a compact
-  icon grid with count badges for mock interview, boss level, the
-  timed simulation, review deck, coding patterns, teach-a-fake-student,
-  flagged and retest queues, the MFT Curriculum coverage map (ETS
-  categories heaviest first, chips and progress bars, no explaining
-  paragraphs), two-minute versions, glossary, error patterns, and
-  export/import. Screens explain themselves visually; where a number
-  matters it is a chip or a bar, not a paragraph.
-- **Connection chunks and honest decay.** At the end of each level,
+  current topic under a pin, and a dotted S-curve connector through
+  the node centers (green only behind banked topics). A bottom nav
+  (Path, Plan, Practice, More) stays on browse surfaces (Path, Plan,
+  topic, reference pages) with the current surface active, and hides
+  during focused sessions. Practice groups its tiles by intent (Due
+  now: deck, flagged, retest; Perform: mock, coding, teach; Test
+  yourself: mixed, boss, simulation) with stable slots disabled at
+  zero; More groups Reference tiles (MFT map, two-minute versions,
+  glossary, error patterns) over Your data and App list rows
+  (export/import, updates, version). Screens explain themselves
+  visually; where a number matters it is a chip or a bar, not a
+  paragraph. One naming set everywhere: Path, Plan, Stage.
+- **Connection chunks and honest decay.** At the end of each stage,
   connection nodes combine two topics in one question that needs both
   (hash map plus Big O, recursion plus stacks, and so on), because
   interviews and the MFT ask on the seam between topics. Green
@@ -113,19 +116,21 @@ actually open every day.
   re-lights them.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in
-  Your plan). A calm countdown sits in the dashboard, and "Your plan" in the
+  Plan). A calm countdown sits in the dashboard, and Plan in the
   bottom nav shows the plan under one short goal line as a vertical saga
   map: a few history days sit behind today as green checks with the
   chunks actually done, then chunky round nodes wind down the page,
   one node per planned day, each sized by that day's chunks with the
   count inside, so light days are cool pebbles and heavy days are
   warm glowing boulders. Today pulses under a pin with a Today
-  bubble, and a slim left-aligned date label heads each stretch with
-  its dates and daily count, deliberately unlike the level headers
-  on the topic path. Side flag notations project
-  cumulative planned chunks against each level's remaining work, so
-  the map says where a level finishes, where you will be by the
-  interview, and whether every level is done at the finish flag.
+  bubble (the pin, not a green fill; green means done), and a slim
+  left-aligned date label heads each stretch with its dates and
+  daily count, deliberately unlike the stage headers on the topic
+  path. Side flag notations project cumulative planned chunks
+  against each stage's remaining work, so the map says where a stage
+  finishes, where you will be by the interview, and whether every
+  stage is done at the finish flag. The pace math itself lives in
+  one collapsed "How the math works" section, stated once.
   Briefcase, finish-flag, and
   trophy landmarks are the biggest nodes, with tiny date pills; a
   coffee marks where a heavy stretch begins and a moon where the
@@ -137,14 +142,14 @@ actually open every day.
   screen keeps it slim: one journey strip, pin today, a dotted
   road to a briefcase labeled with days to the interview, then a
   dotted road to a trophy labeled with days to the MFT. The strip
-  opens Your plan, and a short plan shows a tappable gap warning
-  that leads straight to the fix. The three home actions are one
+  opens Plan; pace details live there, not as a warning on home.
+  The three home actions are one
   word each: Review, Mixed, Mock.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then
   stretch normally.
-- **Personalize the plan with AI, optionally.** In Your plan you can
+- **Personalize the plan with AI, optionally.** In Plan you can
   describe your real schedule by typing or talking ("lighter until my
   final next week, heavier before my interview, stay
   heavy before the MFT") and the AI proposes dated phases with chunks

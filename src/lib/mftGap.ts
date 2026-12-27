@@ -79,8 +79,7 @@ export function mftGapAdvice(input: MftGapInput): MftGapAdvice {
       kind: 'behind-holes',
       holes: behindHoles,
       message:
-        `Worth a revisit behind you on the path: ${names}${more}. ` +
-        'These are topics you have already passed with chunks unfinished or flagged shaky, so closing them is quick coverage.',
+        `Review: ${names}${more}.`
     };
   }
 
@@ -92,14 +91,14 @@ export function mftGapAdvice(input: MftGapInput): MftGapAdvice {
         category: gap.category,
         triage,
         message: triage
-          ? `Final-week triage: ${gap.category} (${gap.weight}) is your least covered heavy category, at ${gap.chunksDone} of ${gap.chunksTotal} chunks. Time there earns the most points now.`
-          : `Biggest gap worth closing: ${gap.category} (${gap.weight}), at ${gap.chunksDone} of ${gap.chunksTotal} chunks. With most of the path done, this heavy category lags your overall coverage the most.`,
+          ? `Review focus: ${gap.category} (${gap.weight}), at ${gap.chunksDone} of ${gap.chunksTotal} chunks.`
+          : `Review focus: ${gap.category} (${gap.weight}), at ${gap.chunksDone} of ${gap.chunksTotal} chunks.`
       };
     }
     return {
       kind: 'neutral',
       message:
-        'Coverage across the heavy categories is fairly even for where you are. Reviews, boss levels, and a timed simulation are the best use of the remaining time.',
+        'Coverage is fairly even. Reviews and a timed simulation fit the remaining time.'
     };
   }
 
@@ -113,7 +112,6 @@ export function mftGapAdvice(input: MftGapInput): MftGapAdvice {
   return {
     kind: 'neutral',
     message:
-      `${where}Keep learning in path order; the heaviest categories ahead are ${heavyAhead}. ` +
-      'This map becomes a gap checklist in the final week, when triage by test weight actually helps.',
+      `${where}Keep learning in path order. Heaviest categories ahead: ${heavyAhead}.`
   };
 }

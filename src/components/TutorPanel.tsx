@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { askTutor, isTutorConfigured, type TutorRequest, type TutorResponse } from '../lib/tutor';
+import { askTutor, type TutorRequest, type TutorResponse } from '../lib/tutor';
 import { AskTutor } from './AskTutor';
 
 /**
@@ -74,7 +74,7 @@ export function TutorPanel({
     return (
       <div>
         <button className="link-button" onClick={() => setOpen(true)}>
-          Tutor help: hint or feedback
+          Tutor help
         </button>
         {askPill}
       </div>
@@ -83,14 +83,6 @@ export function TutorPanel({
 
   return (
     <div className="tutor-panel">
-      <p className="hint">
-        Hint ladder, always: a small hint first, a bigger hint second, and the
-        full explanation only after you have genuinely tried. The struggle is
-        where the retention happens.
-        {isTutorConfigured()
-          ? ' Your answer is sent to the tutor only when you tap a button here.'
-          : ' No AI tutor is connected yet, so these buttons give built-in guidance and say so honestly.'}
-      </p>
       <div className="tutor-actions">
         <button
           className="secondary"
@@ -112,7 +104,7 @@ export function TutorPanel({
           title={!hasAttempt ? 'Try an answer first, then the full explanation unlocks' : undefined}
           onClick={() => { setHintLevel(3); void run({ mode: 'hint', hintLevel: 3 }); }}
         >
-          Full explanation{!hasAttempt ? ' (try first)' : ''}
+          Full explanation
         </button>
         <button
           className="secondary"
@@ -120,21 +112,19 @@ export function TutorPanel({
           title={!hasAttempt ? 'Write or say an answer first so feedback can be specific' : undefined}
           onClick={() => void run({ mode: 'feedback' })}
         >
-          Feedback on my answer
+          Feedback
         </button>
         <button
           className="secondary"
           disabled={busy}
           onClick={() => void run({ mode: 'explain-differently' })}
         >
-          Explain it differently
+          Explain differently
         </button>
       </div>
       {response && (
         <div className="tutor-answer" aria-live="polite">
-          <p className="tutor-source">
-            {response.source === 'ai' ? 'AI tutor' : 'Built-in guidance · AI tutor not connected'}
-          </p>
+          {response.source !== 'ai' && <p className="tutor-source">Built-in check</p>}
           {response.answer.split(/\n\n+/).map((para, i) => (
             <p key={i} className="lesson-text">{para}</p>
           ))}

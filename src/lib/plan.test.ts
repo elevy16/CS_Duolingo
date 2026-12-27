@@ -123,8 +123,8 @@ describe('plan analytics pacing math', () => {
     const p = setStudyChunks(setMftDate(emptyProgress(), '2027-02-28'), 15);
     const plan = planAnalytics(p, topics, '2026-12-24');
     expect(plan.projection.bufferDays!).toBeGreaterThanOrEqual(3);
-    expect(plan.framing).toContain('buffer');
-    expect(plan.framing).toContain('super prepared');
+    expect(plan.framing).toContain('days spare for review');
+    expect(plan.framing.split('. ').length).toBe(1);
   });
 
   it('no date still shows honest chunk projections', () => {

@@ -41,7 +41,7 @@ describe('stage-aware MFT gap advice', () => {
     expect(advice.message).not.toContain('Biggest gap');
     expect(advice.message).toContain('path order');
     expect(advice.message).toContain('Programming');
-    expect(advice.message).toContain('final week');
+    expect(advice.message).not.toContain('final week');
   });
 
   it('mid-path following order still gets no gap advice', () => {
@@ -68,7 +68,7 @@ describe('stage-aware MFT gap advice', () => {
     });
     expect(advice.kind).toBe('behind-holes');
     expect(advice.message).toContain('Recursion');
-    expect(advice.message).toContain('behind you');
+    expect(advice.message).toContain('Review:');
   });
 
   it('final-week triage names the least covered heavy category', () => {
@@ -84,7 +84,7 @@ describe('stage-aware MFT gap advice', () => {
       expect(advice.category).toBe('Systems');
       expect(advice.triage).toBe(true);
     }
-    expect(advice.message).toContain('triage');
+    expect(advice.message).toContain('Review focus:');
   });
 
   it('most of path done earns biggest-gap advice relative to coverage', () => {
@@ -96,7 +96,7 @@ describe('stage-aware MFT gap advice', () => {
       daysLeft: 20,
     });
     expect(advice.kind).toBe('gap');
-    expect(advice.message).toContain('Biggest gap worth closing: Systems');
+    expect(advice.message).toContain('Review focus: Systems');
   });
 
   it('even coverage late gets no invented gap', () => {

@@ -50,7 +50,7 @@ describe('plan trail', () => {
     const trail = buildPlanTrail({ ...base, plannedChunks: 300 });
     expect(trail.gapChunks).toBe(93);
     const gap = trail.segments.find((s) => s.kind === 'gap');
-    expect(gap?.label).toContain('93 chunks short');
+    expect(gap?.label).toContain('93 chunks to add');
     // Buffer days stay buffer; the gap sits before the finish flag.
     expect(trail.segments.some((s) => s.kind === 'buffer')).toBe(true);
     expect(trail.gapShare).toBeCloseTo(93 / 393);
@@ -75,7 +75,7 @@ describe('plan trail scaling (screenshot regression)', () => {
     expect(pace.label).toBe('Default pace');
     expect(pace.widthPct).toBeGreaterThan(75);
     const gap = trail.segments.find((seg) => seg.kind === 'gap');
-    expect(gap?.label).toBe('Gap: 380 chunks short');
+    expect(gap?.label).toBe('380 chunks to add');
     const finish = trail.milestones.find((m) => m.key === 'finish-by');
     const mft = trail.milestones.find((m) => m.key === 'mft');
     expect(finish?.label).toBe('Finish by');
@@ -188,7 +188,7 @@ describe('vertical saga map', () => {
     const trail = buildPlanTrail({ ...base, plannedChunks: 300 });
     const saga = buildSagaLayout(trail, base.today);
     const gapBanner = saga.banners.find((b) => b.kind === 'gap');
-    expect(gapBanner?.label).toContain('93 chunks short');
+    expect(gapBanner?.label).toContain('93 chunks to add');
     const gapNodes = saga.nodes.filter((n) => n.kind === 'gap');
     expect(gapNodes.length).toBe(trail.gapStones);
     const finish = saga.nodes.find((n) => n.milestones.includes('finish-by'))!;
@@ -259,7 +259,7 @@ describe('saga level markers', () => {
       .toBe(saga.levelMarkers.length);
   });
 
-  it('a short plan honestly says how far it gets and the shortfall', () => {
+  it('a short plan honestly says how far it gets and what remains', () => {
     const trail = buildPlanTrail({
       ...base,
       phases: phases.map((p) => ({ ...p, chunksPerDay: p.chunksPerDay === 35 ? 20 : p.chunksPerDay })),
@@ -269,7 +269,7 @@ describe('saga level markers', () => {
     const saga = buildSagaLayout(trail, '2026-12-26', levels);
     const finish = saga.levelMarkers.find((m) => m.kind === 'finish');
     expect(finish?.text).toContain('At the flag: into Level 5');
-    expect(finish?.text).toContain('188 short');
+    expect(finish?.text).toContain('188 chunks to add');
     const interview = saga.levelMarkers.find((m) => m.kind === 'interview');
     expect(interview?.text).toContain('By interview: into Level 3');
   });

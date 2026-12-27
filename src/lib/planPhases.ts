@@ -329,8 +329,8 @@ function cleanAdjustedExplanation(
     .join(' ')
     .trim();
   const mathSentence = math.coversRemaining
-    ? `Daily counts were recalculated so the phases total ${math.totalChunks} chunks by the finish-by date, covering all ${math.remainingChunks} remaining chunks with ${math.bufferDays} buffer days spare.`
-    : `Daily counts were recalculated as far as the stated limits allow, totaling ${math.totalChunks} of ${math.remainingChunks} remaining chunks by the finish-by date.`;
+    ? `This plan totals ${math.totalChunks} chunks and covers all ${math.remainingChunks} remaining chunks by the finish date, with ${math.bufferDays} days spare.`
+    : `This plan totals ${math.totalChunks} of ${math.remainingChunks} remaining chunks by the finish date.`;
   return [kept, mathSentence].filter(Boolean).join(' ').slice(0, 900);
 }
 
@@ -342,7 +342,7 @@ function cleanAdjustedExplanation(
  * fills gaps, keeps an interview/event day light, and raises the
  * non-light daily counts until the phase total covers every
  * remaining chunk. Light and rest days keep their written counts
- * whenever the heavy days can carry the shortfall.
+ * whenever the heavy days can cover the rest.
  */
 export function adjustPlanProposal(
   proposal: PlanProposal,
@@ -483,7 +483,7 @@ export function adjustPlanProposal(
  * This is the same deterministic math as a new AI proposal, applied
  * to the learner's existing phases: shape, labels, focus, and dates
  * are preserved, light days keep their count while heavy days can
- * carry the shortfall, and an interview/event day stays light.
+ * cover the rest, and an interview/event day stays light.
  * Nothing here applies the result; callers preview it first.
  */
 export function fixAppliedPlan(
@@ -495,8 +495,8 @@ export function fixAppliedPlan(
     { ...input, finishAll: true, note: undefined },
   );
   const intro = fixed.math?.coversRemaining
-    ? 'Same shape, recalculated to finish everything. Light days stay light and the interview day stays light; the heavy days carry the gap. Check the math, then apply.'
-    : 'Same shape, recalculated as far as the daily limit allows. Check the math before applying.';
+    ? 'Same shape, updated to finish everything. Light days stay light.'
+    : 'Same shape, updated as far as the daily limit allows.';
   return {
     ...fixed,
     explanation: [intro, fixed.explanation].filter(Boolean).join(' '),
@@ -539,7 +539,7 @@ export interface QuestLearnTarget {
   plannedToday: number;
   /** Total planned chunks from today through the finish-by horizon. */
   plannedChunks: number;
-  /** Extra chunks added today to spread a shortfall over heavy days. */
+  /** Extra chunks added today, spread over heavy days. */
   catchUpToday: number;
   /** Heavy days from today through the horizon, for spreading. */
   heavyDays: number;
@@ -547,18 +547,16 @@ export interface QuestLearnTarget {
 
 export interface PlanBank {
   start: string;
-  /** Actual minus planned chunks before today: positive is slack. */
+  /** Actual minus planned chunks before today. */
   bankBeforeToday: number;
   /** Actual minus planned chunks through today. */
   bankAfterToday: number;
 }
 
 /**
- * Slack bank: how far ahead or behind the written plan the learner
- * is, in chunks. Extra chunks bank slack; missed chunks leave a
- * shortfall. The bank never lowers tomorrow's planned target: slack
- * pulls the projected finish earlier and eases the heavy stretch as
- * a whole, while a shortfall spreads over future heavy days.
+ * Plan balance in chunks: actual minus planned. Extra chunks pull
+ * the projected finish earlier without lowering tomorrow's target;
+ * chunks still to cover spread over future heavy days.
  */
 export function planBank(input: {
   phases?: PlanPhase[];
@@ -594,10 +592,9 @@ export function planBank(input: {
 
 /**
  * Today's Learn target: the planned phase count, kept as written.
- * Extra chunks do not lower it and a shortfall does not spike a light
- * day. Only a heavy day absorbs catch-up, spread evenly over the
- * heavy days left, so behind-ness is paid down where the plan is
- * already intense instead of tomorrow morning.
+ * Extra chunks do not lower it, and a light day never spikes. Only
+ * a heavy day takes on extra chunks, spread evenly over the heavy
+ * days left.
  */
 export function questLearnTarget(input: {
   remainingChunks: number;
@@ -730,7 +727,7 @@ export function bufferLabel(buffer: number | null): string {
   if (buffer === null) return 'Set a date to see your review buffer';
   if (buffer >= 0) return `${buffer} day${buffer === 1 ? '' : 's'} spare for review`;
   const short = Math.abs(buffer);
-  return `${short} day${short === 1 ? '' : 's'} short of finishing`;
+  return `finish ${short} day${short === 1 ? '' : 's'} past the test date`;
 }
 
 export interface FinishPace {

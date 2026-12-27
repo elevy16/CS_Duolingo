@@ -5,23 +5,24 @@ import {
   planBank,
   projectPhases,
   questLearnTarget,
-  REVIEW_QUEST_CAP,
   type FinishPace,
 } from './planPhases';
-import { addDays, dueFlaggedQuestions, dueReviews, todayISO } from './progress';
+import {
+  addDays,
+  dueFlaggedQuestions,
+  dueReviews,
+  reviewCapFor,
+  todayISO,
+} from './progress';
 
 /**
  * The daily quest: one main bar, not three obligations.
  *
  * Learn asks the planned phase count, kept as written: a light phase
  * asks little, an intense heavy phase asks a lot. No plan asks the
- * chosen default pace. Review appears only when something is due
- * (spaced reviews plus flagged questions, capped at 3).
- *
- * Extra chunks bank slack: tomorrow's target stays as planned, the
- * projected finish pulls earlier, and the heavy stretch has that
- * many fewer chunks to cover. A shortfall spreads over future heavy
- * days instead of spiking tomorrow. paceLine is one short line.
+ * chosen default pace. Review appears only when something is due.
+ * Extra chunks pull the projected finish earlier without lowering
+ * tomorrow's target. paceLine is one short line.
  */
 
 export interface QuestPart {
@@ -98,8 +99,8 @@ export function questStatus(
   }
 
   // Today's target is the planned phase count. Only a heavy day
-  // absorbs catch-up from a shortfall banked before today, spread
-  // over the heavy days left; slack never lowers the target.
+  // takes on extra chunks from earlier days, spread over the heavy
+  // days left; extra chunks never lower the target.
   const appliedPhases =
     !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [];
   const bank = planBank({
@@ -143,8 +144,8 @@ export function questStatus(
       paceState = 'plan';
       paceLine = pace.heavyRequiredPerDay !== null
         && pace.heavyRequiredPerDay > pace.requiredPerDay
-        ? `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; ~${pace.requiredPerDay}/day if every day were equal, so heavy days need ~${pace.heavyRequiredPerDay}/day keeping light days light.`
-        : `Plan schedules ${pace.plannedChunks} chunks by ${shortDate(pace.finishBy)}; finishing all averages about ${pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`;
+        ? `Finishing everything by ${shortDate(pace.finishBy)} averages about ${pace.requiredPerDay} chunks a day, with heavy days at about ${pace.heavyRequiredPerDay}.`
+        : `Finishing everything by ${shortDate(pace.finishBy)} averages about ${pace.requiredPerDay} chunks a day.`;
     }
   }
 
@@ -159,7 +160,9 @@ export function questStatus(
   // What was due at the start of the work: items already reviewed today
   // plus what is still due, capped. Reviewing shrinks the due list, so
   // the target must not shrink out from under the learner mid-quest.
-  const reviewTarget = restDay ? 0 : Math.min(dueCount + reviewDone, REVIEW_QUEST_CAP);
+  const reviewTarget = restDay
+    ? 0
+    : Math.min(dueCount + reviewDone, reviewCapFor(progress, today, dueCount + reviewDone));
 
 
   const learn: QuestPart = {
@@ -175,7 +178,7 @@ export function questStatus(
     label: 'Review',
     done: reviewDone,
     target: reviewTarget,
-    detail: dueCount > reviewTarget ? 'due and flagged, capped' : 'due and flagged',
+    detail: 'due and flagged',
     complete: reviewDone >= reviewTarget,
   };
   // Review only shows when something is (or was, earlier today) due.
@@ -216,33 +219,30 @@ export interface QuestCompletionSummary {
   remainingChunks: number;
   overallGreen: number;
   totalChunks: number;
-  /** Slack banked against the plan through today (0 when behind). */
+  /** Chunks ahead of the written plan through today. Internal count. */
   slackBanked: number;
-  /** Chunks behind the written plan through today (0 when ahead). */
+  /** Chunks still to cover against the written plan. Internal count. */
   shortfall: number;
   tomorrow: string;
-  /** Tomorrow's planned Learn target; slack never lowers it. */
+  /** Tomorrow's planned Learn target; extra chunks never lower it. */
   tomorrowTarget: number;
   tomorrowRestDay: boolean;
-  /** Heavy days ahead that a shortfall spreads over. */
+  /** Heavy days ahead. */
   heavyDaysAhead: number;
-  /** Catch-up added to each future heavy day when behind. */
+  /** Extra chunks added to each future heavy day. */
   catchUpPerHeavyDay: number;
   /** Projected finish at planned pace, and without today's extra. */
   projectedFinish: string;
   projectedFinishWithoutExtra: string;
-  /** Short popup line: slack, finish, tomorrow. */
+  /** Short popup line: today and tomorrow counts only. */
   recalcLine: string;
-  /** Short plan-page line explaining the same recalculation. */
+  /** Short plan-page line: tomorrow count and finish date only. */
   planLine: string;
 }
 
 /**
- * What finishing (and any extra) bought. Tomorrow's target stays as
- * planned: extra chunks bank slack, pull the projected finish
- * earlier, and leave that many fewer chunks in the heavy stretch,
- * with more covered before any interview date. A shortfall spreads
- * over future heavy days, a little each, never a tomorrow spike.
+ * What finishing bought, in counts. Tomorrow's target stays as
+ * planned, and extra chunks pull the projected finish earlier.
  */
 export function questCompletionSummary(
   progress: Progress,
@@ -300,45 +300,20 @@ export function questCompletionSummary(
         ).finishDate;
   const projectedFinish = finishFor(remainingChunks);
   const projectedFinishWithoutExtra = finishFor(remainingChunks + extraChunks);
-  const finishMoved = projectedFinish < projectedFinishWithoutExtra;
 
-  let recalcLine: string;
-  if (remainingChunks === 0) {
-    recalcLine = 'Every chunk is done. Tomorrow is reviews only.';
-  } else if (slackBanked > 0) {
-    recalcLine =
-      `${slackBanked} chunk${slackBanked === 1 ? '' : 's'} banked as slack. ` +
-      (tomorrowRestDay
-        ? 'Tomorrow is a rest day, as planned. '
-        : `Tomorrow still asks ${tomorrowTarget}, as planned. `) +
-      (finishMoved
-        ? `Projected finish moves to ${shortDate(projectedFinish)} instead of ${shortDate(projectedFinishWithoutExtra)}, with ${slackBanked} fewer chunks in the heavy stretch.`
-        : `Projected finish stays ${shortDate(projectedFinish)}, with ${slackBanked} fewer chunks to cover in the heavy stretch.`);
-  } else if (shortfall > 0 && heavyDaysAhead > 0) {
-    recalcLine =
-      `${shortfall} chunk${shortfall === 1 ? '' : 's'} carry forward. ` +
-      (tomorrowRestDay
-        ? 'Tomorrow is a rest day, as planned. '
-        : `Tomorrow asks ${tomorrowTarget}, as planned. `) +
-      `Heavy days absorb them (+${catchUpPerHeavyDay} each), not a tomorrow spike.`;
-  } else if (shortfall > 0) {
-    recalcLine =
-      `${shortfall} chunk${shortfall === 1 ? '' : 's'} carry forward. ` +
-      `Tomorrow asks ${tomorrowTarget}, as planned; extra chunks add slack.`;
-  } else {
-    recalcLine =
-      `Right on plan. Tomorrow asks ${tomorrowTarget}, as planned. ` +
-      'Extra chunks bank slack and pull the finish earlier.';
-  }
+  const recalcLine =
+    remainingChunks === 0
+      ? 'Every chunk is done.'
+      : tomorrowRestDay
+        ? `${status.chunksToday} chunks today. Tomorrow is a rest day.`
+        : `${status.chunksToday} chunks today. Tomorrow: ${tomorrowTarget} chunks.`;
 
   const planLine =
     remainingChunks === 0
-      ? 'Every chunk is done; reviews and simulations from here.'
-      : slackBanked > 0
-        ? `Slack bank: ${slackBanked} chunks. Tomorrow asks ${tomorrowTarget} as planned; the bank pulls the projected finish to ${shortDate(projectedFinish)} and eases the heavy stretch.`
-        : shortfall > 0 && heavyDaysAhead > 0
-          ? `${shortfall} chunks carry forward. Tomorrow asks ${tomorrowTarget} as planned; heavy days absorb them (+${catchUpPerHeavyDay} each).`
-          : `Tomorrow asks ${tomorrowTarget} as planned. Extra chunks bank slack and pull the finish earlier; carry-forward chunks spread over heavy days.`;
+      ? 'Every chunk is done.'
+      : tomorrowRestDay
+        ? `Tomorrow is a rest day. Finish by ${shortDate(projectedFinish)}.`
+        : `Tomorrow: ${tomorrowTarget} chunks. Finish by ${shortDate(projectedFinish)}.`;
 
   return {
     chunksToday: status.chunksToday,

@@ -1,6 +1,5 @@
 import type { PlanPhase, Progress, Topic } from './types';
 import {
-  bufferLabel,
   DEFAULT_CHUNKS_PER_DAY,
   finishPace,
   type FinishPace,
@@ -173,38 +172,36 @@ export function planAnalytics(
       }
     : defaultProjection;
   const buffer = projection.bufferDays;
-  const heavyNote = pace?.heavyRequiredPerDay !== null
+  const heavyClause = pace?.heavyRequiredPerDay !== null
     && pace?.heavyRequiredPerDay !== undefined
     && pace.heavyRequiredPerDay > pace.requiredPerDay
-    ? ` That ${pace.requiredPerDay} is the flat average if every day were equal; keeping light and interview days light, heavy days need about ${pace.heavyRequiredPerDay} chunks a day.`
+    ? `, with heavy days at about ${pace.heavyRequiredPerDay}`
     : '';
 
+  // One sentence. The numbers beside it carry the detail.
   let framing: string;
   if (personalized && remainingChunks > 0 && daysLeft !== null && daysLeft > 0 && buffer !== null) {
     if (pace?.onPace) {
-      framing = `Your phases work. They plan ${pace.plannedChunks} chunks by ${formatMftDate(pace.finishBy)}, covering the ${remainingChunks} chunks left and keeping ${pace.bufferDays} days spare before your MFT. At those daily chunk counts you finish around ${formatMftDate(projection.finishDate)}, with ${bufferLabel(buffer).toLowerCase()}. Today is ${todayTarget.label.toLowerCase()} at ${todayChunks} chunks a day, and today's quest asks ${todayTarget.questLearnTarget} new chunks.`;
+      framing = `Today: ${todayTarget.questLearnTarget} chunks. Finish everything by ${formatMftDate(pace.finishBy)}, with ${pace.bufferDays} days spare.`;
     } else if (buffer >= 0) {
-      framing = `Your phases finish every chunk by the MFT, around ${formatMftDate(projection.finishDate)}, but not with the full buffer. Finishing by ${formatMftDate(pace!.finishBy)} keeps ${pace!.bufferDays} days spare and needs about ${pace!.requiredPerDay} new chunks a day on average.${heavyNote} Your phases plan ${pace!.plannedChunks} of the ${remainingChunks} chunks left by then. Today is ${todayTarget.label.toLowerCase()} at ${todayChunks} chunks a day, and today's quest asks ${todayTarget.questLearnTarget} new chunks.`;
+      framing = `Today: ${todayTarget.questLearnTarget} chunks. Finishing everything by ${formatMftDate(pace!.finishBy)} averages about ${pace!.requiredPerDay} chunks a day${heavyClause}.`;
     } else {
-      framing = `Straight with you: these phases do not finish every chunk with buffer to spare. The goal stays finishing everything by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare, which needs about ${pace!.requiredPerDay} new chunks a day on average.${heavyNote} Your phases plan ${pace!.plannedChunks} of the ${remainingChunks} chunks left by then, and at those counts the projected finish is ${formatMftDate(projection.finishDate)}. Adding chunks to a heavy phase is how the math closes. Today's quest asks ${todayTarget.questLearnTarget} new chunks, as planned; a shortfall spreads over heavy days.`;
+      framing = `These phases do not finish every chunk by ${formatMftDate(pace!.finishBy)}; the goal stays finishing everything, at about ${pace!.requiredPerDay} chunks a day${heavyClause}.`;
     }
   } else if (remainingChunks === 0) {
-    framing =
-      'Every chunk is done. What is left is reviews, boss levels, and a timed simulation or two, which is exactly how you walk in feeling prepared.';
+    framing = 'Every chunk is done.';
   } else if (daysLeft === null) {
-    framing = `${remainingChunks} chunks remain. At ${effort} chunks a day that is ${projection.daysToFinish} study days, finishing around ${formatMftDate(projection.finishDate)}. Add your MFT date and this page will show whether that leaves a review buffer before the test.`;
+    framing = `${remainingChunks} chunks remain, finishing around ${formatMftDate(projection.finishDate)} at ${effort} chunks a day.`;
   } else if (daysLeft < 0) {
-    framing =
-      'Your MFT date has passed, so the remaining chunks are interview prep now, at whatever daily chunk count you choose. The projections below still show how fast each pace clears them.';
+    framing = 'Your MFT date has passed; the remaining chunks are interview prep at your chosen pace.';
   } else if (daysLeft === 0) {
-    framing =
-      'Today is the day. No new material: a light review if it settles you, then go show what you know.';
+    framing = 'Today is the day. Light review only.';
   } else if (pace?.onPace) {
-    framing = `Here is the honest math, and it works. At ${effort} chunks a day you finish every remaining chunk around ${formatMftDate(projection.finishDate)}, keeping ${pace.bufferDays} days spare before your MFT for reviews, boss levels, and timed simulations. That buffer is what feeling super prepared is made of.`;
+    framing = `At ${effort} chunks a day, finish everything by ${formatMftDate(pace.finishBy)}, with ${pace.bufferDays} days spare for review.`;
   } else if (buffer !== null && buffer >= 0) {
-    framing = `At ${effort} chunks a day you finish around ${formatMftDate(projection.finishDate)}, before your MFT but without the full ${pace!.bufferDays}-day buffer. Finishing by ${formatMftDate(pace!.finishBy)} needs about ${pace!.requiredPerDay} chunks a day on average. A higher daily chunk count below shows exactly what it buys you.`;
+    framing = `At ${effort} chunks a day you finish ${formatMftDate(projection.finishDate)}; finishing everything by ${formatMftDate(pace!.finishBy)} averages about ${pace!.requiredPerDay} chunks a day${heavyClause}.`;
   } else {
-    framing = `Straight with you: finishing every chunk by ${formatMftDate(pace!.finishBy)}, keeping ${pace!.bufferDays} days spare before your MFT, needs about ${pace!.requiredPerDay} new chunks a day on average. At ${effort} chunks a day the projected finish is ${formatMftDate(projection.finishDate)}. The goal does not shrink; the daily chunk count is the lever. Today's quest asks ${todayTarget.questLearnTarget} new chunks; extra chunks bank slack and pull the finish earlier.`;
+    framing = `Finishing everything by ${formatMftDate(pace!.finishBy)}, with ${pace!.bufferDays} days spare, averages about ${pace!.requiredPerDay} chunks a day${heavyClause}; at ${effort} chunks a day the finish is ${formatMftDate(projection.finishDate)}.`;
   }
 
   return {

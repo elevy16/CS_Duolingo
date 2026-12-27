@@ -133,7 +133,11 @@ describe('learn chunk teaching format', () => {
         expect(markers.length, `${topic.id}:${chunk.id}`).toBe(0);
       }
     }
-    expect(diagrams).toBe(11);
+    // 11 original diagrams plus the interview-pattern set (binary
+    // search, boundary, prefix sums, intervals, top-K heap, grid
+    // islands, two pointers, sliding window, bit operations, and
+    // BFS/DFS reused for graph traversal patterns).
+    expect(diagrams).toBe(21);
   });
 
   it('does not teach O(1) before the hash speed chunk', () => {

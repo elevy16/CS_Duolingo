@@ -3,6 +3,12 @@ import { codingPatterns, type CodingPattern } from '../data/coding';
 import { mockSpins, type MockSpin } from '../data/mockSpins';
 import { patternById, patternForQuestion, type ErrorPattern } from '../data/patterns';
 import { seededShuffle, shuffleChoices } from './shuffle';
+import {
+  orderEasyToHard,
+  rotatingWindow,
+  sampledQuestionId,
+  takeTopicQuestions,
+} from './sampling';
 import { todayISO } from './progress';
 
 /** A topic counts as learned once its teach-back is passed (banked). */
@@ -20,6 +26,8 @@ export interface BossItem {
   topic: Topic;
   question: Question;
   patternId: string;
+  /** Stable id to record as seen once shown (recordBoss accepts ids). */
+  questionId: string;
 }
 
 /**
@@ -40,9 +48,13 @@ export function bossLockReason(p: Progress, topics: Topic[]): string | null {
 }
 
 /**
- * Twenty mixed questions drawn round-robin from banked topics only, so no
- * single topic fills the set, shuffled with no topic labels shown. The
- * seed changes per attempt day and completion count, so repeats vary.
+ * Twenty mixed questions from banked topics only, so no single topic
+ * fills the set. When more topics are banked than the set holds,
+ * attempts rotate through them, so every banked topic appears over
+ * successive attempts instead of the first twenty every time. Inside
+ * a topic, questions rotate through the whole bank, unseen first.
+ * Record the returned questionIds as seen on finish (recordBoss
+ * accepts them); the attempt count rotates the set either way.
  */
 export function bossQuestions(
   p: Progress,
@@ -51,33 +63,53 @@ export function bossQuestions(
   count = BOSS_QUESTION_COUNT,
 ): BossItem[] {
   if (bossLockReason(p, topics)) return [];
-  const learned = learnedTopics(p, topics);
-  const attempt = (p.bossDays ?? []).length;
-  const perTopic = learned.map((topic) =>
-    seededShuffle(topic.questions, `boss-${today}-${attempt}-${topic.id}`).map(
-      (q) => ({ topic, q }),
-    ),
-  );
-  const picked: { topic: Topic; q: Question }[] = [];
-  for (let round = 0; picked.length < count; round += 1) {
-    let dealt = false;
-    for (const queue of perTopic) {
-      if (picked.length >= count) break;
-      if (round < queue.length) {
-        picked.push(queue[round]);
-        dealt = true;
+  const learned = learnedTopics(p, topics).filter((t) => t.questions.length > 0);
+  const attempt = p.bossAttempts ?? (p.bossDays ?? []).length;
+  const selected =
+    learned.length > count
+      ? rotatingWindow(learned, count, attempt, 'boss-topic-order')
+      : learned;
+  // Spread the set across selected topics round-robin, starting at a
+  // rotating topic so the extra question does not always land on the
+  // same one, and respecting each topic's bank size.
+  const start = selected.length > 0 ? attempt % selected.length : 0;
+  const rotated = [...selected.slice(start), ...selected.slice(0, start)];
+  const quotas = new Map<string, number>(selected.map((t) => [t.id, 0]));
+  let dealt = 0;
+  while (dealt < count) {
+    let progressed = false;
+    for (const topic of rotated) {
+      if (dealt >= count) break;
+      if ((quotas.get(topic.id) ?? 0) < topic.questions.length) {
+        quotas.set(topic.id, (quotas.get(topic.id) ?? 0) + 1);
+        dealt += 1;
+        progressed = true;
       }
     }
-    if (!dealt) break;
+    if (!progressed) break;
   }
-  return seededShuffle(picked, `boss-order-${today}-${attempt}`).map(({ topic, q }) => {
-    const shuffled = shuffleChoices(q.choices, q.answer, `boss-${today}-${attempt}-${q.q}`);
-    return {
+  const picked = selected.flatMap((topic) =>
+    takeTopicQuestions(topic, quotas.get(topic.id) ?? 0, attempt, p).map((q) => ({
       topic,
-      question: { ...q, choices: shuffled.choices, answer: shuffled.answer },
-      patternId: patternForQuestion(topic.id, q.q),
-    };
-  });
+      q,
+    })),
+  );
+  const items = seededShuffle(picked, `boss-order-${today}-${attempt}`).map(
+    ({ topic, q }) => {
+      const shuffled = shuffleChoices(
+        q.choices,
+        q.answer,
+        `boss-${today}-${attempt}-${q.q}`,
+      );
+      return {
+        topic,
+        question: { ...q, choices: shuffled.choices, answer: shuffled.answer },
+        patternId: patternForQuestion(topic.id, q.q),
+        questionId: sampledQuestionId(topic.id, q.q),
+      };
+    },
+  );
+  return orderEasyToHard(items);
 }
 
 /* ---------------- Mock interview ---------------- */

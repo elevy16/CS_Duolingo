@@ -1,22 +1,25 @@
 import { ETS_ORDER, topicTags, type EtsCategory } from '../data/tags';
 import type { Progress, Question, Topic } from './types';
 import { seededShuffle } from './shuffle';
+import { orderEasyToHard, sampledQuestionId } from './sampling';
 
 /**
  * The MFT simulation, shaped like the test: 66 questions weighted by
  * ETS category (Programming heaviest, then Systems, Algorithms,
  * Discrete, then the three light categories), drawn only from MFT
  * material, and preferring questions the learner has not seen. Seen
- * means recorded in progress.seenQuestionIds, missed before, flagged
- * come-back, or from a topic whose practice chunk is already done.
- * Repeats only fill a category when its unseen pool runs dry, so a
- * simulation score never quietly inflates readiness.
+ * means that exact question was shown before: recorded in
+ * progress.seenQuestionIds, missed before, or flagged come-back.
+ * Finishing a practice chunk does not mark the topic bank seen,
+ * because practice deals only a few of its questions. Repeats only
+ * fill a category when its unseen pool runs dry, so a simulation
+ * score never quietly inflates readiness.
  */
 
 export const SIMULATION_QUESTIONS = 66;
 
 export function questionId(topicId: string, question: string): string {
-  return `${topicId}::${question}`;
+  return sampledQuestionId(topicId, question);
 }
 
 /** Per-category question counts for a 66-question test, largest remainder. */
@@ -48,17 +51,17 @@ export interface SimulationItem {
   seenBefore: boolean;
 }
 
-export function seenQuestionIds(progress: Progress, topics: Topic[]): Set<string> {
+/**
+ * Exact questions already shown. The topics argument is kept for
+ * call-site compatibility; topic-level completion no longer implies
+ * every question in the topic was seen.
+ */
+export function seenQuestionIds(progress: Progress, _topics?: Topic[]): Set<string> {
   const seen = new Set(progress.seenQuestionIds ?? []);
+  for (const id of Object.keys(progress.questionSeenCounts ?? {})) seen.add(id);
   for (const error of progress.errors) seen.add(questionId(error.topicId, error.question));
   for (const flagged of progress.flaggedQuestions ?? []) {
     seen.add(questionId(flagged.topicId, flagged.question));
-  }
-  // A finished practice chunk means its questions were on screen.
-  for (const topic of topics) {
-    if (progress.topics[topic.id]?.chunksDone['practice']) {
-      for (const q of topic.questions) seen.add(questionId(topic.id, q.q));
-    }
   }
   return seen;
 }
@@ -104,5 +107,5 @@ export function buildSimulation(
     );
     picked.push(...fill.slice(0, total - picked.length));
   }
-  return seededShuffle(picked.slice(0, total), `${seed}-order`);
+  return orderEasyToHard(seededShuffle(picked.slice(0, total), `${seed}-order`));
 }

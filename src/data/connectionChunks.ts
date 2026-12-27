@@ -100,8 +100,11 @@ export const allConnectionChunks: ConnectionChunk[] = [
       'How does the answer change if you search the list only once?',
   },
   {
+    // Recursion moved into Core Structures when path order was fixed
+    // to respect prerequisites, so this chunk now sits at Level 1.
+    // The id keeps its original name because saved progress keys on it.
     id: 'connect-l2-recursion-stacks',
-    levelLabel: 'Level 2',
+    levelLabel: 'Level 1',
     topicIds: ['recursion', 'stacks-queues'],
     title: 'Recursion is a stack you do not see',
     prompt:
@@ -346,6 +349,121 @@ export const allConnectionChunks: ConnectionChunk[] = [
     followUp:
       'Why is encrypting passwords, rather than hashing them, the wrong design?',
   },
+  {
+    id: 'connect-l2-sorting-intervals',
+    levelLabel: 'Level 2',
+    topicIds: ['sorting', 'intervals'],
+    title: 'Sorting is what makes intervals easy',
+    prompt:
+      'Why does sorting intervals by start time turn merging them into a single sweep, and what does the total cost become?',
+    concepts: [
+      'sorting by start time makes overlaps neighbors',
+      'each interval only checks the last kept block',
+      'overlap means next start before current end',
+      'merging keeps earlier start and later end',
+      'sorting dominates at O(n log n)',
+    ],
+    modelAnswer:
+      'Sorting intervals by start time lines them up so that any interval that could overlap the current block is the very next one to examine. The sweep keeps one open block and compares each new interval only against it, merging when the next start falls before the current end and closing the block otherwise. Merging keeps the earlier start and the later end, so the block always covers everything absorbed into it. The sweep itself is O(n), so the O(n log n) sort dominates the total cost.',
+    followUp:
+      'How does the same sort-then-sweep idea count how many meeting rooms a schedule needs?',
+  },
+  {
+    id: 'connect-l4-bit-basics-data-representation',
+    levelLabel: 'Level 4',
+    topicIds: ['bit-basics', 'data-representation'],
+    title: 'Masks meet two\'s complement',
+    prompt:
+      'How do masks and shifts interact with two\'s complement representation, so that checking a sign or clearing a flag is just one bit operation?',
+    concepts: [
+      'mask isolates one bit with AND',
+      'sign bit is the most significant bit',
+      'negative numbers flip bits and add one',
+      'arithmetic right shift copies the sign bit',
+      'flags pack many yes-or-no facts into one integer',
+    ],
+    modelAnswer:
+      'A mask has a single bit set, so ANDing a value with the mask isolates that bit, ORing sets it, and ANDing with the inverted mask clears it. In two\'s complement the most significant bit is the sign bit, so testing the sign of a number is just masking that one position. Negatives are stored by flipping every bit and adding one, which is why one adder handles both addition and subtraction. An arithmetic right shift copies the sign bit into the vacated positions, preserving the sign while dividing by two, and together these moves let one integer carry a whole set of permission flags.',
+    followUp:
+      'Why does shifting a negative number right with a logical shift give a huge positive value instead?',
+  },
+  {
+    id: 'connect-l5-concurrency-operating-systems',
+    levelLabel: 'Level 5',
+    topicIds: ['concurrency-and-scheduling', 'operating-systems'],
+    title: 'Scheduling, locks, and deadlock',
+    prompt:
+      'How do the operating system\'s scheduler and a program\'s locks interact, so that a locking bug can freeze processes the scheduler is otherwise ready to run?',
+    concepts: [
+      'scheduler shares the CPU among ready processes',
+      'blocked processes wait instead of running',
+      'locks protect shared data with mutual exclusion',
+      'deadlock is circular waiting on held locks',
+      'consistent lock ordering prevents the cycle',
+    ],
+    modelAnswer:
+      'The scheduler shares the CPU among processes that are ready to run, giving each a time slice before switching to the next. A process that tries to take a held lock is not ready, so it blocks and waits while the scheduler runs other work. Locks provide mutual exclusion over shared data, but if two processes each hold one lock and wait for the other\'s, the waiting forms a cycle and neither can ever become ready again, which is deadlock. Acquiring locks in one fixed global order everywhere prevents that cycle from forming.',
+    followUp:
+      'Why can a high-priority process waiting on a lock held by a low-priority process still be delayed by unrelated medium-priority work?',
+  },
+  {
+    id: 'connect-mft-logic-sets-digital-logic',
+    levelLabel: 'MFT',
+    topicIds: ['logic-sets', 'digital-logic'],
+    title: 'Truth tables become circuits',
+    prompt:
+      'How does a propositional logic truth table turn directly into a digital circuit, and how do Boolean laws shrink that circuit?',
+    concepts: [
+      'truth table lists every input combination',
+      'AND OR and NOT gates mirror the connectives',
+      'each row of the table is one input pattern',
+      'De Morgan and absorption simplify expressions',
+      'fewer gates means a smaller cheaper circuit',
+    ],
+    modelAnswer:
+      'A truth table lists the output for every combination of inputs, and each logical connective has a matching gate, with AND, OR, and NOT gates computing exactly what the connectives mean. Wiring gates to mirror a logical expression therefore builds a circuit whose behavior is the truth table, one row per input pattern. Boolean algebra laws such as De Morgan\'s laws and absorption rewrite the expression into an equivalent shorter one. Every term removed is gates the circuit no longer needs, so the simplified circuit is smaller, cheaper, and faster.',
+    followUp:
+      'Why can any truth table at all be built from just NAND gates?',
+  },
+  {
+    id: 'connect-mft-discrete-math-big-o',
+    levelLabel: 'MFT',
+    topicIds: ['discrete-math', 'big-o'],
+    title: 'Counting work with summations',
+    prompt:
+      'How does a summation from discrete math turn into a Big O bound, as in adding up the work of nested loops?',
+    concepts: [
+      'summation adds the work of each iteration',
+      'arithmetic series sums to about n squared over two',
+      'Big O keeps the fastest-growing term',
+      'constant factors and lower terms are dropped',
+      'geometric series is dominated by its last term',
+    ],
+    modelAnswer:
+      'Counting an algorithm\'s work often produces a summation, one term for the cost of each iteration. A loop whose inner work grows by one each time sums 1 plus 2 up to n, and the arithmetic series formula makes that about n squared over two. Big O keeps only the fastest-growing term and drops constant factors, so the bound is O(n squared). A geometric series behaves differently, since each term doubles the last and the final term dominates the sum, which is why halving loops come out logarithmic.',
+    followUp:
+      'Why does a loop that halves its input each time sum to O(n) total work instead of O(n log n)?',
+  },
+  {
+    id: 'connect-mft-logic-sets-relations',
+    levelLabel: 'MFT',
+    topicIds: ['logic-sets', 'relations-and-proofs'],
+    title: 'Relations are sets of pairs',
+    prompt:
+      'How is a relation built out of sets, and how do reflexive, symmetric, and transitive turn one kind of relation into a partition?',
+    concepts: [
+      'relation is a set of ordered pairs',
+      'Cartesian product holds every possible pair',
+      'reflexive symmetric and transitive define equivalence',
+      'equivalence classes partition the set',
+      'classes are disjoint and cover everything',
+    ],
+    modelAnswer:
+      'A relation on a set is itself a set, namely a set of ordered pairs drawn from the Cartesian product of the set with itself. The relation holds between two elements exactly when their pair is in that set, which makes properties like reflexivity and symmetry statements about which pairs are present. A relation that is reflexive, symmetric, and transitive is an equivalence relation. Such a relation partitions the set into equivalence classes that are disjoint and cover every element, grouping together exactly the elements related to each other.',
+    followUp:
+      'Why does dropping transitivity break the partition, even if the relation stays reflexive and symmetric?',
+  },
+
 ];
 
 /** The connection chunks that belong to one level, in authored order. */

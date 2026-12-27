@@ -13,7 +13,7 @@ describe('curriculum data', () => {
     expect(units).toHaveLength(6);
     expect(topics).toHaveLength(52);
     expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(483);
-    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(385);
+    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(433);
     expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(264);
     for (const topic of topics) {
       expect(topic.chunks.length).toBeGreaterThanOrEqual(9);
@@ -29,8 +29,12 @@ describe('home screen', () => {
     expect(html).toContain('Today&#x27;s quest');
     expect(html).toContain('Hash Maps &amp; Sets');
     for (const stage of PATH_STAGES.mft) expect(html).toContain(stage.title);
-    // Fresh learner: nothing banked, no green claimed.
-    expect(html.replace(/<!-- -->/g, '')).toContain('0/52 banked');
+    // Fresh learner: nothing banked, no green claimed, and no
+    // below-the-path Review or Progress sections duplicating the sheets.
+    expect(html.replace(/<!-- -->/g, '')).not.toContain('>banked<');
+    expect(html).not.toContain('review-section');
+    expect(html).not.toContain('reference-stack');
+    expect(html).not.toContain('How this works');
   });
 });
 
@@ -206,9 +210,9 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('saga-count-badge');
     expect(appSource).toContain('saga-date-pill');
     expect(appSource).not.toContain('Side flags show');
-    expect(appSource).toContain('saga-level-marker');
-    expect(appSource).toContain('levelGroups');
-    expect(styles).toContain('.saga-level-marker');
+    expect(appSource).toContain('saga-stage-marker');
+    expect(appSource).toContain('stageGroups');
+    expect(styles).toContain('.saga-stage-marker');
     expect(styles).toContain('.marker-interview');
     expect(styles).toContain('.marker-finish');
     // Phase labels are slim left-aligned date pills, not level
@@ -253,12 +257,14 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('JourneyStrip');
     expect(appSource).toContain('journey-strip');
     expect(appSource).toContain('journey-dots');
-    expect(appSource).toContain('Tap to fix');
+    // No guilt chip on home: the strip itself is the neutral Plan link.
+    expect(appSource).not.toContain('Tap to fix');
+    expect(appSource).not.toContain('chunks short');
     expect(appSource).not.toContain('countdown-chip');
     expect(appSource).not.toContain('zoomTrailStones');
     expect(styles).toContain('.journey-strip');
     expect(styles).toContain('.journey-dots');
-    expect(styles).toContain('.journey-gap');
+    expect(styles).not.toContain('.journey-gap');
     expect(styles).toContain('.saga-link.broken');
     // Action row always has three even one-word buttons.
     expect(appSource).toContain('<span className="button-main">Review</span>');
@@ -273,7 +279,7 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('current && !currentVisible');
     expect(appSource).toContain('IntersectionObserver');
     expect(appSource).not.toContain('quest-pace pace-');
-    expect(appSource).toContain('Shakiest first, up to three.');
+    expect(appSource).not.toContain('Shakiest first');
     expect(styles).toMatch(/\.dashboard-chip \.button-main,\s*\.dashboard-chip \.button-sub \{\s*white-space: normal; overflow: visible;/);
     expect(appSource).toContain('proposalEditing');
     expect(appSource).toContain('Total by');
@@ -324,7 +330,7 @@ describe('round 3: banners, deck entry, continue button', () => {
 
   it('continue button has no em dash and dashboard stays clean', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toContain('Continue Programming Basics');
+    expect(html).toMatch(/Continue [A-Z]/);
     expect(html).toContain('continue-sub');
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
@@ -373,8 +379,11 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
     expect(html).toContain('MFT only');
     expect(html).toContain('Cover the whole ETS test, in the order and weight it is tested.');
     expect(html).not.toContain('Chips mark every topic');
-    expect(html).toContain('Export progress');
-    expect(html).toContain('Import progress');
+    // Export/Import live in the More sheet as data rows, not on home.
+    expect(html).not.toContain('Export progress');
+    const appSource2 = Object.values(import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }))[0] as string;
+    expect(appSource2).toContain('Save a progress file');
+    expect(appSource2).toContain('Replace from a file');
     expect(html).toContain('Streak freezes');
   });
 });
@@ -448,11 +457,111 @@ describe('MFT date setup and countdown', () => {
     const appSource = Object.values(
       import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
     )[0] as string;
-    expect(appSource).toContain('Fix my plan to finish everything');
+    expect(appSource).toContain('>\n              Fix my plan\n');
+    expect(appSource).not.toContain('Fix my plan to finish everything');
     expect(appSource).toContain('fixAppliedPlan(plan.phases');
-    expect(appSource).toContain('see\n              the recalculated math before anything applies');
-    expect(appSource).toContain('if every day were equal; keeping light days light, heavy days need');
+    expect(appSource).toContain('see\n              the new math before anything applies');
+    expect(appSource).toContain('if every day were equal${plan.pace.heavyRequiredPerDay');
     expect(appSource).not.toContain('chunks short · needs ~${plan.pace.requiredPerDay}/day`');
     expect(styles).toContain('.plan-fix-button');
+  });
+});
+
+describe('audit dec26: path, nav, grouping, copy', () => {
+  const appSource = Object.values(
+    import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
+  )[0] as string;
+
+  it('home path connector is a measured S-curve, not a straight line', () => {
+    expect(styles).not.toContain('.path::before');
+    expect(appSource).toContain('PathTrail');
+    expect(appSource).toContain('data-trail-anchor');
+    expect(appSource).toContain('path-connector');
+    // Same dotted language as the plan saga, green only behind done nodes.
+    expect(styles).toMatch(/\.path-link \{[^}]*stroke-dasharray: 0\.1 11;/);
+    expect(styles).toContain('.path-link.done');
+    // Anchors on topic discs, connection badges, and checkpoint badges.
+    expect(appSource.match(/data-trail-anchor/g)?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('jump pill, update banner, sheet, and nav stack without overlap', () => {
+    // Nav at the bottom, jump pill above it, update banner above that.
+    expect(styles).toMatch(/\.jump-pill \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\); z-index: 52;/);
+    expect(styles).toMatch(/\.update-banner \{[^}]*bottom: calc\(152px \+ env\(safe-area-inset-bottom\)\); z-index: 56;/);
+    expect(styles).toMatch(/\.bottom-nav \{[^}]*z-index: 55;/);
+    expect(styles).toMatch(/\.nav-sheet \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\); z-index: 54;/);
+    expect(appSource).toContain('!currentVisible && !navSheet && !pendingImport');
+  });
+
+  it('bottom nav persists on browse surfaces, hidden in focused sessions', () => {
+    for (const surface of ["browseChrome('path')", "browseChrome('plan')", "browseChrome('practice')", "browseChrome('more')"]) {
+      expect(appSource).toContain(surface);
+    }
+    // Topic and coding list are browse; chunk/checkpoint/mock/boss/
+    // simulation branches render no chrome.
+    expect(appSource).toContain("nav={browseChrome('practice')}");
+    const sessionBranch = (name: string) => {
+      const start = appSource.indexOf(`view.name === '${name}'`);
+      const end = appSource.indexOf("view.name ===", start + 10);
+      return appSource.slice(start, end === -1 ? undefined : end);
+    };
+    for (const name of ['chunk', 'checkpoint', 'mock', 'boss', 'simulation']) {
+      expect(sessionBranch(name), name).not.toContain('browseChrome');
+    }
+    // Correct active state plumbing.
+    expect(appSource).toContain("aria-current={active === 'path' ? 'page' : undefined}");
+    expect(appSource).toContain("aria-current={active === 'plan' ? 'page' : undefined}");
+  });
+
+  it('practice and more are grouped with stable slots and sublabels', () => {
+    for (const heading of ['Due now', 'Perform', 'Test yourself', 'Reference', 'Your data', 'App']) {
+      expect(appSource).toContain(`>${heading}<`);
+    }
+    // Flagged/Retest/Mixed render disabled at zero instead of vanishing.
+    expect(appSource).toContain("disabled: flaggedCount === 0");
+    expect(appSource).toContain("disabled: openErrors === 0");
+    expect(appSource).toContain('disabled: !mixed');
+    expect(appSource).toContain("'None flagged'");
+    expect(appSource).toContain("'No open errors'");
+    // Sublabels on the opaque tiles; data/app are list rows, not tiles.
+    for (const sub of ['Say it out loud', 'Explain a topic', '66 questions · 2 hours', 'Coverage by category', 'Save a progress file', 'Replace from a file', 'Check for a new version']) {
+      expect(appSource).toContain(sub);
+    }
+    expect(appSource).toContain('nav-row');
+    expect(styles).toContain('.nav-group-heading');
+    // Import is keyboard reachable: a real button, input not display:none.
+    expect(appSource).toContain('importInputRef.current?.click()');
+    expect(styles).not.toMatch(/\.import-input \{ display: none/);
+  });
+
+  it('plan and quest copy carries no machinery or guilt vocabulary', () => {
+    for (const banned of ['slack', 'shortfall', 'absorb', 'carry forward', 'Honest check', 'Confidence check', 'weak spot', 'Gap:', 'chunks short']) {
+      expect(appSource, banned).not.toContain(banned);
+    }
+    expect(appSource).not.toContain('plan.framing');
+    expect(appSource).not.toContain('recalcLine');
+    expect(appSource).not.toContain('planLine');
+    // One pace line, inside the collapsed math.
+    expect(appSource.match(/The pace:/g)).toHaveLength(1);
+    expect(appSource.indexOf('How the math works')).toBeLessThan(appSource.indexOf('The pace:'));
+    // Quest popup is a result, not an algorithm explanation.
+    expect(appSource).toContain("questSummary.chunksToday} chunk");
+  });
+
+  it('one naming set: Path, Plan, Stage; topic page keeps its identity', () => {
+    expect(appSource).not.toContain('← Home');
+    expect(appSource).not.toContain('Your plan');
+    expect(appSource).not.toContain('levelLabel');
+    expect(appSource).toContain('topic-stage-banner');
+    expect(appSource).toContain('findStage');
+    expect(appSource).toContain('CHUNK_KIND_LABELS');
+    for (const label of ["'Teach-back'", "'Spot it'", "'Flashcards'"]) {
+      expect(appSource).toContain(label);
+    }
+    // Audience chip once on the topic page header, not on every chunk row.
+    expect(appSource.match(/chunk-audience/g)).toHaveLength(1);
+    // Plan today node is the pin, not solid green.
+    expect(styles).toMatch(/\.saga-node\.node-today \{[^}]*background: var\(--surface\);/);
+    expect(styles).not.toMatch(/\.saga-node\.node-today \{[^}]*background: #4ade80/);
   });
 });

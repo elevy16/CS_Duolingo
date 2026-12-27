@@ -6,7 +6,10 @@ import type { ReactNode } from 'react';
 export type DiagramKind =
   | 'bst' | 'bfs-dfs' | 'fsm' | 'fetch-decode-execute' | 'linked-list'
   | 'stack-queue' | 'hash-table' | 'recursion-tree' | 'heap'
-  | 'sorting-trace' | 'graph-representations';
+  | 'sorting-trace' | 'graph-representations'
+  | 'binary-search' | 'binary-boundary' | 'prefix-sums' | 'intervals'
+  | 'top-k-heap' | 'grid-islands' | 'two-pointers' | 'sliding-window'
+  | 'bit-operations';
 
 const INK = 'var(--ink)';
 const ACCENT = 'var(--accent)';
@@ -424,6 +427,239 @@ function graphRepresentations() {
   );
 }
 
+/** One row of array cells; `states` marks each cell live, mid, gone, or found. */
+function CellRow({ y, vals, states, x0 = 28, w = 48 }: {
+  y: number; vals: (string | number)[]; states: ('live' | 'mid' | 'gone' | 'found')[];
+  x0?: number; w?: number;
+}) {
+  return (
+    <g>
+      {vals.map((v, i) => {
+        const x = x0 + i * (w + 4);
+        const s = states[i];
+        const fill = s === 'mid' || s === 'found' ? ACCENT : s === 'gone' ? SURFACE : SOFT;
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={w} height={42} rx={8} fill={fill}
+              stroke={s === 'gone' ? MUTED : INK} strokeWidth={2}
+              strokeDasharray={s === 'gone' ? '4 3' : undefined} />
+            <T x={x + w / 2} y={y + 22} size={16} weight={800}
+              fill={s === 'mid' || s === 'found' ? '#fff' : s === 'gone' ? MUTED : INK}>{v}</T>
+            {s === 'gone' && <line x1={x + 6} y1={y + 36} x2={x + w - 6} y2={y + 6} stroke={MUTED} strokeWidth={2} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function binarySearch() {
+  const vals = [1, 3, 5, 7, 9, 11, 13];
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>target 9: check the middle, discard half</T>
+      <CellRow y={36} vals={vals} states={['live', 'live', 'live', 'mid', 'live', 'live', 'live']} />
+      <T x={210} y={96} size={12.5} fill={MUTED}>middle is 7, too small, so 9 can only be on the right</T>
+      <CellRow y={112} vals={vals} states={['gone', 'gone', 'gone', 'gone', 'live', 'mid', 'live']} />
+      <T x={210} y={172} size={12.5} fill={MUTED}>middle is 11, too big, so 9 can only be on the left</T>
+      <CellRow y={188} vals={vals} states={['gone', 'gone', 'gone', 'gone', 'found', 'gone', 'gone']} />
+      <T x={210} y={250} size={12.5} weight={700} fill={ACCENT}>found in 3 checks, and each check halved what was left</T>
+    </g>
+  );
+}
+
+function binaryBoundary() {
+  const vals = ['false', 'false', 'false', 'true', 'true', 'true', 'true', 'true'];
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>a check that flips once, false then true</T>
+      {vals.map((v, i) => {
+        const x = 14 + i * 50;
+        const hot = i === 3;
+        return (
+          <g key={i}>
+            <rect x={x} y={52} width={46} height={44} rx={8}
+              fill={hot ? ACCENT : v === 'true' ? SOFT : SURFACE}
+              stroke={hot ? ACCENT : INK} strokeWidth={2} />
+            <T x={x + 23} y={75} size={12.5} weight={800} fill={hot ? '#fff' : v === 'true' ? INK : MUTED}>{v}</T>
+            <T x={x + 23} y={114} size={11} fill={MUTED} mono>{i}</T>
+          </g>
+        );
+      })}
+      <Arrow x1={164} y1={140} x2={164} y2={102} color={ACCENT} pad={2} />
+      <T x={210} y={158} size={13} weight={700} fill={ACCENT}>the boundary: first true, at index 3</T>
+      <T x={210} y={182} size={12.5} fill={MUTED}>test the middle: a true sends you left, a false sends you right</T>
+    </g>
+  );
+}
+
+function prefixSums() {
+  const nums = [2, 5, 1, 4];
+  const prefix = [0, 2, 7, 8, 12];
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>running totals turn a range sum into one subtraction</T>
+      <T x={66} y={58} size={12.5} weight={700} fill={MUTED}>nums</T>
+      <CellRow y={38} x0={110} w={56} vals={nums} states={['live', 'mid', 'mid', 'live']} />
+      <T x={66} y={122} size={12.5} weight={700} fill={MUTED}>prefix</T>
+      <CellRow y={102} x0={80} w={56} vals={prefix} states={['live', 'found', 'live', 'found', 'live']} />
+      <T x={210} y={172} size={13.5} weight={700} mono>sum of nums[1..2] = prefix[3] - prefix[1] = 8 - 2 = 6</T>
+      <T x={210} y={198} size={12.5} fill={MUTED}>the leading 0 makes ranges starting at index 0 use the same formula</T>
+    </g>
+  );
+}
+
+function intervals() {
+  const x = (hour: number) => 50 + (hour - 8) * 52;
+  const bar = (y: number, from: number, to: number, label: string, hot?: boolean) => (
+    <g>
+      <rect x={x(from)} y={y} width={x(to) - x(from)} height={30} rx={8}
+        fill={hot ? ACCENT : SOFT} stroke={hot ? ACCENT : INK} strokeWidth={2} />
+      <T x={(x(from) + x(to)) / 2} y={y + 16} size={13} weight={800} fill={hot ? '#fff' : INK}>{label}</T>
+    </g>
+  );
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>overlapping intervals merge into one block</T>
+      {bar(38, 9, 11, '9 to 11')}
+      {bar(76, 10, 12, '10 to 12')}
+      {bar(76, 13, 14, '13-14')}
+      <Arrow x1={x(10.5)} y1={114} x2={x(10.5)} y2={136} color={ACCENT} pad={2} />
+      <T x={x(11.4)} y={126} size={12} weight={700} fill={ACCENT} anchor="start">they overlap, so merge</T>
+      {bar(142, 9, 12, '9 to 12', true)}
+      {bar(142, 13, 14, '13-14')}
+      {[8, 9, 10, 11, 12, 13, 14].map((h) => (
+        <T key={h} x={x(h)} y={192} size={11.5} fill={MUTED} mono>{h}</T>
+      ))}
+      <T x={210} y={216} size={12.5} fill={MUTED}>sorted by start, each interval only has to check the last kept block</T>
+    </g>
+  );
+}
+
+function topKHeap() {
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>keep the 3 largest: a min-heap of size 3</T>
+      <T x={105} y={48} size={12.5} weight={700} fill={MUTED}>stream so far: 4, 9, 2, 7, 5</T>
+      <Edge x1={105} y1={104} x2={58} y2={162} /><Edge x1={105} y1={104} x2={152} y2={162} />
+      <Node x={105} y={104} label="5" r={23} fill={ACCENT} stroke={ACCENT} />
+      <T x={105} y={105} size={15} weight={800} fill="#fff">5</T>
+      <Node x={58} y={162} label="7" r={23} />
+      <Node x={152} y={162} label="9" r={23} />
+      <T x={105} y={206} size={12.5} weight={700} fill={ACCENT}>top is 5, the weakest survivor</T>
+      <line x1={222} y1={36} x2={222} y2={216} stroke="var(--border)" strokeWidth={2} />
+      <Box x={252} y={58} w={140} h={46} label="next item: 8" sub="8 beats the top, 5" />
+      <Arrow x1={322} y1={108} x2={322} y2={132} color={ACCENT} pad={2} />
+      <Box x={252} y={138} w={140} h={46} label="evict 5, keep 8" sub="heap now holds 7, 8, 9" fill={SOFT} stroke={ACCENT} />
+      <T x={210} y={238} size={12.5} fill={MUTED}>anything that cannot beat the top is ignored, so memory stays at K</T>
+    </g>
+  );
+}
+
+function gridIslands() {
+  // 1 and 2 are two land islands, 0 is water.
+  const grid = [
+    [1, 1, 0, 2],
+    [1, 0, 0, 2],
+    [0, 0, 2, 2],
+    [0, 0, 0, 0],
+  ];
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>a grid is a graph: cells are nodes, neighbors are edges</T>
+      {grid.map((row, r) => row.map((v, c) => {
+        const x = 118 + c * 48, y = 38 + r * 48;
+        return (
+          <g key={`${r}-${c}`}>
+            <rect x={x} y={y} width={44} height={44} rx={7}
+              fill={v === 1 ? ACCENT : v === 2 ? NAVY : SURFACE}
+              stroke={v === 0 ? MUTED : INK} strokeWidth={1.5} />
+            {v > 0 && <T x={x + 22} y={y + 23} size={14} weight={800} fill="#fff">{v}</T>}
+          </g>
+        );
+      }))}
+      <T x={210} y={248} size={12.5} fill={MUTED}>flood each unvisited land cell once: 2 floods, so 2 islands</T>
+    </g>
+  );
+}
+
+function twoPointers() {
+  const vals = [2, 5, 8, 11, 14];
+  const row = (y: number, left: number, note: string) => (
+    <g>
+      <CellRow y={y} x0={56} w={56} vals={vals}
+        states={vals.map((_, i) => (i === left || i === 4 ? 'mid' : 'live'))} />
+      <T x={56 + left * 60 + 28} y={y - 12} size={13} weight={800} fill={ACCENT}>L</T>
+      <T x={56 + 4 * 60 + 28} y={y - 12} size={13} weight={800} fill={NAVY}>R</T>
+      <T x={210} y={y + 64} size={12.5} fill={MUTED}>{note}</T>
+    </g>
+  );
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>pair sum, target 19: sorted order says which end moves</T>
+      {row(52, 0, '2 + 14 = 16, too small, so L moves right')}
+      {row(152, 1, '5 + 14 = 19, found, and 2 never needed another check')}
+    </g>
+  );
+}
+
+function slidingWindow() {
+  const letters = ['a', 'b', 'c', 'a'];
+  const row = (y: number, from: number, to: number, note: string) => (
+    <g>
+      <CellRow y={y} x0={92} w={56} vals={letters}
+        states={letters.map((_, i) => (i >= from && i <= to ? 'mid' : 'gone'))} />
+      <T x={210} y={y + 64} size={12.5} fill={MUTED}>{note}</T>
+    </g>
+  );
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>longest stretch with no repeats: grow, then shrink</T>
+      {row(40, 0, 2, 'window a b c, and the next a would repeat')}
+      {row(140, 1, 3, 'shrink from the left past the old a, then take the new one')}
+      <T x={210} y={232} size={12.5} weight={700} fill={ACCENT}>both ends only move forward, so the scan is O(n)</T>
+    </g>
+  );
+}
+
+function bitOperations() {
+  const rows: { label: string; bits: string; hot?: boolean }[] = [
+    { label: 'a', bits: '1100' },
+    { label: 'b', bits: '1010' },
+    { label: 'a AND b', bits: '1000', hot: true },
+    { label: 'a OR b', bits: '1110', hot: true },
+    { label: 'a XOR b', bits: '0110', hot: true },
+  ];
+  return (
+    <g>
+      <T x={210} y={18} size={14} weight={800}>bit operations decide each column on its own</T>
+      {rows.map((row, r) => {
+        const y = 36 + r * 44;
+        return (
+          <g key={row.label}>
+            <T x={128} y={y + 19} size={13.5} weight={700} anchor="end" mono
+              fill={row.hot ? ACCENT : MUTED}>{row.label}</T>
+            {row.bits.split('').map((bit, i) => {
+              const x = 142 + i * 44;
+              const on = bit === '1';
+              return (
+                <g key={i}>
+                  <rect x={x} y={y} width={40} height={38} rx={7}
+                    fill={on ? (row.hot ? ACCENT : SOFT) : SURFACE}
+                    stroke={on ? INK : MUTED} strokeWidth={1.5} />
+                  <T x={x + 20} y={y + 20} size={15} weight={800} mono
+                    fill={on && row.hot ? '#fff' : on ? INK : MUTED}>{bit}</T>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+      <T x={210} y={268} size={12.5} fill={MUTED}>AND keeps bits in both, OR keeps bits in either, XOR keeps bits that differ</T>
+    </g>
+  );
+}
+
 /* ---------- registry + component ---------- */
 
 const DIAGRAMS: Record<DiagramKind, {
@@ -494,6 +730,60 @@ const DIAGRAMS: Record<DiagramKind, {
     desc: 'A four-vertex graph shown as an adjacency list naming each vertex\'s neighbors and as a 4 by 4 matrix of ones and zeros.',
     caption: 'An adjacency list stores only the edges that exist, which suits sparse graphs, while an adjacency matrix stores a cell for every pair of vertices, which makes checking one edge instant.',
     height: 300, body: graphRepresentations,
+  },
+  'binary-search': {
+    title: 'Binary search discarding half each time',
+    desc: 'Searching for 9 in 1, 3, 5, 7, 9, 11, 13: the middle 7 is too small so the left half is discarded, then the middle 11 is too big so the right is discarded, leaving 9.',
+    caption: 'Binary search compares the target with the middle of the sorted data and throws away the half that cannot contain it, so the search space halves at every step and a million items need only about twenty checks.',
+    height: 264, body: binarySearch,
+  },
+  'binary-boundary': {
+    title: 'Finding the boundary where a check flips',
+    desc: 'Eight positions labeled false, false, false, then true five times, with an arrow at index 3, the first true.',
+    caption: 'When a check is false up to some point and true ever after, binary search finds the boundary where it flips: a true middle sends the search left and a false middle sends it right, with no sorted array required.',
+    height: 196, body: binaryBoundary,
+  },
+  'prefix-sums': {
+    title: 'Prefix sums answering a range with one subtraction',
+    desc: 'The numbers 2, 5, 1, 4 with running totals 0, 2, 7, 8, 12 below them; the sum of the middle two numbers is 8 minus 2, which is 6.',
+    caption: 'A prefix sum array stores the running total up to each position, starting with a leading zero, so the sum of any range is one subtraction of two totals instead of a fresh scan.',
+    height: 212, body: prefixSums,
+  },
+  'intervals': {
+    title: 'Merging overlapping intervals',
+    desc: 'Meetings from 9 to 11 and 10 to 12 overlap and merge into one block from 9 to 12, while a meeting from 13 to 14 stays separate.',
+    caption: 'Sorted by start time, intervals only need comparing with the last kept block: if the next start falls before the current end they overlap and merge into the earlier start and later end.',
+    height: 230, body: intervals,
+  },
+  'top-k-heap': {
+    title: 'Top K with a bounded min-heap',
+    desc: 'A min-heap of size 3 holding 5, 7, and 9 with 5 on top; the next stream item 8 beats 5, so 5 is evicted and the heap holds 7, 8, and 9.',
+    caption: 'Keeping the K largest items in a min-heap of size K puts the weakest survivor on top, so each new item only has to beat that top to earn a place and memory never grows past K.',
+    height: 252, body: topKHeap,
+  },
+  'grid-islands': {
+    title: 'Islands in a grid as connected components',
+    desc: 'A four by four grid with one island of three land cells at the top left and a second island of four land cells on the right, surrounded by water.',
+    caption: 'A grid is a graph in costume, with cells as nodes and up, down, left, and right neighbors as edges, so each island is a connected component found by flooding unvisited land once.',
+    height: 262, body: gridIslands,
+  },
+  'two-pointers': {
+    title: 'Two pointers finding a pair sum',
+    desc: 'In the sorted list 2, 5, 8, 11, 14 with target 19, the end pointers give 2 plus 14 equals 16, too small, so the left pointer moves right and 5 plus 14 equals 19.',
+    caption: 'With pointers at both ends of sorted data, a sum that is too small moves the left pointer right and a sum that is too big moves the right pointer left, because sorted order proves the discarded value cannot pair with anything.',
+    height: 240, body: twoPointers,
+  },
+  'sliding-window': {
+    title: 'Sliding window shrinking past a repeat',
+    desc: 'The window holds a, b, c and the next letter a repeats, so the left end shrinks past the old a and the window becomes b, c, a.',
+    caption: 'A sliding window grows on the right and shrinks on the left instead of restarting, and because both ends only move forward each element enters and leaves at most once, keeping the scan linear.',
+    height: 246, body: slidingWindow,
+  },
+  'bit-operations': {
+    title: 'AND, OR, and XOR column by column',
+    desc: 'For a equals 1100 and b equals 1010, AND gives 1000, OR gives 1110, and XOR gives 0110.',
+    caption: 'Bitwise AND keeps bits set in both numbers, OR keeps bits set in either, and XOR keeps bits that differ, with every column decided independently in a single constant-time operation.',
+    height: 282, body: bitOperations,
   },
 };
 

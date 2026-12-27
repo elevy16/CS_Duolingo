@@ -109,9 +109,7 @@ export function VoiceFlashcard({
       ) : flipped ? (
         <>
           {fallback && (
-            <p className="hint">
-              The AI tutor could not be reached, so no verdict this time. Grade yourself honestly.
-            </p>
+            <p className="hint">Built-in check · Grade yourself honestly.</p>
           )}
           <div className="button-row">
             {shakyFirst ? (

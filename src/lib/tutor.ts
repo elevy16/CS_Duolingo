@@ -196,7 +196,7 @@ function fallbackResponse(
             'Break your answer into three parts, in this order: what the thing is, how it works step by step, and one concrete example of it. ' +
             'Think back to the story or analogy in the lesson, because the story was chosen to mirror how the real thing behaves, so each part of the story usually maps to one part of your answer. ' +
             'If one part feels blank, that blank is the exact thing to reread in the chunk before you try again, and noticing it is real progress, not failure.',
-          followUp: 'Which of the three parts — what it is, how it works, or an example — feels shakiest?',
+          followUp: 'Which part feels least clear: what it is, how it works, or an example?',
         };
       }
       // Level 3 is the full explanation, and it is earned by attempting first.
@@ -263,8 +263,8 @@ function fallbackResponse(
           (excerpt
             ? `Compare against the lesson material here:\n\n${excerpt}\n\n`
             : 'Compare against the chunk recap to check each point. ') +
-          'Pick the weakest of the three points and rewrite only that part, because fixing one specific gap teaches more than redoing everything.',
-        followUp: 'Which key point — definition, how it works, or example — was weakest in your attempt?',
+          'Pick the least clear of the three points and rewrite only that part, because fixing one specific gap teaches more than redoing everything.',
+        followUp: 'Which key point was least clear in your attempt: definition, how it works, or example?',
       };
     }
 
@@ -290,7 +290,7 @@ function fallbackResponse(
         answer:
           `${opening} ` +
           (question
-            ? `For your question about ${subject} — “${question}” — start by finding the key term inside it and defining that term in one plain sentence, because most confusion hides in one undefined word. `
+            ? `For your question about ${subject}, “${question}”, start by finding the key term inside it and defining that term in one plain sentence, because most confusion hides in one undefined word. `
             : `For ${subject}, start by naming the key term you are unsure about and defining it in one plain sentence, because most confusion hides in one undefined word. `) +
           'Then reread the part of the chunk that introduces that term, including its story or analogy, and try answering your question out loud in two or three sentences. ' +
           'If it still does not click, the hint ladder is there: ask for a small hint first, then a bigger one, and a full explanation after you have attempted it.',

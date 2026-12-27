@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { topics, topicById, units } from './data/curriculum';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { topics, topicById } from './data/curriculum';
 import { audienceLabel, mftCurriculum, PATH_STAGES, topicTags, topicsForPath, type PathMode, type PathStage } from './data/tags';
-import type { Card, Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
+import type { Card, Chunk, ChunkKind, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
 import {
   chunksDoneCount,
   completeChunk,
@@ -14,7 +14,6 @@ import {
   loseHeart,
   gradeDeckSession,
   mixedReviewTopic,
-  mixedReviewTopics,
   recordErrorRetest,
   recordSimulation,
   recordCoding,
@@ -46,7 +45,6 @@ import {
   recordQuestActivity,
   saveProgress,
   streak,
-  weakSpots,
   setMftDate,
   setInterviewDate,
   recordSeenQuestions,
@@ -55,7 +53,11 @@ import {
   setPlanPhases,
   clearPlanPhases,
   recordConnectionChunk,
+  recordCheckpoint,
+  mixedQuestions,
+  type CompleteChunkOptions,
 } from './lib/progress';
+import { checkpointQuestions } from './lib/sampling';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
@@ -112,6 +114,101 @@ type View =
   | { name: 'plan' }
   | { name: 'two-minute' }
   | { name: 'connection'; connectionId: string };
+
+
+/** Human label for a chunk kind, shown on topic-page rows. */
+const CHUNK_KIND_LABELS: Record<ChunkKind, string> = {
+  learn: 'Learn',
+  matching: 'Matching',
+  flashcards: 'Flashcards',
+  spot: 'Spot it',
+  practice: 'Practice',
+  teachback: 'Teach-back',
+  interview: 'Interview',
+};
+
+/**
+ * The stage a topic sits in: the current path first, then the other
+ * path (a topic opened from a reference page may not be on the path
+ * being viewed). One vocabulary everywhere: Path, Plan, Stage.
+ */
+function findStage(
+  mode: PathMode,
+  topicId: string,
+): { stage: PathStage; index: number; mode: PathMode } | null {
+  for (const candidate of [mode, mode === 'mft' ? 'interview' : 'mft'] as PathMode[]) {
+    const index = PATH_STAGES[candidate].findIndex((st) => st.topicIds.includes(topicId));
+    if (index >= 0) return { stage: PATH_STAGES[candidate][index], index, mode: candidate };
+  }
+  return null;
+}
+
+/**
+ * One stage of the home path, with a proper S-curve connector: an SVG
+ * dotted curve through the measured centers of the topic discs and the
+ * connection/checkpoint badges, using the same Bézier smoothing as the
+ * plan saga map. Anchors opt in with data-trail-anchor; a segment
+ * turns green only when the node it leaves is actually done.
+ */
+function PathTrail({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [trail, setTrail] = useState<{
+    width: number;
+    height: number;
+    points: { xPct: number; y: number; done: boolean }[];
+  } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      const points = [...el.querySelectorAll('[data-trail-anchor]')].map((anchor) => {
+        const rect = anchor.getBoundingClientRect();
+        return {
+          xPct: rect.left - box.left + rect.width / 2,
+          y: rect.top - box.top + rect.height / 2,
+          done: anchor.getAttribute('data-trail-done') === 'true',
+        };
+      });
+      const next = { width: box.width, height: box.height, points };
+      setTrail((prev) =>
+        prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
+      );
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return (
+    <div className="path" ref={ref}>
+      {trail && trail.points.length > 1 && (
+        <svg
+          className="path-connector"
+          viewBox={`0 0 ${trail.width} ${trail.height}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {trail.points.slice(1).map((point, i) => (
+            <path
+              key={i}
+              d={trailLinkPath(trail.points, i)}
+              fill="none"
+              className={`path-link${trail.points[i].done ? ' done' : ''}`}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+      )}
+      {children}
+    </div>
+  );
+}
 
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
@@ -259,6 +356,7 @@ export default function App() {
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const [currentVisible, setCurrentVisible] = useState(true);
   const [currentDirection, setCurrentDirection] = useState<JumpDirection>('down');
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => {
@@ -299,7 +397,6 @@ export default function App() {
   useEffect(() => window.scrollTo({ top: 0 }), [view]);
 
   const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
-  const weak = useMemo(() => weakSpots(progress, topics), [progress]);
   const pathTopics = useMemo(() => topicsForPath(topics, pathMode), [pathMode]);
   const current = useMemo(
     () => currentTopic(progress, pathTopics),
@@ -349,17 +446,8 @@ export default function App() {
           {QUEST_DAYS_PER_FREEZE} quest days ({progress.streakFreezes} held)
         </p>
         <p className="quest-popup-line">
-          {questSummary.chunksToday} chunks today
-          {questSummary.extraChunks > 0
-            ? `, ${questSummary.extraChunks} extra`
-            : ''}
-          {' · '}{questSummary.overallGreen} / {questSummary.totalChunks} green overall
-          {progress.interviewDate && progress.interviewDate >= todayISO()
-            ? ', more covered before your interview'
-            : ''}
-          .
+          {questSummary.chunksToday} chunk{questSummary.chunksToday === 1 ? '' : 's'} today ✓
         </p>
-        <p className="quest-popup-line">{questSummary.recalcLine}</p>
         <button
           className="primary quest-popup-button"
           autoFocus
@@ -371,8 +459,6 @@ export default function App() {
     </div>
   ) : null;
   const hearts = heartsToday(progress);
-  const totalSegments = topics.reduce((sum, t) => sum + t.chunks.length, 0);
-  const doneSegments = topics.reduce((sum, t) => sum + chunksDoneCount(progress, t), 0);
   const banked = topics.filter((t) => progress.topics[t.id]?.bankedOn).length;
 
   useEffect(() => {
@@ -412,9 +498,9 @@ export default function App() {
     };
   }, [view, current, pathMode]);
 
-  function finishChunk(topic: Topic, chunk: Chunk) {
+  function finishChunk(topic: Topic, chunk: Chunk, options?: CompleteChunkOptions) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
-    const next = completeChunk(progress, topic, chunk.id);
+    const next = completeChunk(progress, topic, chunk.id, todayISO(), options ?? {});
     const topicComplete =
       !topic.chunks.every((c) => progress.topics[topic.id]?.chunksDone[c.id]) &&
       topic.chunks.every((c) => next.topics[topic.id]?.chunksDone[c.id]);
@@ -431,16 +517,12 @@ export default function App() {
       });
     }
     // No banner for an ordinary chunk: the green row and count already say it.
-    setCelebration(
-      !wasDone && chunk.kind === 'teachback'
-        ? `Topic banked. ${topic.short} joins your spaced-review queue tomorrow.`
-        : '',
-    );
+    setCelebration(!wasDone && chunk.kind === 'teachback' ? 'Topic banked ✓' : '');
     setView({ name: 'topic', topicId: topic.id });
   }
 
   const outcomeFor = (topic: Topic, chunk: Chunk) => ({
-    onComplete: () => finishChunk(topic, chunk),
+    onComplete: (options?: CompleteChunkOptions) => finishChunk(topic, chunk, options),
     onRightAnswer: () => { if (!progress.topics[topic.id]?.chunksDone[chunk.id]) setProgress((p) => ({ ...p, xp: p.xp + 5 })); },
     onFlashcardsSettled: (known: Card[], stillLearning: Card[]) => {
       setProgress((p) =>
@@ -497,19 +579,302 @@ export default function App() {
   const dueFlagged = dueFlaggedQuestions(progress);
   const flaggedCount = (progress.flaggedQuestions ?? []).length;
 
+
+  /**
+   * Browse chrome: the persistent bottom nav and its Practice/More
+   * sheets. Shown on browse surfaces (Path, Plan, topic, reference
+   * pages, the coding-pattern list) with the current surface active;
+   * focused sessions (chunk, checkpoint, mock, simulation, boss, and
+   * the other practice rounds) render without it so an accidental tap
+   * cannot cost progress. Practice and More are grouped by intent with
+   * stable slots: due tiles stay in place, disabled at zero.
+   */
+  const browseChrome = (active: 'path' | 'plan' | 'practice' | 'more') => {
+    const dueCount =
+      dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length;
+    const openErrors = progress.errors.filter((e) => !e.resolved).length;
+    const tile = (t: {
+      icon: string;
+      label: string;
+      sub: string;
+      badge?: number;
+      disabled?: boolean;
+      onClick: () => void;
+    }) => (
+      <button key={t.label} className="nav-tile" disabled={t.disabled} onClick={t.onClick}>
+        <span className="nav-tile-icon" aria-hidden="true">{t.icon}</span>
+        <span>{t.label}</span>
+        <span className="nav-tile-sub">{t.sub}</span>
+        {t.badge !== undefined && t.badge > 0 && <span className="nav-badge">{t.badge}</span>}
+      </button>
+    );
+    const bossLocked = bossLockReason(progress, topics) !== null;
+    return (
+      <>
+        {importError && (
+          <div className="import-card" role="alert">
+            <p className="hint import-error">{importError}</p>
+            <button className="secondary" onClick={() => setImportError('')}>Dismiss</button>
+          </div>
+        )}
+        {pendingImport && (
+          <div className="import-card" role="dialog" aria-label="Confirm import">
+            <p className="lesson-text">
+              Replace your current progress ({progress.xp} XP, {banked} topics
+              banked) with the imported progress ({pendingImport.xp} XP,{' '}
+              {topics.filter((t) => pendingImport.topics[t.id]?.bankedOn).length}{' '}
+              topics banked)? Your current progress will be overwritten.
+            </p>
+            <div className="button-row">
+              <button className="secondary" onClick={() => setPendingImport(null)}>
+                Keep mine
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setProgress(pendingImport);
+                  setPendingImport(null);
+                  setCelebration('Progress imported. Welcome back.');
+                }}
+              >
+                Replace with import
+              </button>
+            </div>
+          </div>
+        )}
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="import-input"
+          aria-hidden="true"
+          tabIndex={-1}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            setNavSheet(null);
+            await handleImportFile(file);
+          }}
+        />
+        {navSheet && (
+          <>
+            <button
+              className="nav-sheet-backdrop"
+              aria-label="Close"
+              onClick={() => setNavSheet(null)}
+            />
+            <nav className="nav-sheet" aria-label={navSheet === 'practice' ? 'Practice' : 'More'}>
+              {navSheet === 'practice' ? (
+                <>
+                  <h3 className="nav-group-heading">Due now</h3>
+                  <div className="nav-grid">
+                    {tile({
+                      icon: '🃏', label: 'Deck',
+                      sub: dueStillLearning.length > 0 ? `${dueStillLearning.length} due` : 'Flashcards',
+                      badge: dueStillLearning.length,
+                      disabled: banked === 0 && stillLearningCount === 0,
+                      onClick: () => goFromMenu({ name: 'deck' }),
+                    })}
+                    {tile({
+                      icon: '🔖', label: 'Flagged',
+                      sub: dueFlagged.length > 0
+                        ? `${dueFlagged.length} due`
+                        : flaggedCount > 0 ? 'Back tomorrow' : 'None flagged',
+                      badge: dueFlagged.length,
+                      disabled: flaggedCount === 0,
+                      onClick: () => goFromMenu({ name: 'flagged' }),
+                    })}
+                    {tile({
+                      icon: '↩️', label: 'Retest',
+                      sub: openErrors > 0 ? `${openErrors} open` : 'No open errors',
+                      badge: openErrors,
+                      disabled: openErrors === 0,
+                      onClick: () => goFromMenu({ name: 'errors' }),
+                    })}
+                  </div>
+                  <h3 className="nav-group-heading">Perform</h3>
+                  <div className="nav-grid">
+                    {tile({
+                      icon: '🎙', label: 'Mock', sub: 'Say it out loud',
+                      onClick: () => goFromMenu({ name: 'mock' }),
+                    })}
+                    {tile({
+                      icon: '⌨️', label: 'Coding',
+                      sub: dueCodingReviews(progress).length > 0
+                        ? `${dueCodingReviews(progress).length} due`
+                        : 'Patterns',
+                      badge: dueCodingReviews(progress).length,
+                      onClick: () => goFromMenu({ name: 'coding' }),
+                    })}
+                    {tile({
+                      icon: '🧑‍🏫', label: 'Teach', sub: 'Explain a topic',
+                      onClick: () => goFromMenu({ name: 'fake-student' }),
+                    })}
+                  </div>
+                  <h3 className="nav-group-heading">Test yourself</h3>
+                  <div className="nav-grid">
+                    {tile({
+                      icon: '🔀', label: 'Mixed',
+                      sub: mixed ? '5 topics' : 'Bank a topic first',
+                      disabled: !mixed,
+                      onClick: () => goFromMenu({ name: 'mixed' }),
+                    })}
+                    {tile({
+                      icon: '👑', label: 'Boss',
+                      sub: bossLocked
+                        ? `${learnedTopics(progress, topics).length}/4 banked`
+                        : 'Learned topics only',
+                      disabled: bossLocked,
+                      onClick: () => goFromMenu({ name: 'boss' }),
+                    })}
+                    {tile({
+                      icon: '📝', label: 'Simulation', sub: '66 questions · 2 hours',
+                      onClick: () => goFromMenu({ name: 'simulation' }),
+                    })}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 className="nav-group-heading">Reference</h3>
+                  <div className="nav-grid">
+                    {tile({
+                      icon: '🗺', label: 'MFT map', sub: 'Coverage by category',
+                      onClick: () => goFromMenu({ name: 'mft-curriculum' }),
+                    })}
+                    {tile({
+                      icon: '⏱', label: '2-minute', sub: 'Every topic, short',
+                      onClick: () => goFromMenu({ name: 'two-minute' }),
+                    })}
+                    {tile({
+                      icon: '📖', label: 'Glossary', sub: 'Key terms',
+                      onClick: () => goFromMenu({ name: 'glossary' }),
+                    })}
+                    {tile({
+                      icon: '🪤', label: 'Traps', sub: 'Error patterns',
+                      onClick: () => goFromMenu({ name: 'traps' }),
+                    })}
+                  </div>
+                  <h3 className="nav-group-heading">Your data</h3>
+                  <div className="nav-list">
+                    <button
+                      className="nav-row"
+                      onClick={() => { setNavSheet(null); exportProgressFile(); }}
+                    >
+                      <span className="nav-row-icon" aria-hidden="true">⬇️</span>
+                      <span className="nav-row-copy">
+                        <span>Export</span>
+                        <span className="nav-tile-sub">Save a progress file</span>
+                      </span>
+                    </button>
+                    <button className="nav-row" onClick={() => importInputRef.current?.click()}>
+                      <span className="nav-row-icon" aria-hidden="true">⬆️</span>
+                      <span className="nav-row-copy">
+                        <span>Import</span>
+                        <span className="nav-tile-sub">Replace from a file</span>
+                      </span>
+                    </button>
+                  </div>
+                  <h3 className="nav-group-heading">App</h3>
+                  <div className="nav-list">
+                    <button
+                      className="nav-row"
+                      onClick={() => { setNavSheet(null); requestUpdateCheck(); }}
+                    >
+                      <span className="nav-row-icon" aria-hidden="true">🔄</span>
+                      <span className="nav-row-copy">
+                        <span>Updates</span>
+                        <span className="nav-tile-sub">Check for a new version</span>
+                      </span>
+                    </button>
+                    <p className="nav-row nav-row-static">
+                      <span className="nav-row-icon" aria-hidden="true">ℹ️</span>
+                      <span className="nav-row-copy">
+                        <span>Version</span>
+                        <span className="nav-tile-sub">{formatBuildStamp(__BUILD_ID__)}</span>
+                      </span>
+                    </p>
+                  </div>
+                </>
+              )}
+            </nav>
+          </>
+        )}
+        <nav className="bottom-nav" aria-label="Main">
+          <button
+            className={!navSheet && active === 'path' ? 'bottom-nav-item active' : 'bottom-nav-item'}
+            aria-current={active === 'path' ? 'page' : undefined}
+            onClick={() => {
+              setNavSheet(null);
+              if (view.name === 'home') {
+                currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else {
+                setCelebration('');
+                setView({ name: 'home' });
+              }
+            }}
+          >
+            <span className="bottom-nav-icon" aria-hidden="true">🛤</span>
+            <span>Path</span>
+          </button>
+          <button
+            className={!navSheet && active === 'plan' ? 'bottom-nav-item active' : 'bottom-nav-item'}
+            aria-current={active === 'plan' ? 'page' : undefined}
+            onClick={() => {
+              if (view.name === 'plan') {
+                setNavSheet(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                goFromMenu({ name: 'plan' });
+              }
+            }}
+          >
+            <span className="bottom-nav-icon" aria-hidden="true">🗓</span>
+            <span>Plan</span>
+          </button>
+          <button
+            className={navSheet === 'practice' || (!navSheet && active === 'practice') ? 'bottom-nav-item active' : 'bottom-nav-item'}
+            aria-expanded={navSheet === 'practice'}
+            onClick={() => setNavSheet(navSheet === 'practice' ? null : 'practice')}
+          >
+            <span className="bottom-nav-icon" aria-hidden="true">🎯</span>
+            <span>Practice</span>
+            {dueCount > 0 && <span className="nav-badge">{dueCount}</span>}
+          </button>
+          <button
+            className={navSheet === 'more' || (!navSheet && active === 'more') ? 'bottom-nav-item active' : 'bottom-nav-item'}
+            aria-expanded={navSheet === 'more'}
+            onClick={() => setNavSheet(navSheet === 'more' ? null : 'more')}
+          >
+            <span className="bottom-nav-icon" aria-hidden="true">•••</span>
+            <span>More</span>
+          </button>
+        </nav>
+      </>
+    );
+  };
+
   if (view.name === 'chunk') {
     const topic = topicById.get(view.topicId)!;
     const chunk = topic.chunks.find((c) => c.id === view.chunkId)!;
+    const stageInfo = findStage(pathMode, topic.id);
     return (
       <main className="page">
         <Confetti burst={confettiBurst} />
         <button className="link-button" onClick={() => setView({ name: 'topic', topicId: topic.id })}>
           ← {topic.short}
         </button>
-        <p className="hint breadcrumb">Level {units.find((u) => u.id === topic.unit)?.level}: {units.find((u) => u.id === topic.unit)?.title} · {topic.short}</p>
+        <p className="hint breadcrumb">
+          {stageInfo
+            ? `${stageInfo.mode === 'mft' ? 'MFT Path' : 'Interview Path'} · Stage ${stageInfo.index + 1}: ${stageInfo.stage.title} · `
+            : ''}
+          {topic.short}
+        </p>
         <h2>{chunk.title}</h2>
-        <p className="hint">♥ {hearts} hearts today · {progress.xp} XP{hearts === 0 ? ' · Hearts empty: misses go to review-later, nothing locks. Pass a review to earn one back.' : ''}</p>
+        {hearts === 0 && (
+          <p className="hint">Hearts empty: misses go to review-later, nothing locks. Pass a review to earn one back.</p>
+        )}
         <ChunkPlayer
+          progress={progress}
           topic={topic}
           chunk={chunk}
           alreadyDone={Boolean(progress.topics[topic.id]?.chunksDone[chunk.id])}
@@ -526,7 +891,7 @@ export default function App() {
     return (
       <main className="page">
         <Confetti burst={confettiBurst} />
-        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
         <h2>{view.mixed ? 'Mixed review' : 'Review'}: {topic.short}</h2>
         <p className="hint">From memory first.</p>
         <FreeTextCheck
@@ -537,12 +902,15 @@ export default function App() {
           keyPoints={keyPointsForConcepts(topic, promptConcepts(topic, 'review'))}
           flags={flagHandlers}
           flagSource="review"
-          onPass={() => {
-            const graded = gradeReview(progress, topic, true);
+          onPass={(options) => {
+            const graded = gradeReview(progress, topic, true, todayISO(), {
+              markedCompleteAfterFailures: options?.outcome === 'marked-complete',
+              failures: options?.failures,
+            });
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
             maybeConfetti(progress, next);
-            setCelebration(`Review passed. ${topic.short} comes back later, not tomorrow.`);
+            setCelebration('Review passed ✓');
             setView({ name: 'home' });
           }}
         />
@@ -553,7 +921,7 @@ export default function App() {
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
             maybeConfetti(progress, next);
-            setCelebration(`${topic.short} is flagged as a weak spot and returns tomorrow. That is the system working.`);
+            setCelebration(`${topic.short} returns tomorrow for review.`);
             setView({ name: 'home' });
           }}
         >
@@ -578,7 +946,7 @@ export default function App() {
           setCelebration(
             results.length === 0
               ? ''
-              : `Review deck done: ${got} of ${results.length} recalled. Cards still learning return tomorrow and keep returning until they stick.`,
+              : `Review deck done: ${got} of ${results.length} recalled ✓`,
           );
           setView({ name: 'home' });
         }}
@@ -595,22 +963,12 @@ export default function App() {
         stage={stage}
         stageIndex={stageIndex}
         attempt={(progress.checkpoints[stage.id]?.attempts ?? 0)}
+        progress={progress}
         onExit={() => setView({ name: 'home' })}
-        onFinish={(score, total) => {
+        onFinish={(score, total, seenIds) => {
           const passed = score / total >= 0.7;
           const prevCheckpoint = progress.checkpoints[stage.id] ?? { passed: false, best: 0, attempts: 0 };
-          const next: Progress = {
-            ...progress,
-            xp: progress.xp + (passed && !prevCheckpoint.passed ? 30 : 0),
-            checkpoints: {
-              ...progress.checkpoints,
-              [stage.id]: {
-                passed: prevCheckpoint.passed || passed,
-                best: Math.max(prevCheckpoint.best, score),
-                attempts: prevCheckpoint.attempts + 1,
-              },
-            },
-          };
+          const next = recordCheckpoint(progress, stage.id, score, total, seenIds ?? []);
           setProgress(next);
           // First pass only: re-passing a checkpoint is not a milestone.
           maybeConfetti(progress, next, {
@@ -638,11 +996,21 @@ export default function App() {
   if (view.name === 'topic') {
     const topic = topicById.get(view.topicId)!;
     const done = progress.topics[topic.id]?.chunksDone ?? {};
+    const stageInfo = findStage(pathMode, topic.id);
     return (
       <main className="page">
         <Confetti burst={confettiBurst} />
         {questPopup}
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
+        {stageInfo && (
+          <div className="topic-stage-banner" style={{ background: stageInfo.stage.color }}>
+            <span>
+              {stageInfo.mode === 'mft' ? 'MFT Path' : 'Interview Path'} · Stage{' '}
+              {stageInfo.index + 1}
+            </span>
+            <strong>{stageInfo.stage.title}</strong>
+          </div>
+        )}
         <h2 className="topic-title">{topic.title}</h2>
         <p className="tag-row">
           <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
@@ -693,17 +1061,16 @@ export default function App() {
               {chunk.id === justFinishedChunkId && (
                 <span className="xp-pop" aria-label="10 XP earned">+10 XP</span>
               )}
-              <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} chunk-audience`}>
-                {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
-              </span>
-              <span className="chunk-kind">{chunk.kind}</span>
+              <span className="chunk-kind">{CHUNK_KIND_LABELS[chunk.kind]}</span>
             </button>
           ))}
         </div>
         <section className="topic-reference" aria-label="Topic reference">
           <details className="reference two-minute">
             <summary>The two-minute version</summary>
-            <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
+            {twoMinuteVersions[topic.id].split(/\n\n+/).map((para, i) => (
+              <p key={i} className="lesson-text">{para}</p>
+            ))}
           </details>
           <details className="reference">
             <summary>Why this topic matters</summary>
@@ -722,6 +1089,7 @@ export default function App() {
             <TopicConnections topic={topic} progress={progress} onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />
           </details>
         </section>
+        {browseChrome('path')}
       </main>
     );
   }
@@ -729,7 +1097,7 @@ export default function App() {
 
   if (view.name === 'mixed') {
     return <MixedRound progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
-      onFinish={(score, total) => { const next = recordQuestActivity(recordMixedReview(progress), 'review'); setProgress(next); maybeConfetti(progress, next); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
+      onFinish={(score, total, seenIds) => { const next = recordQuestActivity(recordMixedReview(progress, todayISO(), seenIds ?? []), 'review'); setProgress(next); maybeConfetti(progress, next); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
   if (view.name === 'flagged') {
@@ -737,8 +1105,8 @@ export default function App() {
       onAnswer={(id, correct, stillFlagged) => { const next = answerFlaggedQuestion(progress, id, correct, stillFlagged); setProgress(next); maybeConfetti(progress, next); }}
       onFinish={(cleared, total) => {
         setCelebration(total === 0 ? '' : cleared === total
-          ? 'Flagged questions cleared. Right and understood this time.'
-          : `Flagged review done: ${cleared} of ${total} cleared. The rest come back tomorrow, no penalty.`);
+          ? 'Flagged questions cleared ✓'
+          : `Flagged review done: ${cleared} of ${total} cleared. The rest come back tomorrow.`);
         setView({ name: 'home' });
       }} />;
   }
@@ -747,7 +1115,7 @@ export default function App() {
       onRetest={(id, correct) => setProgress((p) => recordErrorRetest(p, id, correct))} />;
   }
   if (view.name === 'coding') {
-    return <CodingPatterns progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
+    return <CodingPatterns progress={progress} flags={flagHandlers} nav={browseChrome('practice')} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))}
       onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); maybeConfetti(progress, next); }} />;
   }
@@ -757,7 +1125,7 @@ export default function App() {
   }
   if (view.name === 'boss') {
     return <BossLevel progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
-      onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); maybeConfetti(progress, next); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
+      onFinish={(score, total, seenIds) => { const next = recordBoss(progress, score, total, todayISO(), seenIds ?? []); setProgress(next); maybeConfetti(progress, next); setCelebration(`Boss complete: ${score} of ${total} ✓`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation,patternId)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,patternId,day:todayISO()}))} />;
   }
   if (view.name === 'fake-student') {
@@ -765,21 +1133,29 @@ export default function App() {
       onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); maybeConfetti(progress, next); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'glossary') {
-    return <Glossary progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })} />;
+    return (
+      <>
+        <Glossary progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })} />
+        {browseChrome('more')}
+      </>
+    );
   }
   if (view.name === 'mft-curriculum') {
     return (
-      <MftCurriculum
-        progress={progress}
-        onExit={() => setView({ name: 'home' })}
-        onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }}
-      />
+      <>
+        <MftCurriculum
+          progress={progress}
+          onExit={() => setView({ name: 'home' })}
+          onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }}
+        />
+        {browseChrome('more')}
+      </>
     );
   }
   if (view.name === 'traps') {
     return (
       <main className="page">
-        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
         <h2>Error patterns</h2>
         <p className="hint">Clears on a correct re-answer, later day.</p>
         <TrapsView progress={progress} />
@@ -788,13 +1164,16 @@ export default function App() {
             Retest open errors
           </button>
         )}
+        {browseChrome('more')}
       </main>
     );
   }
   if (view.name === 'plan') {
     return (
+      <>
       <YourPlan
         progress={progress}
+        celebration={celebration}
         onExit={() => setView({ name: 'home' })}
         onSetDate={(date) => { setProgress((p) => setMftDate(p, date)); setCelebration(date ? `MFT date saved. ${countdownLabel(setMftDate(progress, date)) ?? ''}` : 'MFT date cleared. No clock running.'); }}
         onSetInterviewDate={(date) => { setProgress((p) => setInterviewDate(p, date)); setCelebration(date ? `Interview date saved. ${interviewCountdownLabel(setInterviewDate(progress, date)) ?? ''}` : 'Interview date cleared. No clock running.'); }}
@@ -808,11 +1187,18 @@ export default function App() {
           setCelebration('Back to the default plan.');
         }}
       />
+      {browseChrome('plan')}
+      </>
     );
   }
   if (view.name === 'two-minute') {
-    return <TwoMinuteSheet progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
-      onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />;
+    return (
+      <>
+        <TwoMinuteSheet progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
+          onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />
+        {browseChrome('more')}
+      </>
+    );
   }
   if (view.name === 'simulation') {
     return <Simulation progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
@@ -828,8 +1214,15 @@ export default function App() {
     return (
       <main className="page">
         <Confetti burst={confettiBurst} />
-        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Home</button>
-        <p className="hint breadcrumb">{connection.levelLabel} · Connection</p>
+        <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
+        <p className="hint breadcrumb">
+          {(() => {
+            const stageInfo = findStage(pathMode, firstTopic.id);
+            return stageInfo
+              ? `Stage ${stageInfo.index + 1}: ${stageInfo.stage.title} · Connection`
+              : 'Connection';
+          })()}
+        </p>
         <h2>{connection.title}</h2>
         <div className="stat-chips">
           <span className="stat-chip">{firstTopic.short}</span>
@@ -850,9 +1243,11 @@ export default function App() {
             const next = recordConnectionChunk(progress, connection.id);
             setProgress(next);
             maybeConfetti(progress, next);
-            setCelebration(alreadyDone
-              ? 'Connection revisited. The seam between topics is where interviews live.'
-              : `Connection made: ${firstTopic.short} + ${secondTopic.short}. +20 XP.`);
+            setCelebration(
+              alreadyDone
+                ? 'Connection revisited ✓'
+                : `Connection made: ${firstTopic.short} + ${secondTopic.short}. +20 XP`,
+            );
             setView({ name: 'home' });
           }}
         />
@@ -866,7 +1261,8 @@ export default function App() {
     );
   }
 
-  // Home
+  // Home: today's quest over the path. Due work lives in the Practice
+  // sheet and the Review shortcut, not below the whole path.
   const nextChunk = current?.chunks.find(
     (c) => !progress.topics[current.id]?.chunksDone[c.id],
   );
@@ -876,13 +1272,18 @@ export default function App() {
       key={topic.id}
       ref={current?.id === topic.id ? currentRef : undefined}
       className={`topic-node${current?.id === topic.id ? ' current' : ''}${['due', 'overdue'].includes(glowForTopic(progress.topics[topic.id]).stage ?? '') ? ' decay-due' : ''}`}
+      aria-label={`${topic.short}, ${chunksDoneCount(progress, topic)} of ${topic.chunks.length} chunks done${current?.id === topic.id ? ', current topic' : ''}`}
       style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
       onClick={() => {
         setCelebration('');
         setView({ name: 'topic', topicId: topic.id });
       }}
     >
-      <span className="topic-node-disc">
+      <span
+        className="topic-node-disc"
+        data-trail-anchor=""
+        data-trail-done={progress.topics[topic.id]?.bankedOn ? 'true' : 'false'}
+      >
         {current?.id === topic.id && (
           <>
             <span className="topic-today-bubble" aria-hidden="true">You are here</span>
@@ -915,7 +1316,7 @@ export default function App() {
       .map((id) => topicById.get(id))
       .filter((t): t is Topic => Boolean(t));
     // A passed checkpoint stays passed, including passes earned under
-    // the old level keys before paths existed.
+    // the old stage keys before paths existed.
     const unlocked =
       passed || stageTopics.every((t) => isTopicComplete(progress, t));
     return (
@@ -930,7 +1331,7 @@ export default function App() {
         disabled={!unlocked}
         onClick={() => setView({ name: 'checkpoint', mode: pathMode, stageId: stage.id })}
       >
-        <span className="checkpoint-badge"><TrophyIcon /></span>
+        <span className="checkpoint-badge" data-trail-anchor="" data-trail-done={passed ? 'true' : 'false'}><TrophyIcon /></span>
         <span>
           {passed
             ? `Checkpoint passed (${best} best)`
@@ -955,7 +1356,7 @@ export default function App() {
         disabled={!unlocked}
         onClick={() => { setCelebration(''); setView({ name: 'connection', connectionId: connection.id }); }}
       >
-        <span className="connection-badge" aria-hidden="true">{doneConnection ? '✓' : '⇄'}</span>
+        <span className="connection-badge" aria-hidden="true" data-trail-anchor="" data-trail-done={doneConnection ? 'true' : 'false'}>{doneConnection ? '✓' : '⇄'}</span>
         <span>
           Connection: {connection.title}
           <span className="connection-sub">
@@ -1137,321 +1538,19 @@ export default function App() {
                   <h3>Stage {stageIndex + 1}: {stage.title}</h3>
                   <p>{stage.tagline}</p>
                 </div>
-                <div className="path">
+                <PathTrail>
                   {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}
                   {connectionsForStage(stageIndex).map(connectionNode)}
                   {checkpointNode(stage)}
-                </div>
+                </PathTrail>
               </section>
             );
           })}
         </div>
-
-        {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0 || stillLearningCount > 0) && (
-          <section className="review-section">
-            <h3>Review</h3>
-            <p className="hint">Shakiest first, up to three.</p>
-            <div className="chunk-list">
-              {flaggedCount > 0 && (
-                <button className="chunk-row" onClick={() => setView({ name: 'flagged' })}>
-                  <span>Come back to this</span>
-                  <span className="chunk-kind">{dueFlagged.length > 0 ? `${dueFlagged.length} flagged · due` : `${flaggedCount} flagged · tomorrow`}</span>
-                </button>
-              )}
-              {stillLearningCount > 0 && (
-                <button className="chunk-row" onClick={() => setView({ name: 'deck' })}>
-                  <span>Still learning cards</span>
-                  <span className="chunk-kind">
-                    {dueStillLearning.length > 0
-                      ? `${dueStillLearning.length} of ${stillLearningCount} due today`
-                      : `${stillLearningCount} back tomorrow`}
-                  </span>
-                </button>
-              )}
-              {reviews.map(({ topic, shaky }) => (
-                <button
-                  key={topic.id}
-                  className="chunk-row"
-                  onClick={() => setView({ name: 'review', topicId: topic.id })}
-                >
-                  <span>{topic.short}</span>
-                  <span className="chunk-kind">{shaky ? 'weak spot · due' : 'due'}</span>
-                </button>
-              ))}
-              {weak
-                .filter((t) => !reviews.some((r) => r.topic.id === t.id))
-                .map((topic) => (
-                  <button
-                    key={topic.id}
-                    className="chunk-row"
-                    onClick={() => setView({ name: 'topic', topicId: topic.id })}
-                  >
-                    <span>{topic.short}</span>
-                    <span className="chunk-kind">weak spot</span>
-                  </button>
-                ))}
-            </div>
-          </section>
-        )}
-
-        <div className="reference-stack">
-          <details className="reference">
-            <summary>Progress</summary>
-            <div className="stat-chips">
-              <span className="stat-chip">⭐ {rank(progress.xp).title}{rank(progress.xp).nextAt ? ` · next ${rank(progress.xp).nextAt} XP` : ''}</span>
-              <span className="stat-chip">🏦 {banked}/{topics.length} banked</span>
-              <span className="stat-chip">🟢 {doneSegments}/{totalSegments} green</span>
-              <span className="stat-chip">❄️ {progress.streakFreezes} freezes</span>
-            </div>
-            <div className="progress-transfer">
-              <button className="secondary" onClick={exportProgressFile}>
-                Export progress
-              </button>
-              <label className="secondary import-label">
-                Import progress
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  className="import-input"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    await handleImportFile(file);
-                  }}
-                />
-              </label>
-            </div>
-            {importError && <p className="hint import-error">{importError}</p>}
-            {pendingImport && (
-              <div className="reveal import-confirm">
-                <p className="lesson-text">
-                  Replace your current progress ({progress.xp} XP, {banked}{' '}
-                  topics banked) with the imported progress (
-                  {pendingImport.xp} XP,{' '}
-                  {
-                    topics.filter((t) => pendingImport.topics[t.id]?.bankedOn)
-                      .length
-                  }{' '}
-                  topics banked)? Your current progress will be overwritten.
-                </p>
-                <div className="button-row">
-                  <button
-                    className="secondary"
-                    onClick={() => setPendingImport(null)}
-                  >
-                    Keep mine
-                  </button>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setProgress(pendingImport);
-                      setPendingImport(null);
-                      setCelebration('Progress imported. Welcome back.');
-                    }}
-                  >
-                    Replace with import
-                  </button>
-                </div>
-              </div>
-            )}
-            <TrapsView progress={progress} />
-            {progress.errors.filter((e) => !e.resolved).length > 0 && (
-              <>
-                <h4>Error log</h4>
-                {progress.errors
-                  .filter((e) => !e.resolved)
-                  .map((error) => (
-                    <div key={error.id} className="error-entry">
-                      <p className="lesson-text">
-                        <strong>{error.topicTitle}:</strong>
-                      </p>
-                      <QuestionText text={error.question} />
-                      <p className="hint">You chose: <InlineCodeText text={error.chosen} /> · Correct: <InlineCodeText text={error.correct} /></p>
-                      <p className="lesson-text"><InlineCodeText text={error.explanation} /></p>
-                      <button className="link-button" onClick={() => setView({ name: 'errors' })}>
-                        Retest this in Error review
-                      </button>
-                    </div>
-                  ))}
-              </>
-            )}
-          </details>
-
-          <details className="reference">
-            <summary>How this works</summary>
-            <div className="stat-chips">
-              <span className="stat-chip">🟢 green = chunk finished</span>
-              <span className="stat-chip">🏦 teach-back banks it</span>
-              <span className="stat-chip">🔁 review max 3/day</span>
-              <span className="stat-chip">💾 saved in this browser</span>
-            </div>
-          </details>
-        </div>
       </div>
 
-
-      {navSheet && (
-        <>
-          <button
-            className="nav-sheet-backdrop"
-            aria-label="Close"
-            onClick={() => setNavSheet(null)}
-          />
-          <nav className="nav-sheet" aria-label={navSheet === 'practice' ? 'Practice' : 'More'}>
-            <div className="nav-grid">
-              {navSheet === 'practice' ? (
-                <>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'mock' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">🎙</span>
-                    <span>Mock</span>
-                  </button>
-                  <button
-                    className="nav-tile"
-                    disabled={bossLockReason(progress, topics) !== null}
-                    onClick={() => goFromMenu({ name: 'boss' })}
-                  >
-                    <span className="nav-tile-icon" aria-hidden="true">👑</span>
-                    <span>Boss</span>
-                    {bossLockReason(progress, topics) && (
-                      <span className="nav-tile-sub">{learnedTopics(progress, topics).length}/4 banked</span>
-                    )}
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'simulation' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">📝</span>
-                    <span>Simulation</span>
-                    <span className="nav-tile-sub">66 · 2h</span>
-                  </button>
-                  <button
-                    className="nav-tile"
-                    disabled={banked === 0 && stillLearningCount === 0}
-                    onClick={() => goFromMenu({ name: 'deck' })}
-                  >
-                    <span className="nav-tile-icon" aria-hidden="true">🃏</span>
-                    <span>Deck</span>
-                    {dueStillLearning.length > 0 && (
-                      <span className="nav-badge">{dueStillLearning.length}</span>
-                    )}
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'coding' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">⌨️</span>
-                    <span>Coding</span>
-                    {dueCodingReviews(progress).length > 0 && (
-                      <span className="nav-badge">{dueCodingReviews(progress).length}</span>
-                    )}
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'fake-student' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">🧑‍🏫</span>
-                    <span>Teach</span>
-                  </button>
-                  {flaggedCount > 0 && (
-                    <button className="nav-tile" onClick={() => goFromMenu({ name: 'flagged' })}>
-                      <span className="nav-tile-icon" aria-hidden="true">🔖</span>
-                      <span>Flagged</span>
-                      <span className="nav-badge">{dueFlagged.length || flaggedCount}</span>
-                    </button>
-                  )}
-                  {progress.errors.some((e) => !e.resolved) && (
-                    <button className="nav-tile" onClick={() => goFromMenu({ name: 'errors' })}>
-                      <span className="nav-tile-icon" aria-hidden="true">↩️</span>
-                      <span>Retest</span>
-                      <span className="nav-badge">{progress.errors.filter((e) => !e.resolved).length}</span>
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'mft-curriculum' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">🗺</span>
-                    <span>MFT map</span>
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'two-minute' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">⏱</span>
-                    <span>2-minute</span>
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'glossary' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">📖</span>
-                    <span>Glossary</span>
-                  </button>
-                  <button className="nav-tile" onClick={() => goFromMenu({ name: 'traps' })}>
-                    <span className="nav-tile-icon" aria-hidden="true">🪤</span>
-                    <span>Traps</span>
-                  </button>
-                  <button
-                    className="nav-tile"
-                    onClick={() => { setNavSheet(null); exportProgressFile(); }}
-                  >
-                    <span className="nav-tile-icon" aria-hidden="true">⬇️</span>
-                    <span>Export</span>
-                  </button>
-                  <label className="nav-tile nav-tile-import">
-                    <span className="nav-tile-icon" aria-hidden="true">⬆️</span>
-                    <span>Import</span>
-                    <input
-                      type="file"
-                      accept="application/json,.json"
-                      className="import-input"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        setNavSheet(null);
-                        await handleImportFile(file);
-                      }}
-                    />
-                  </label>
-                  <button
-                    className="nav-tile"
-                    onClick={() => { setNavSheet(null); requestUpdateCheck(); }}
-                  >
-                    <span className="nav-tile-icon" aria-hidden="true">🔄</span>
-                    <span>Updates</span>
-                  </button>
-                </>
-              )}
-            </div>
-            {navSheet === 'more' && (
-              <p className="menu-version">Version {formatBuildStamp(__BUILD_ID__)}</p>
-            )}
-          </nav>
-        </>
-      )}
-
-      <nav className="bottom-nav" aria-label="Main">
-        <button
-          className="bottom-nav-item active"
-          aria-current="page"
-          onClick={() => { setNavSheet(null); currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
-        >
-          <span className="bottom-nav-icon" aria-hidden="true">🛤</span>
-          <span>Path</span>
-        </button>
-        <button className="bottom-nav-item" onClick={() => goFromMenu({ name: 'plan' })}>
-          <span className="bottom-nav-icon" aria-hidden="true">🗓</span>
-          <span>Plan</span>
-        </button>
-        <button
-          className={navSheet === 'practice' ? 'bottom-nav-item active' : 'bottom-nav-item'}
-          aria-expanded={navSheet === 'practice'}
-          onClick={() => setNavSheet(navSheet === 'practice' ? null : 'practice')}
-        >
-          <span className="bottom-nav-icon" aria-hidden="true">🎯</span>
-          <span>Practice</span>
-          {(dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length) > 0 && (
-            <span className="nav-badge">
-              {dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length}
-            </span>
-          )}
-        </button>
-        <button
-          className={navSheet === 'more' ? 'bottom-nav-item active' : 'bottom-nav-item'}
-          aria-expanded={navSheet === 'more'}
-          onClick={() => setNavSheet(navSheet === 'more' ? null : 'more')}
-        >
-          <span className="bottom-nav-icon" aria-hidden="true">•••</span>
-          <span>More</span>
-        </button>
-      </nav>
-
-      {current && !currentVisible && (
+      {browseChrome('path')}
+      {current && !currentVisible && !navSheet && !pendingImport && (
         <button
           className="jump-pill"
           onClick={() => currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -1518,7 +1617,7 @@ function MftCurriculum({
   const openCategory = advice.kind === 'gap' ? advice.category : groups[0]?.category;
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>MFT Curriculum</h2>
       <div className="stat-chips" aria-label="Coverage summary">
         <span className="stat-chip">🏦 {totalBanked}/{totalTopics} banked</span>
@@ -1609,7 +1708,7 @@ function ReviewDeck({
   if (!current) {
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <h2>Review deck</h2>
         <p className="lesson-text">
           {stillTotal > 0
@@ -1641,7 +1740,7 @@ function ReviewDeck({
 
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Review deck</h2>
       <p className="hint">
         Card {index + 1} of {deck.length} · {current.topic.short}
@@ -1686,28 +1785,20 @@ function Checkpoint({
   onFinish,
   onWrong,
   flags,
+  progress,
 }: {
   stage: PathStage;
   stageIndex: number;
   attempt?: number;
   flags?: FlagHandlers;
+  progress?: Progress;
   onExit: () => void;
-  onFinish: (score: number, total: number) => void;
+  onFinish: (score: number, total: number, seenQuestionIds?: string[]) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
 }) {
   const questions = useMemo(
-    () =>
-      stage.topicIds
-        .filter((_, i) => stage.topicIds.length <= 10 || i % Math.ceil(stage.topicIds.length / 10) === 0)
-        .slice(0, 10)
-        .flatMap((id) => {
-          const topic = topicById.get(id);
-          if (!topic || topic.questions.length === 0) return [];
-          const q = topic.questions[attempt % topic.questions.length];
-          const shuffled = shuffleChoices(q.choices, q.answer, `${stage.id}-${attempt}-${q.q}`);
-          return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
-        }),
-    [stage, attempt],
+    () => checkpointQuestions(stage.topicIds, topics, attempt, progress),
+    [stage, attempt, progress],
   );
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -1717,7 +1808,7 @@ function Checkpoint({
   if (!current) {
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <p className="lesson-text">No checkpoint questions available for this stage yet.</p>
       </main>
     );
@@ -1725,7 +1816,7 @@ function Checkpoint({
   const { topic, question } = current;
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Stage {stageIndex + 1} checkpoint: {stage.title}</h2>
       <p className="hint">Question {index + 1} of {questions.length} · {topic.short} · score {score}</p>
       {flags && (
@@ -1767,7 +1858,7 @@ function Checkpoint({
           <button
             className="primary"
             onClick={() => {
-              if (index + 1 >= questions.length) onFinish(score, questions.length);
+              if (index + 1 >= questions.length) onFinish(score, questions.length, questions.map((q) => q.questionId));
               else {
                 setIndex(index + 1);
                 setPicked(null);
@@ -1815,7 +1906,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
     return () => clearInterval(t);
   }, [timedMinutes]);
   const current = items[index];
-  if (!current) return (<main className="page"><button className="link-button" onClick={onExit}>← Home</button><p className="lesson-text">Nothing to ask yet. Bank a topic first.</p></main>);
+  if (!current) return (<main className="page"><button className="link-button" onClick={onExit}>← Path</button><p className="lesson-text">Nothing to ask yet. Bank a topic first.</p></main>);
   const { topic, question } = current;
   const finish = (finalScore: number, finalAnswers: { topic: Topic; correct: boolean }[]) => {
     const byCategory: Record<string, { right: number; total: number }> = {};
@@ -1829,7 +1920,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
   };
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>{title}</h2>
       <p className="hint">Question {index + 1} of {items.length} · {topic.short} · score {score}
         {timedMinutes ? ` · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left` : ''}</p>
@@ -1893,16 +1984,21 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
 
 function MixedRound({ progress, onExit, onFinish, onWrong, flags }: {
   progress: Progress; onExit: () => void; flags?: FlagHandlers;
-  onFinish: (score: number, total: number) => void;
+  onFinish: (score: number, total: number, seenQuestionIds?: string[]) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
 }) {
-  const items = useMemo(() => mixedReviewTopics(progress, topics).flatMap((topic) => {
-    const q = topic.questions[(progress.topics[topic.id]?.timesReviewed ?? 0) % topic.questions.length];
-    if (!q) return [];
-    const shuffled = shuffleChoices(q.choices, q.answer, `mixed-${todayISO()}-${q.q}`);
-    return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
-  }), [progress]);
-  return <QuizRunner title="Mixed review" items={items} onExit={onExit} onFinish={onFinish} onWrong={onWrong} flags={flags} flagSource="mixed" />;
+  const items = useMemo(() => mixedQuestions(progress, topics), [progress]);
+  return (
+    <QuizRunner
+      title="Mixed review"
+      items={items}
+      onExit={onExit}
+      onFinish={(score, total) => onFinish(score, total, items.map((i) => i.questionId))}
+      onWrong={onWrong}
+      flags={flags}
+      flagSource="mixed"
+    />
+  );
 }
 
 function ErrorReview({ progress, onExit, onRetest, flags }: {
@@ -1913,7 +2009,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const error = errors[Math.min(index, Math.max(errors.length - 1, 0))];
-  if (!error) return (<main className="page"><button className="link-button" onClick={onExit}>← Home</button><h2>Error review</h2><p className="lesson-text">No unresolved mistakes. Clean log.</p></main>);
+  if (!error) return (<main className="page"><button className="link-button" onClick={onExit}>← Path</button><h2>Error review</h2><p className="lesson-text">No unresolved mistakes. Clean log.</p></main>);
   const topic = topicById.get(error.topicId);
   const source = topic?.questions.find((q) => q.q === error.question);
   const pool = source ? source.choices : [error.correct, error.chosen];
@@ -1921,7 +2017,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
   const laterDay = todayISO() > error.day;
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Error review</h2>
       <TrapsView progress={progress} />
       <p className="hint">{index + 1} of {errors.length} · {error.topicTitle} · missed {error.day}. {laterDay ? 'A correct answer today clears it.' : 'Same-day practice only; it clears on a correct re-answer on a later day.'}</p>
@@ -1999,7 +2095,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
     const waiting = (progress.flaggedQuestions ?? []).length;
     return (
       <main className="page">
-        <button className="link-button" onClick={onExit}>← Home</button>
+        <button className="link-button" onClick={onExit}>← Path</button>
         <h2>Come back to this</h2>
         <p className="lesson-text">
           {waiting > 0
@@ -2016,7 +2112,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
   const willClear = correct && !keepFlagged;
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Come back to this</h2>
       <p className="hint">
         {index + 1} of {queue.length} · {entry.topicTitle} · flagged {entry.flaggedOn}
@@ -2109,10 +2205,11 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
   );
 }
 
-function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
+function CodingPatterns({ progress, onExit, onDone, onGrade, flags, nav }: {
   progress: Progress; onExit: () => void; onDone: (id: string) => void;
   onGrade: (id: string, passed: boolean) => void;
   flags?: FlagHandlers;
+  nav?: ReactNode;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -2122,7 +2219,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
   const dueIds = new Set(due.map((d) => d.patternId));
   if (!pattern) return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Coding patterns</h2>
       <p className="hint">Write first. Then compare.</p>
       {due.length > 0 && (
@@ -2158,6 +2255,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
           );
         })}
       </div>
+      {nav}
     </main>
   );
   const isReview = Boolean(progress.codingDone?.[pattern.id]);
@@ -2276,20 +2374,32 @@ function TwoMinuteSheet({ progress, onExit, onTopic, flags }: {
   const shown = topics.filter((t) => !onlyBanked || progress.topics[t.id]?.bankedOn);
   return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Two-minute versions</h2>
 
       <div className="button-row">
         <button className={onlyBanked ? 'secondary' : 'primary'} onClick={() => setOnlyBanked(false)}>All topics</button>
         <button className={onlyBanked ? 'primary' : 'secondary'} onClick={() => setOnlyBanked(true)}>Banked only</button>
       </div>
-      {units.map((unit) => {
-        const unitTopics = shown.filter((t) => t.unit === unit.id);
-        if (unitTopics.length === 0) return null;
+      {[
+        ...PATH_STAGES.mft.map((stage, i) => ({
+          key: stage.id,
+          heading: `Stage ${i + 1}: ${stage.title}`,
+          stageTopics: shown.filter((t) => stage.topicIds.includes(t.id)),
+        })),
+        {
+          key: 'interview-only',
+          heading: 'Interview only',
+          stageTopics: shown.filter(
+            (t) => !PATH_STAGES.mft.some((stage) => stage.topicIds.includes(t.id)),
+          ),
+        },
+      ].map(({ key, heading, stageTopics }) => {
+        if (stageTopics.length === 0) return null;
         return (
-          <section key={unit.id}>
-            <h3>Level {unit.level}: {unit.title}</h3>
-            {unitTopics.map((topic) => {
+          <section key={key}>
+            <h3>{heading}</h3>
+            {stageTopics.map((topic) => {
               const bankedTopic = Boolean(progress.topics[topic.id]?.bankedOn);
               return (
                 <article key={topic.id} className="two-minute-entry">
@@ -2358,12 +2468,12 @@ function Simulation({ progress, onExit, onFinish, onWrong, flags }: {
       {result.byCategory && Object.entries(result.byCategory).map(([cat, v]) => (
         <p key={cat} className="lesson-text">{cat}: {v.right} of {v.total}</p>
       ))}
-      <button className="primary" onClick={() => onFinish(result.score, result.total, items.map((i) => questionId(i.topic.id, i.question.q)))}>Back home</button>
+      <button className="primary" onClick={() => onFinish(result.score, result.total, items.map((i) => questionId(i.topic.id, i.question.q)))}>Back to Path</button>
     </main>
   );
   if (!started) return (
     <main className="page">
-      <button className="link-button" onClick={onExit}>← Home</button>
+      <button className="link-button" onClick={onExit}>← Path</button>
       <h2>MFT simulation</h2>
       <div className="stat-chips">
         <span className="stat-chip">66 questions</span>
@@ -2384,7 +2494,7 @@ function Simulation({ progress, onExit, onFinish, onWrong, flags }: {
 /**
  * First-run welcome: ask for the planned MFT date once, friendly and
  * skippable. The date powers the calm countdown and the gentle pacing
- * math in Your plan; skipping is remembered so it never nags.
+ * math in Plan; skipping is remembered so it never nags.
  */
 function MftSetupCard({
   onSave,
@@ -2397,7 +2507,7 @@ function MftSetupCard({
   return (
     <section className="mft-setup" aria-label="Set your MFT date">
       <h2>Welcome. When is your MFT?</h2>
-      <p className="hint">Powers the countdown and your daily pace. Change it anytime in Your plan.</p>
+      <p className="hint">Powers the countdown and your daily pace. Change it anytime in Plan.</p>
       <div className="mft-setup-row">
         <label className="mft-date-label">
           Planned MFT date
@@ -2512,7 +2622,7 @@ function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
  * Home journey strip: one slim line instead of the mini path.
  * Pin today, dotted road, briefcase with days to interview,
  * dotted road, trophy with days to the MFT. The whole strip opens
- * Your plan; a gap warning is its own tappable fix entry.
+ * Plan; pace details live there, not as a warning on home.
  */
 function JourneyStrip({
   progress,
@@ -2529,9 +2639,6 @@ function JourneyStrip({
   const mftDays = plan.mftDate
     ? Math.max(0, diffDaysISO(today, plan.mftDate))
     : null;
-  const gapChunks = plan.pace && !plan.pace.onPace
-    ? plan.remainingChunks - plan.pace.plannedChunks
-    : 0;
   const firstLeg = Math.max(1, interviewDays ?? mftDays ?? 1);
   const secondLeg = Math.max(
     1,
@@ -2540,13 +2647,12 @@ function JourneyStrip({
       : (mftDays ?? 1),
   );
   const label = [
-    'Your plan journey.',
+    'Plan journey.',
     interviewDays !== null
       ? `${interviewDays} days to interview.`
       : 'Interview date not set.',
     mftDays !== null ? `${mftDays} days to MFT.` : 'MFT date not set.',
-    gapChunks > 0 ? `Plan is ${gapChunks} chunks short.` : '',
-    'Tap to open your plan.',
+    'Tap to open Plan.',
   ].filter(Boolean).join(' ');
   return (
     <div className="journey-strip-wrap">
@@ -2572,11 +2678,6 @@ function JourneyStrip({
           <small>{mftDays !== null ? `${mftDays}d` : 'Set'}</small>
         </span>
       </button>
-      {gapChunks > 0 && (
-        <button type="button" className="journey-gap" onClick={onOpenPlan}>
-          ⚠ Gap: {gapChunks} chunks short · Tap to fix
-        </button>
-      )}
     </div>
   );
 }
@@ -2616,14 +2717,6 @@ function PlanTrailView({
     plannedChunks: plan.pace?.plannedChunks ?? null,
     history,
   });
-  const paceLine = plan.pace
-    ? plan.pace.onPace
-      ? `On pace · ${plan.pace.plannedChunks}/${plan.remainingChunks} chunks planned`
-      : plan.pace.heavyRequiredPerDay !== null
-          && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay
-        ? `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · ~${plan.pace.requiredPerDay}/day if every day were equal; keeping light days light, heavy days need ~${plan.pace.heavyRequiredPerDay}/day`
-        : `Gap: ${plan.remainingChunks - plan.pace.plannedChunks} chunks short · needs ~${plan.pace.requiredPerDay}/day on average`
-    : `${plan.doneChunks}/${plan.totalChunks} chunks done`;
   const milestoneKind: Record<string, LandmarkKind> = {
     start: 'sprout',
     interview: 'briefcase',
@@ -2637,18 +2730,18 @@ function PlanTrailView({
     mft: 'MFT',
   };
   const shortDate = (iso: string) => formatMftDate(iso).replace(/, \d{4}$/, '');
-  // Level projection in study order: Interview Path levels first,
+  // Stage projection in study order: Interview Path stages first,
   // then the MFT-only topics that finish the map. Remaining chunks
-  // per level are actual undone work, so the side notations say
+  // per stage are actual undone work, so the side notations say
   // where the plan really gets to, by the interview and at the flag.
   const remainingInTopics = (list: Topic[]) => list.reduce(
     (n, t) => n + (t.chunks.length - chunksDoneCount(progress, t)),
     0,
   );
   const interviewTopicIds = new Set(PATH_STAGES.interview.flatMap((stage) => stage.topicIds));
-  const levelGroups = [
+  const stageGroups = [
     ...PATH_STAGES.interview.map((stage, i) => ({
-      label: `Level ${i + 1}`,
+      label: `Stage ${i + 1}`,
       title: stage.title,
       remainingChunks: remainingInTopics(
         stage.topicIds
@@ -2669,8 +2762,8 @@ function PlanTrailView({
       .filter((d) => d === today).length,
     0,
   );
-  const saga = buildSagaLayout(trail, today, levelGroups, doneToday);
-  const levelMarkerNodeIds = new Set(saga.levelMarkers.map((m) => m.nodeId));
+  const saga = buildSagaLayout(trail, today, stageGroups, doneToday);
+  const stageMarkerNodeIds = new Set(saga.levelMarkers.map((m) => m.nodeId));
   const points = saga.nodes.map((node) => ({ xPct: node.xPct, y: node.y }));
   const effortClass = (chunks: number | null) =>
     chunks === null ? 'none' : chunks <= 7 ? 'light' : chunks <= 18 ? 'balanced' : 'heavy';
@@ -2680,7 +2773,7 @@ function PlanTrailView({
         className="saga-map"
         role="img"
         style={{ height: saga.height }}
-        aria-label={`Plan map from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. One node per day, bigger nodes mean more chunks that day. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${saga.levelMarkers.map((m) => m.text).join('. ')}. ${paceLine}`}
+        aria-label={`Plan map from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. One node per day, bigger nodes mean more chunks that day. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${saga.levelMarkers.map((m) => m.text).join('. ')}. ${plan.doneChunks} of ${plan.totalChunks} chunks done.`}
       >
         <svg
           className="saga-connector"
@@ -2727,7 +2820,7 @@ function PlanTrailView({
         {saga.levelMarkers.map((marker) => (
           <span
             key={marker.key}
-            className={`saga-level-marker marker-${marker.kind} marker-side-${marker.side}`}
+            className={`saga-stage-marker marker-${marker.kind} marker-side-${marker.side}`}
             style={{ top: marker.y }}
             aria-hidden="true"
           >
@@ -2744,7 +2837,7 @@ function PlanTrailView({
               : `${formatMftDate(node.date)}${node.chunksPerDay !== null ? ` · ${node.chunksPerDay} chunks` : node.kind === 'buffer' ? ' · buffer' : ''}${landmarks.length ? ` · ${landmarks.map((key) => milestoneName[key]).join(' and ')}` : ''}`;
           return (
             <span key={node.id}>
-              {node.decoration && !levelMarkerNodeIds.has(node.id) && (
+              {node.decoration && !stageMarkerNodeIds.has(node.id) && (
                 <span
                   className={`saga-decoration decoration-${node.decoration}`}
                   style={{ left: `${node.decorationXPct}%`, top: node.y }}
@@ -2829,13 +2922,12 @@ function PlanTrailView({
           );
         })}
       </div>
-      <p className="plan-pace-line">{paceLine}</p>
     </div>
   );
 }
 
 /**
- * Your plan: neat summary first, honest math one tap down, and an
+ * Plan: neat summary first, the math one tap down, and an
  * optional AI-personalized phase plan. The AI only proposes; nothing
  * applies until she confirms the phases, and resetting to the default
  * plan is always one tap. Applied phases drive today's quest target,
@@ -2843,6 +2935,7 @@ function PlanTrailView({
  */
 function YourPlan({
   progress,
+  celebration,
   onExit,
   onSetDate,
   onSetInterviewDate,
@@ -2851,6 +2944,7 @@ function YourPlan({
   onClearPlan,
 }: {
   progress: Progress;
+  celebration?: string;
   onExit: () => void;
   onSetDate: (date: string | null) => void;
   onSetInterviewDate: (date: string | null) => void;
@@ -2971,7 +3065,7 @@ function YourPlan({
       {proposalMath.remainingChunks} remaining, so this plan{' '}
       {proposalMath.coversRemaining
         ? `covers every chunk${proposalMath.surplusChunks > 0 ? ` with ${proposalMath.surplusChunks} to spare` : ''}, keeping ${proposalMath.bufferDays} buffer days before the test.`
-        : `is ${proposalMath.shortfallChunks} chunks short of finishing every chunk by then.`}
+        : `covers ${proposalMath.totalChunks} of the ${proposalMath.remainingChunks} chunks left by then.`}
     </p>
   ) : null;
 
@@ -2997,8 +3091,9 @@ function YourPlan({
 
   return (
     <main className="page plan-page">
-      <button className="link-button" onClick={onExit}>← Home</button>
-      <h2>Your plan</h2>
+      <button className="link-button" onClick={onExit}>← Path</button>
+      <h2>Plan</h2>
+      {celebration && <p className="banner celebration">{celebration}</p>}
       <p className="plan-headline">{plan.headline}</p>
 
       <section className="plan-card" aria-label="Plan summary">
@@ -3006,11 +3101,11 @@ function YourPlan({
         {planFallsShort && !proposal && (
           <>
             <button className="primary plan-fix-button" onClick={fixMyPlan}>
-              Fix my plan to finish everything
+              Fix my plan
             </button>
             <p className="hint">
               Same shape, light and interview days stay light. You will see
-              the recalculated math before anything applies.
+              the new math before anything applies.
             </p>
           </>
         )}
@@ -3029,36 +3124,15 @@ function YourPlan({
           <li>
             <strong>The pace:</strong>{' '}
             {plan.pace
-              ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day.`
+              ? plan.pace.onPace
+                ? `finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your MFT. That averages about ${plan.pace.requiredPerDay} new chunks a day.`
+                : `your plan schedules ${plan.pace.plannedChunks} of the ${plan.remainingChunks} chunks left by ${formatMftDate(plan.pace.finishBy)}. Finishing every chunk by then, keeping ${plan.pace.bufferDays} days spare, averages about ${plan.pace.requiredPerDay} chunks a day if every day were equal${plan.pace.heavyRequiredPerDay !== null && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay ? `; keeping light and interview days light, heavy days need about ${plan.pace.heavyRequiredPerDay} chunks a day` : ''}.`
               : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
           </li>
-          <li>
-            <strong>Tomorrow:</strong> {questCompletionSummary(progress, topics).planLine}
-          </li>
-          {plan.pace && !plan.pace.onPace && (
-            <li>
-              <strong>Honest check:</strong> your plan schedules{' '}
-              {plan.pace.plannedChunks} of the {plan.remainingChunks} chunks left by then, so
-              finishing with buffer averages about {plan.pace.requiredPerDay} chunks a day
-              if every day were equal
-              {plan.pace.heavyRequiredPerDay !== null
-                && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay
-                ? `; keeping light and interview days light, heavy days need about ${plan.pace.heavyRequiredPerDay} chunks a day`
-                : ''}
-              . More chunks in a heavy phase closes it.
-            </li>
-          )}
         </ul>
-          <p className="lesson-text">{plan.framing}</p>
           <p className="hint">
             The plan counts chunks, not estimated study time. Reviews ride
-            along separately, capped at three a day. Projected finish at
-            the current daily chunk counts:{' '}
-            {formatMftDate(plan.projection.finishDate)}
-            {plan.projection.bufferDays !== null
-              ? `, ${bufferLabel(plan.projection.bufferDays).toLowerCase()}`
-              : ''}
-            . {plan.remainingChunks} chunks remain.
+            along separately, capped at three a day.
           </p>
           {!plan.personalized && (
             <>
@@ -3168,21 +3242,9 @@ function YourPlan({
                 phaseRow(phase, plan.currentPhase?.start === phase.start),
               )}
             </ul>
-            <p className="hint">
-              Daily targets stay as planned. Extra chunks bank slack and
-              pull the finish earlier; shortfalls spread over heavy days,
-              not tomorrow.
-            </p>
-            {plan.pace && (
-              <p className="hint">
-                {plan.pace.onPace
-                  ? `Confidence check: this plan finishes every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare before your test.`
-                  : `Confidence check: finishing every chunk by ${formatMftDate(plan.pace.finishBy)} averages about ${plan.pace.requiredPerDay} chunks a day if every day were equal${plan.pace.heavyRequiredPerDay !== null && plan.pace.heavyRequiredPerDay > plan.pace.requiredPerDay ? `; keeping light and interview days light, heavy days need about ${plan.pace.heavyRequiredPerDay} chunks a day` : ''}. Fix it in one tap, or add chunks to a phase below.`}
-              </p>
-            )}
             {planFallsShort && (
               <button className="primary plan-fix-button" onClick={fixMyPlan}>
-                Fix my plan to finish everything
+                Fix my plan
               </button>
             )}
             <div className="button-row">
@@ -3419,7 +3481,7 @@ function YourPlan({
             <strong>🔥 {plan.streakDays} days</strong>
           </div>
           <div className="plan-standing-row">
-            <span>Boss level</span>
+            <span>Boss</span>
             <strong>
               {plan.bossBest
                 ? `best ${plan.bossBest.score}/${plan.bossBest.total}`

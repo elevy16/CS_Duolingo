@@ -7,7 +7,7 @@
 export function ComeBackFlag({
   flagged,
   onToggle,
-  flaggedLabel = 'Coming back tomorrow',
+  flaggedLabel = 'Review tomorrow',
 }: {
   flagged: boolean;
   onToggle: () => void;
@@ -26,8 +26,8 @@ export function ComeBackFlag({
         }
         title={
           flagged
-            ? 'This returns in review tomorrow. Tap to unflag.'
-            : 'Right answer, shaky understanding? Flag it and it returns in review tomorrow. No penalty.'
+            ? 'Review tomorrow. Tap to unflag.'
+            : 'Review tomorrow. No penalty.'
         }
         onClick={onToggle}
       >
