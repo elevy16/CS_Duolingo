@@ -59,7 +59,7 @@ describe('ask and flag everywhere', () => {
     expect(modes).toContain('isFlagged');
   });
 
-  it('glossary is compact rows, one expanded ask, no per-term flag', () => {
+  it('glossary is compact rows, definition-only expand, no ask or per-term flag', () => {
     const modes = source('LearningModes.tsx');
     const glossary = modes.slice(
       modes.indexOf('export function Glossary'),
@@ -68,10 +68,13 @@ describe('ask and flag everywhere', () => {
     // Stage naming, matching the rest of the app.
     expect(glossary).toContain('Stage ${entry.level}');
     expect(glossary).not.toContain('Level ${entry.level}');
-    // Tap to expand, one open term at a time, so only one ask box shows.
+    // Tap to expand, one open term at a time, definition only: no ask
+    // bubble at all in the glossary.
     expect(glossary).toContain('aria-expanded={open}');
     expect(glossary).toContain('setExpanded(open ? null : key)');
-    expect(glossary.match(/Ask about this term/g)).toHaveLength(1);
+    expect(glossary).toContain('{open && <p className="lesson-text">{entry.definition}</p>}');
+    expect(glossary).not.toContain('Ask about this term');
+    expect(glossary).not.toContain('StudyTools');
     // No come-back flag on glossary terms.
     expect(glossary).not.toContain('isCardFlagged');
     expect(glossary).not.toContain('onToggleCard');

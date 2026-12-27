@@ -694,8 +694,7 @@ body { background: #dbe4f0; }
 }
 .glossary-row:focus-visible { outline: 3px solid var(--accent, #12805c); outline-offset: -3px; }
 .glossary-chevron { flex: none; color: var(--muted); font-size: 15px; }
-.glossary-entry .lesson-text { margin: 0 14px 10px; }
-.glossary-entry .study-tools { margin: 0 14px 12px; }
+.glossary-entry .lesson-text { margin: 0 14px 12px; }
 .trap-entry .lesson-text { margin: 6px 0; }
 .traps-section { margin: 14px 0; }
 

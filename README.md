@@ -347,7 +347,7 @@ Five modes train performance and retention, not just recognition:
 - **Growing glossary.** Terms appear only after they have actually been
   met in a completed chunk or a topic's flashcards, in plain words,
   searchable, grouped by stage and topic as compact rows that expand
-  on tap to the definition and one ask box. It grows with the learner
+  on tap to the definition only. It grows with the learner
   instead of overwhelming her.
 
 

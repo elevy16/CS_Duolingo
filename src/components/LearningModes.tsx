@@ -819,8 +819,8 @@ export function Glossary({
   onExit: () => void;
 }) {
   const [query, setQuery] = useState('');
-  // One expanded term at a time: compact rows, and a single ask box
-  // only inside the open term. No per-term flag, that was overkill here.
+  // One expanded term at a time: compact rows, definition only inside
+  // the open term. No ask box or per-term flag here, that was overkill.
   const [expanded, setExpanded] = useState<string | null>(null);
   const all = useMemo(() => glossaryEntries(progress, topics, units), [progress]);
   const entries = searchGlossary(all, query);
@@ -873,18 +873,7 @@ export function Glossary({
                       {open ? '▾' : '▸'}
                     </span>
                   </button>
-                  {open && (
-                    <>
-                      <p className="lesson-text">{entry.definition}</p>
-                      <StudyTools
-                        topicTitle={entry.topicTitle}
-                        chunkTitle="Glossary"
-                        prompt={`What does "${entry.term}" mean?`}
-                        context={`Term: ${entry.term}. Definition: ${entry.definition}`}
-                        placeholder="Ask about this term…"
-                      />
-                    </>
-                  )}
+                  {open && <p className="lesson-text">{entry.definition}</p>}
                 </div>
               );
             })}
