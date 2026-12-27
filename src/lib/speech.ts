@@ -53,7 +53,9 @@ export const CS_PHRASES: readonly string[] = [
  *
  * Speech recognition hears "O of n" as the word "ON", "all of N", or
  * "out of N", "O of log n" as "all of login", and "O of one" as
- * "out of one". Those rewrites are only safe with complexity context:
+ * "all of one", "out of one", "over one", or a bare "of one", and
+ * "O of n" squashed all the way down to the number "11". Those
+ * rewrites are only safe with complexity context:
  * ordinary "turn it ON", "the light is ON", "arrive ON time",
  * "all of login attempts failed", "all of n elements", and "made out of
  * one piece" must survive untouched. Uppercase ON is itself a signal
@@ -71,7 +73,16 @@ function correctBigOGarbles(text: string): string {
   // lowercase "on" ("it is on"); only the exact garble spellings count.
   const isNToken = (token: string) =>
     /^(?:ON|O\s+N|[Oo]h\s+[Ee]n|[Oo]\s+[Ee]n)$/.test(token);
+  // Every way "O of one" arrives: "all/out/over of one", "over one",
+  // or a bare "of one" with the O swallowed entirely.
+  const oneGarble =
+    '(?:(?:all|out|over)\\s+of\\s+(?:one|1)|over\\s+(?:one|1)|of\\s+(?:one|1))';
   let out = text;
+
+  // The correctly-heard forms first, so the bare "of one" garble below
+  // cannot match inside "oh of one" / "O of one" and leave a stray O.
+  out = out.replace(/\b[Bb]ig\s+(?:oh|o)\s+of\s+(?:one|1)\b/gi, 'Big O(1)');
+  out = out.replace(/\b(?:oh|o)\s+of\s+(?:one|1)\b/gi, 'O(1)');
 
   // "big all of login" / "big out of N" / "big ON login" / "big ON".
   out = out.replace(
@@ -87,7 +98,7 @@ function correctBigOGarbles(text: string): string {
     'Big O(n^2)',
   );
   out = out.replace(/\b[Bb]ig\s+(?:all|out)\s+of\s+(?:n|en)\b/gi, 'Big O(n)');
-  out = out.replace(/\b[Bb]ig\s+(?:all|out)\s+of\s+(?:one|1)\b/gi, 'Big O(1)');
+  out = out.replace(new RegExp(`\\b[Bb]ig\\s+${oneGarble}\\b`, 'gi'), 'Big O(1)');
   out = out.replace(
     new RegExp(`\\b[Bb]ig\\s+${nToken}\\s+${logToken}`, 'g'),
     'Big O(n log n)',
@@ -120,7 +131,7 @@ function correctBigOGarbles(text: string): string {
   out = out.replace(new RegExp(`\\b${nToken}\\s+${logToken}`, 'g'), 'O(n log n)');
   out = out.replace(new RegExp(`\\b${nToken}\\s+squared\\b`, 'g'), 'O(n^2)');
 
-  // "O one" / "all one" / "out of one" is O(1) only in complexity
+  // "O one" / "all of one" / "over one" / "of one" is O(1) only in complexity
   // context; "all one team", "made out of one piece", and "out of one
   // hundred" stay ordinary.
   const complexitySubject =
@@ -138,37 +149,46 @@ function correctBigOGarbles(text: string): string {
     '(?=\\s+(?:time|space|complexity|and|or|but|because|so|for|than|versus|vs\\.?|when|while|if|then|is|are|was|were|in|on|at|with|without)\\b|[.!?,;:]|$)';
   out = out.replace(
     new RegExp(
-      `\\b(${complexitySubject}${complexityVerb})(?:(?:all|out)\\s+of\\s+(?:one|1)\\b${subjectFollower}|(?:all|oh|o)\\s+(?:one|1)\\b${subjectFollower})`,
+      `\\b(${complexitySubject}${complexityVerb})(?:${oneGarble}\\b${subjectFollower}|(?:all|oh|o)\\s+(?:one|1)\\b${subjectFollower})`,
       'gi',
     ),
     '$1O(1)',
   );
   out = out.replace(
     new RegExp(
-      `\\b((?:in|by|than|versus|vs\\.?|compared\\s+to)\\s+)(?:(?:all|out)\\s+of\\s+(?:one|1)\\b${notationFollower}|(?:oh|o)\\s+(?:one|1)\\b${notationFollower})`,
+      `\\b((?:in|by|than|versus|vs\\.?|compared\\s+to)\\s+)(?:${oneGarble}\\b${notationFollower}|(?:oh|o)\\s+(?:one|1)\\b${notationFollower})`,
       'gi',
     ),
     '$1O(1)',
   );
-  // "out of one time" / "all of one space": the trailing complexity
+  // "over one time" / "of one space": the trailing complexity
   // noun gives it away, unless it is an ordinary time slot/period.
   out = out.replace(
-    /\b(?:all|out)\s+of\s+(?:one|1)\b(?=\s+(?:time(?!\s+(?:slot|period|frame|window)\b)|space|complexity)\b)/gi,
+    new RegExp(
+      `(?<!\\b(?:made|part|each|one|kind|type|sort)\\s)\\b${oneGarble}\\b(?=\\s+(?:time(?!\\s+(?:slot|period|frame|window)\\b)|space|complexity)\\b)`,
+      'gi',
+    ),
     'O(1)',
   );
-  // A bare copula with nothing ordinary after it: "it is out of one",
-  // "that stays all of one." — but not "out of one of the boxes".
+  // A bare copula with nothing ordinary after it: "it is over one",
+  // "that stays of one." — but not "out of one of the boxes".
   out = out.replace(
     new RegExp(
-      `\\b((?:is|are|was|were|be|stays?|remains?|becomes?)\\s+)(?:all|out)\\s+of\\s+(?:one|1)\\b${notationFollower}`,
+      `\\b((?:is|are|was|were|be|stays?|remains?|becomes?)\\s+)${oneGarble}\\b${notationFollower}`,
       'gi',
     ),
     '$1O(1)',
   );
   // A whole answer that is just the notation, however it was heard.
-  out = out.replace(/^\s*(?:all|out)\s+of\s+(?:one|1)\s*([.!?]?)\s*$/i, 'O(1)$1');
   out = out.replace(
-    /^\s*(?:all|out)\s+of\s+(?:one|1)\b(?=\s+(?:is|are|was|were|means)\b)/i,
+    new RegExp(`^\\s*${oneGarble}\\s*([.!?]?)\\s*$`, 'i'),
+    'O(1)$1',
+  );
+  out = out.replace(
+    new RegExp(
+      `^\\s*${oneGarble}\\b(?=\\s+(?:is|are|was|were|means)\\b)`,
+      'i',
+    ),
     'O(1)',
   );
   // Already talking complexity ("hash map lookup, out of one, because
@@ -181,7 +201,7 @@ function correctBigOGarbles(text: string): string {
   ) {
     out = out.replace(
       new RegExp(
-        `(?<!\\bmade\\s)(?<!\\bone\\s)\\b(?:all|out)\\s+of\\s+(?:one|1)\\b${subjectFollower}`,
+        `(?<!\\b(?:made|part|each|one|kind|type|sort|all|out|over)\\s)\\b${oneGarble}\\b${subjectFollower}`,
         'gi',
       ),
       'O(1)',
@@ -208,6 +228,60 @@ function correctBigOGarbles(text: string): string {
     ),
     'O(n)',
   );
+
+  // "O of n" heard as the number "11" ("oh en" squashed). Only with
+  // complexity context: "there are 11 elements", "chapter 11", "meet
+  // at 11", "by 11:30", "11.5", and "11 squared is 121" stay ordinary.
+  // The guards after 11 reject clock times and decimals.
+  const eleven = '11(?!\\s*:\\d|\\.\\d)';
+  out = out.replace(new RegExp(`\\b[Bb]ig\\s+${eleven}\\b`, 'g'), 'Big O(n)');
+  out = out.replace(
+    new RegExp(
+      `\\b(${complexitySubject}${complexityVerb})${eleven}\\s+squared\\b${subjectFollower}`,
+      'gi',
+    ),
+    '$1O(n^2)',
+  );
+  out = out.replace(
+    new RegExp(
+      `\\b(${complexitySubject}${complexityVerb})${eleven}\\b${subjectFollower}`,
+      'gi',
+    ),
+    '$1O(n)',
+  );
+  // "runs in 11 time", but never a bare deadline "finish by 11".
+  out = out.replace(
+    new RegExp(
+      `\\b((?:in|bounded\\s+by|proportional\\s+to)\\s+)${eleven}\\b(?=\\s+(?:time|space|complexity)\\b)`,
+      'gi',
+    ),
+    '$1O(n)',
+  );
+  out = out.replace(
+    new RegExp(
+      `\\b((?:than|versus|vs\\.?|compared\\s+to)\\s+)${eleven}\\b${notationFollower}`,
+      'gi',
+    ),
+    '$1O(n)',
+  );
+  // A whole answer that is just the notation, heard as a number.
+  out = out.replace(/^\s*11\s*([.!?]?)\s*$/, 'O(n)$1');
+  out = out.replace(
+    /^\s*11\b(?=\s+(?:is|means)\s+(?:linear|the\s+complexity|complexity)\b)/i,
+    'O(n)',
+  );
+  // Already talking complexity ("O(1) for lookup and 11 for search"):
+  // a remaining 11 with nothing ordinary after it is the notation.
+  if (
+    /(?:\bBig\s+O\b|\bO\([^)]*\)|\bcomplexity\b|\blookup\b|\bconstant\s+time\b|\blogarithmic\b|\blinear\s+time\b)/i.test(
+      out,
+    )
+  ) {
+    out = out.replace(
+      new RegExp(`\\b((?:and|or|than|versus|vs\\.?)\\s+)${eleven}\\b${notationFollower}`, 'gi'),
+      '$1O(n)',
+    );
+  }
 
   // Bare "ON" becomes O(n) only with complexity context around it.
   // A one-word answer of just "ON" is the notation, not the preposition.

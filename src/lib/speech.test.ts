@@ -105,8 +105,56 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
     expect(correctCsTranscript('lookup is big out of one')).toBe(
       'lookup is Big O(1)',
     );
+    expect(correctCsTranscript('lookup is all of one because it jumps straight there')).toBe(
+      'lookup is O(1) because it jumps straight there',
+    );
+    expect(correctCsTranscript('hash map lookup is over one')).toBe(
+      'hash map lookup is O(1)',
+    );
+    expect(correctCsTranscript('lookup is of one')).toBe('lookup is O(1)');
+    expect(correctCsTranscript('it stays over one')).toBe('it stays O(1)');
+    expect(correctCsTranscript("that's of one")).toBe("that's O(1)");
+    expect(correctCsTranscript('over one')).toBe('O(1)');
+    expect(correctCsTranscript('of one')).toBe('O(1)');
+    expect(correctCsTranscript('all of one')).toBe('O(1)');
+    expect(correctCsTranscript('Over one is constant time')).toBe(
+      'O(1) is constant time',
+    );
+    expect(correctCsTranscript('Of one means constant time')).toBe(
+      'O(1) means constant time',
+    );
+    expect(correctCsTranscript('it runs in over one time')).toBe(
+      'it runs in O(1) time',
+    );
+    expect(correctCsTranscript('faster than of one')).toBe('faster than O(1)');
+    expect(correctCsTranscript('lookup is big over one')).toBe(
+      'lookup is Big O(1)',
+    );
+    expect(correctCsTranscript('lookup is big of one')).toBe(
+      'lookup is Big O(1)',
+    );
+    expect(correctCsTranscript('hash map lookup, over one, because it jumps straight there')).toBe(
+      'hash map lookup, O(1), because it jumps straight there',
+    );
     expect(correctCsTranscript('lookup is O of N')).toBe('lookup is O(n)');
     expect(correctCsTranscript('lookup is oh of N')).toBe('lookup is O(n)');
+    // "O of n" heard as the number 11.
+    expect(correctCsTranscript('search is 11')).toBe('search is O(n)');
+    expect(correctCsTranscript('the complexity is 11')).toBe(
+      'the complexity is O(n)',
+    );
+    expect(correctCsTranscript("that's 11")).toBe("that's O(n)");
+    expect(correctCsTranscript('11')).toBe('O(n)');
+    expect(correctCsTranscript('11 is linear time')).toBe('O(n) is linear time');
+    expect(correctCsTranscript('it runs in 11 time')).toBe('it runs in O(n) time');
+    expect(correctCsTranscript('faster than 11')).toBe('faster than O(n)');
+    expect(correctCsTranscript('sorting is big 11')).toBe('sorting is Big O(n)');
+    expect(correctCsTranscript('sorting is 11 squared')).toBe(
+      'sorting is O(n^2)',
+    );
+    expect(correctCsTranscript('O(1) for lookup and 11 for search')).toBe(
+      'O(1) for lookup and O(n) for search',
+    );
   });
 
   it('fixes squashed and split data-structure names, keeping plurals', () => {
@@ -217,6 +265,28 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
       'we ran out of one time slot',
       'the items are out of order',
       'all of one team wore the same color',
+      'made of one piece of wood',
+      'she is part of one team',
+      'each of one hundred students passed',
+      'over one hundred people came',
+      'it took over one hour to finish',
+      'she jumped over one fence',
+      'over one of the boxes was open',
+      'it is over one of the boxes',
+      'kind of one thing at a time',
+      'we are of one mind on this',
+      'a story of one time period',
+      'over one time slot was left',
+      'there are 11 elements in the array',
+      '11 students came to class',
+      'chapter 11 covers graphs',
+      'we meet at 11',
+      'finish by 11',
+      'finish by 11:30 tonight',
+      'the answer is 11.5',
+      'it costs 11 dollars',
+      '11 squared is 121',
+      'she scored 11 out of 11',
     ];
     for (const sentence of ordinary) {
       expect(correctCsTranscript(sentence)).toBe(sentence);

@@ -1938,6 +1938,17 @@ body { background: #dbe4f0; }
   .connection-node, .checkpoint-node { background: none; }
   .trail-disc { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); }
 }
+/* Disc only, no rectangle behind: legacy box rules above
+   (.checkpoint-node.available, .connection-node.done, locked states,
+   dark variants) outrank the plain .trail-node reset, so this
+   two-class reset comes last and wins in every state and theme. */
+.connection-node.trail-node, .checkpoint-node.trail-node {
+  background: none; border: none; box-shadow: none;
+  padding: 0; margin-top: 0; border-radius: 0; max-width: none;
+}
+.connection-node.trail-node.current, .checkpoint-node.trail-node.current {
+  margin-top: 30px;
+}
 
 /* Sticky top dash: streak / freezes / hearts / XP in a floating
    pill like the bottom nav, stays put while the path scrolls. */

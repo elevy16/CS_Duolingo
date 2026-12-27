@@ -196,6 +196,10 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('connection-initials');
     expect(appSource).not.toContain('<span className="topic-label">{connection.title}</span>');
     expect(appSource).toContain('<h2>{connection.title}</h2>');
+    // Disc only: no rectangle behind connection/checkpoint nodes.
+    expect(styles).toMatch(
+      /\.connection-node\.trail-node, \.checkpoint-node\.trail-node \{[^}]*background: none; border: none; box-shadow: none;/,
+    );
     // Review ring segments have wide, visible gaps.
     expect(appSource).toContain('Math.min(16, (circumference / reviewSegments) * 0.38)');
     expect(appSource).toContain('glowForTopic');
