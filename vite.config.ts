@@ -5,11 +5,28 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => ({
   test: { css: true },
+  // Build stamp shown in the menu so it is obvious which version is
+  // actually running after an update.
+  define: { __BUILD_ID__: JSON.stringify(new Date().toISOString()) },
   base: loadEnv(mode, '.', '').VITE_BASE ?? '/',
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Prompt, not autoUpdate: the app registers the worker itself
+      // (UpdateBanner) with updateViaCache:'none' and active
+      // foreground checks, then offers a tap-to-refresh banner.
+      // autoUpdate silently swapped workers only when iOS happened
+      // to check, which meant many close/reopen cycles on the old
+      // version. clientsClaim lets the new worker take over the
+      // moment she taps refresh; skipWaiting stays off so a new
+      // version never yanks the page mid-lesson.
+      registerType: 'prompt',
+      injectRegister: false,
+      workbox: {
+        clientsClaim: true,
+        skipWaiting: false,
+        cleanupOutdatedCaches: true,
+      },
       includeAssets: ['icons/icon.svg'],
       manifest: {
         name: 'CS Duolingo',

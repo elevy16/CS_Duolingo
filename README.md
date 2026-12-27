@@ -207,6 +207,10 @@ actually open every day.
   when you deploy it and tap a tutor button.
   Progress can be exported to a JSON file and imported in another browser,
   with a confirmation step before anything is overwritten.
+  Updates check themselves whenever the app comes back to the foreground;
+  when a new version is ready, a "New version ready" banner offers a
+  one-tap refresh (the menu also has Check for updates and shows the
+  running version's build stamp), so there is no close-and-reopen dance.
 
 ## How free-text answers are graded
 

@@ -74,6 +74,7 @@ import { twoMinuteVersions } from './data/twoMinute';
 import { topicConnections } from './data/connections';
 import { ChunkPlayer, FreeTextCheck, recallFlag, type FlagHandlers } from './components/ChunkPlayer';
 import { StudyTools } from './components/StudyTools';
+import { formatBuildStamp, requestUpdateCheck } from './lib/pwaUpdate';
 import { ComeBackFlag } from './components/ComeBackFlag';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
@@ -1016,6 +1017,16 @@ export default function App() {
                     />
                   </label>
                 </div>
+                <div className="menu-settings-row">
+                  <button
+                    role="menuitem"
+                    className="menu-item menu-item-small"
+                    onClick={() => { setMenuOpen(false); requestUpdateCheck(); }}
+                  >
+                    Check for updates
+                  </button>
+                </div>
+                <p className="menu-version">Version {formatBuildStamp(__BUILD_ID__)}</p>
               </nav>
             </>
           )}
