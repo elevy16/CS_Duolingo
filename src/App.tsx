@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { topics, topicById, units } from './data/curriculum';
 import { audienceLabel, mftCurriculum, PATH_STAGES, topicTags, topicsForPath, type PathMode, type PathStage } from './data/tags';
-import type { Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
+import type { Card, Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
 import {
   chunksDoneCount,
   completeChunk,
@@ -31,6 +31,11 @@ import {
   rank,
   recordError,
   toggleFlaggedQuestion,
+  toggleStillLearningCard,
+  isStillLearning,
+  dueStillLearningCards,
+  recordStillLearningCards,
+  clearStillLearningCards,
   dueFlaggedQuestions,
   answerFlaggedQuestion,
   isFlagged,
@@ -66,7 +71,8 @@ import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
 import { twoMinuteVersions } from './data/twoMinute';
 import { topicConnections } from './data/connections';
-import { ChunkPlayer, FreeTextCheck, type FlagHandlers } from './components/ChunkPlayer';
+import { ChunkPlayer, FreeTextCheck, recallFlag, type FlagHandlers } from './components/ChunkPlayer';
+import { StudyTools } from './components/StudyTools';
 import { ComeBackFlag } from './components/ComeBackFlag';
 import { BossLevel, FakeStudent, Glossary, MockInterview, TrapsView } from './components/LearningModes';
 import { bossLockReason, learnedTopics } from './lib/learningModes';
@@ -419,6 +425,22 @@ export default function App() {
   const outcomeFor = (topic: Topic, chunk: Chunk) => ({
     onComplete: () => finishChunk(topic, chunk),
     onRightAnswer: () => { if (!progress.topics[topic.id]?.chunksDone[chunk.id]) setProgress((p) => ({ ...p, xp: p.xp + 5 })); },
+    onFlashcardsSettled: (known: Card[], stillLearning: Card[]) => {
+      setProgress((p) =>
+        recordStillLearningCards(
+          clearStillLearningCards(
+            p,
+            known.map((c) => ({ topicId: topic.id, front: c.front })),
+          ),
+          stillLearning.map((c) => ({
+            topicId: topic.id,
+            topicTitle: topic.title,
+            front: c.front,
+            back: c.back,
+          })),
+        ),
+      );
+    },
     onVoiceCards: () => {
       const next = recordQuestActivity(progress, 'speak');
       setProgress(next);
@@ -442,7 +464,19 @@ export default function App() {
   const flagHandlers: FlagHandlers = {
     isFlagged: (topicId, question) => isFlagged(progress, topicId, question),
     onToggle: (snapshot) => setProgress((p) => toggleFlaggedQuestion(p, snapshot)),
+    isCardFlagged: (topicId, front) => isStillLearning(progress, topicId, front),
+    onToggleCard: (topic, card) =>
+      setProgress((p) =>
+        toggleStillLearningCard(p, {
+          topicId: topic.id,
+          topicTitle: topic.title,
+          front: card.front,
+          back: card.back,
+        }),
+      ),
   };
+  const stillLearningCount = (progress.stillLearningCards ?? []).length;
+  const dueStillLearning = dueStillLearningCards(progress);
   const dueFlagged = dueFlaggedQuestions(progress);
   const flaggedCount = (progress.flaggedQuestions ?? []).length;
 
@@ -487,6 +521,8 @@ export default function App() {
           prompt={topic.reviewQuestion}
           concepts={promptConcepts(topic, 'review')}
           keyPoints={keyPointsForConcepts(topic, promptConcepts(topic, 'review'))}
+          flags={flagHandlers}
+          flagSource="review"
           onPass={() => {
             const graded = gradeReview(progress, topic, true);
             const next = view.mixed ? recordMixedReview(graded) : graded;
@@ -518,6 +554,7 @@ export default function App() {
     return (
       <ReviewDeck
         progress={progress}
+        flags={flagHandlers}
         onExit={() => setView({ name: 'home' })}
         onFinish={(results) => {
           const next = gradeDeckSession(progress, results);
@@ -527,7 +564,7 @@ export default function App() {
           setCelebration(
             results.length === 0
               ? ''
-              : `Review deck done: ${got} of ${results.length} recalled. Partly-there topics return in two days, shaky ones tomorrow.`,
+              : `Review deck done: ${got} of ${results.length} recalled. Cards still learning return tomorrow and keep returning until they stick.`,
           );
           setView({ name: 'home' });
         }}
@@ -687,12 +724,12 @@ export default function App() {
 
 
   if (view.name === 'mixed') {
-    return <MixedRound progress={progress} onExit={() => setView({ name: 'home' })}
+    return <MixedRound progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onFinish={(score, total) => { const next = recordQuestActivity(recordMixedReview(progress), 'review'); setProgress(next); maybeConfetti(progress, next); setCelebration(`Mixed review done: ${score} of ${total} across five topics.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
   if (view.name === 'flagged') {
-    return <FlaggedReview progress={progress} onExit={() => setView({ name: 'home' })}
+    return <FlaggedReview progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onAnswer={(id, correct, stillFlagged) => { const next = answerFlaggedQuestion(progress, id, correct, stillFlagged); setProgress(next); maybeConfetti(progress, next); }}
       onFinish={(cleared, total) => {
         setCelebration(total === 0 ? '' : cleared === total
@@ -702,29 +739,29 @@ export default function App() {
       }} />;
   }
   if (view.name === 'errors') {
-    return <ErrorReview progress={progress} onExit={() => setView({ name: 'home' })}
+    return <ErrorReview progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onRetest={(id, correct) => setProgress((p) => recordErrorRetest(p, id, correct))} />;
   }
   if (view.name === 'coding') {
-    return <CodingPatterns progress={progress} onExit={() => setView({ name: 'home' })}
+    return <CodingPatterns progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))}
       onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); maybeConfetti(progress, next); }} />;
   }
   if (view.name === 'mock') {
-    return <MockInterview progress={progress} onExit={() => setView({ name: 'home' })}
+    return <MockInterview progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onFinish={(patternId, rubricDone) => { const next = recordMockInterview(progress, patternId); setProgress(next); maybeConfetti(progress, next, { mockComplete: true }); setCelebration(`Mock interview done. Rubric: ${rubricDone} of 6 honestly checked. `); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'boss') {
-    return <BossLevel progress={progress} onExit={() => setView({ name: 'home' })}
+    return <BossLevel progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onFinish={(score, total) => { const next = recordBoss(progress, score, total); setProgress(next); maybeConfetti(progress, next); setCelebration(`Boss level complete: ${score} of ${total}, only from topics you have learned.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation,patternId)=>setProgress((p)=>recordError(loseHeart(p),{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,patternId,day:todayISO()}))} />;
   }
   if (view.name === 'fake-student') {
-    return <FakeStudent progress={progress} onExit={() => setView({ name: 'home' })}
+    return <FakeStudent progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onFinish={(topicId) => { const next = recordFakeStudent(progress, topicId); setProgress(next); maybeConfetti(progress, next); setCelebration('Lesson taught. Explaining it is how it sticks.'); setView({ name: 'home' }); }} />;
   }
   if (view.name === 'glossary') {
-    return <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />;
+    return <Glossary progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })} />;
   }
   if (view.name === 'mft-curriculum') {
     return (
@@ -773,11 +810,11 @@ export default function App() {
     );
   }
   if (view.name === 'two-minute') {
-    return <TwoMinuteSheet progress={progress} onExit={() => setView({ name: 'home' })}
+    return <TwoMinuteSheet progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onTopic={(topicId) => { setCelebration(''); setView({ name: 'topic', topicId }); }} />;
   }
   if (view.name === 'simulation') {
-    return <Simulation progress={progress} onExit={() => setView({ name: 'home' })}
+    return <Simulation progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onFinish={(score,total,seenIds) => { setProgress((p)=>recordSeenQuestions(recordSimulation(p), seenIds)); setCelebration(`Simulation complete: ${score} of ${total}. Category breakdown was shown at the end.`); setView({ name: 'home' }); }}
       onWrong={(topic,q,chosen,correct,explanation)=>setProgress((p)=>recordError(p,{topicId:topic.id,topicTitle:topic.title,question:q,chosen,correct,explanation,day:todayISO()}))} />;
   }
@@ -877,15 +914,22 @@ export default function App() {
                 </button>
                 <button
                   role="menuitem"
-                  className={banked === 0 ? 'menu-item menu-item-locked' : 'menu-item'}
-                  disabled={banked === 0}
+                  className={banked === 0 && stillLearningCount === 0 ? 'menu-item menu-item-locked' : 'menu-item'}
+                  disabled={banked === 0 && stillLearningCount === 0}
                   onClick={() => goFromMenu({ name: 'deck' })}
                 >
                   <span className="menu-item-title">
-                    {banked === 0 && <LockIcon />}
+                    {banked === 0 && stillLearningCount === 0 && <LockIcon />}
                     <span className="menu-item-main">Review deck</span>
                   </span>
-                  {banked === 0 && <span className="menu-item-sub">Bank a topic to unlock</span>}
+                  {banked === 0 && stillLearningCount === 0 ? (
+                    <span className="menu-item-sub">Bank a topic to unlock</span>
+                  ) : stillLearningCount > 0 ? (
+                    <span className="menu-item-sub">
+                      {stillLearningCount} still learning
+                      {dueStillLearning.length > 0 ? ` · ${dueStillLearning.length} due` : ' · back tomorrow'}
+                    </span>
+                  ) : null}
                 </button>
                 {flaggedCount > 0 && (
                   <button role="menuitem" className="menu-item" onClick={() => goFromMenu({ name: 'flagged' })}>
@@ -1074,7 +1118,7 @@ export default function App() {
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0 || dueFlagged.length > 0) && (
+            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0 || dueFlagged.length > 0 || dueStillLearning.length > 0) && (
             <div className="dashboard-secondary-grid">
               {reviews.length > 0 && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
@@ -1094,6 +1138,12 @@ export default function App() {
                   <span className="button-sub">{dueFlagged.length} flagged due</span>
                 </button>
               )}
+              {dueStillLearning.length > 0 && (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
+                  <span className="button-main">Still learning</span>
+                  <span className="button-sub">{dueStillLearning.length} card{dueStillLearning.length === 1 ? '' : 's'} due</span>
+                </button>
+              )}
               {mixed && (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mixed' })}>
                   <span className="button-main">Mixed</span>
@@ -1105,7 +1155,7 @@ export default function App() {
           </div>
         </section>
 
-        {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0) && (
+        {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0 || stillLearningCount > 0) && (
           <section className="review-section">
             <h3>Review</h3>
             <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
@@ -1114,6 +1164,16 @@ export default function App() {
                 <button className="chunk-row" onClick={() => setView({ name: 'flagged' })}>
                   <span>Come back to this</span>
                   <span className="chunk-kind">{dueFlagged.length > 0 ? `${dueFlagged.length} flagged · due` : `${flaggedCount} flagged · tomorrow`}</span>
+                </button>
+              )}
+              {stillLearningCount > 0 && (
+                <button className="chunk-row" onClick={() => setView({ name: 'deck' })}>
+                  <span>Still learning cards</span>
+                  <span className="chunk-kind">
+                    {dueStillLearning.length > 0
+                      ? `${dueStillLearning.length} of ${stillLearningCount} due today`
+                      : `${stillLearningCount} back tomorrow`}
+                  </span>
                 </button>
               )}
               {reviews.map(({ topic, shaky }) => (
@@ -1414,28 +1474,46 @@ function ReviewDeck({
   progress,
   onExit,
   onFinish,
+  flags,
 }: {
   progress: Progress;
   onExit: () => void;
   onFinish: (results: DeckResult[]) => void;
+  flags?: FlagHandlers;
 }) {
   const [deck] = useState(() => reviewDeck(progress, topics));
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<DeckResult[]>([]);
   const current = deck[index];
 
+  const stillTotal = (progress.stillLearningCards ?? []).length;
+  const stillDue = dueStillLearningCards(progress).length;
   if (!current) {
     return (
       <main className="page">
         <button className="link-button" onClick={onExit}>← Home</button>
         <h2>Review deck</h2>
-        <p className="lesson-text">Learn a topic first. Banked topics deal their flashcards here.</p>
+        <p className="lesson-text">
+          {stillTotal > 0
+            ? `${stillTotal} card${stillTotal === 1 ? '' : 's'} still learning, back tomorrow. Nothing is dropped.`
+            : 'Learn a topic first. Banked topics deal their flashcards here.'}
+        </p>
       </main>
     );
   }
 
   const answer = (outcome: CardOutcome) => {
-    const next = [...results, { topicId: current.topic.id, gotIt: outcomeKnown(outcome), outcome }];
+    const next = [
+      ...results,
+      {
+        topicId: current.topic.id,
+        topicTitle: current.topic.title,
+        front: current.card.front,
+        back: current.card.back,
+        gotIt: outcomeKnown(outcome),
+        outcome,
+      },
+    ];
     if (index + 1 >= deck.length) onFinish(next);
     else {
       setResults(next);
@@ -1449,6 +1527,9 @@ function ReviewDeck({
       <h2>Review deck</h2>
       <p className="hint">
         Card {index + 1} of {deck.length} · {current.topic.short}
+        {stillTotal > 0
+          ? ` · ${stillTotal} still learning (${stillDue} due today), they keep returning until recalled`
+          : ''}
       </p>
       <VoiceFlashcard
         key={index}
@@ -1458,6 +1539,22 @@ function ReviewDeck({
         shakyLabel="Still shaky"
         shakyFirst
         onOutcome={answer}
+      />
+      <StudyTools
+        topicTitle={current.topic.title}
+        chunkTitle="Review deck"
+        prompt={`What does "${current.card.front}" mean?`}
+        context={`Term: ${current.card.front}. Meaning: ${current.card.back}`}
+        placeholder="Ask about this card…"
+        flag={
+          flags
+            ? {
+                flagged: flags.isCardFlagged(current.topic.id, current.card.front),
+                flaggedLabel: 'Still learning · back tomorrow',
+                onToggle: () => flags.onToggleCard(current.topic, current.card),
+              }
+            : undefined
+        }
       />
     </main>
   );
@@ -1563,18 +1660,31 @@ function Checkpoint({
           </button>
         </div>
       )}
+      <StudyTools
+        topicTitle={topic.title}
+        chunkTitle="Checkpoint"
+        prompt={question.q}
+        context={
+          picked !== null
+            ? `Question: ${question.q} Correct answer: ${question.choices[question.answer]}. ${question.explanation}`
+            : `Question: ${question.q} Choices: ${question.choices.join(' | ')}. Do not reveal the answer unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this question…"
+      />
     </main>
   );
 }
 
 
-function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
+function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, flags, flagSource = 'mixed' }: {
   title: string;
   items: { topic: Topic; question: { q: string; choices: string[]; answer: number; explanation: string } }[];
   onExit: () => void;
   onFinish: (score: number, total: number, byCategory?: Record<string, { right: number; total: number }>) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
   timedMinutes?: number;
+  flags?: FlagHandlers;
+  flagSource?: FlaggedQuestion['source'];
 }) {
   const [index, setIndex] = useState(0);
   const [score, setScore] = useState(0);
@@ -1606,6 +1716,35 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
       <p className="hint">Question {index + 1} of {items.length} · {topic.short} · score {score}
         {timedMinutes ? ` · ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} left` : ''}</p>
       {timedMinutes && secondsLeft === 0 && <p className="banner">Time is up. Finish this question, then see your breakdown.</p>}
+      <StudyTools
+        topicTitle={topic.title}
+        chunkTitle={title}
+        prompt={question.q}
+        context={
+          picked !== null && !timedMinutes
+            ? `Question: ${question.q} Correct answer: ${question.choices[question.answer]}. ${question.explanation}`
+            : `Question: ${question.q} Choices: ${question.choices.join(' | ')}. Do not reveal the answer unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this question…"
+        ask={!timedMinutes}
+        flag={
+          flags
+            ? {
+                flagged: flags.isFlagged(topic.id, question.q),
+                onToggle: () =>
+                  flags.onToggle({
+                    topicId: topic.id,
+                    topicTitle: topic.title,
+                    question: question.q,
+                    choices: question.choices,
+                    correct: question.choices[question.answer],
+                    explanation: question.explanation,
+                    source: flagSource,
+                  }),
+              }
+            : undefined
+        }
+      />
       <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
@@ -1634,8 +1773,8 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes }: {
   );
 }
 
-function MixedRound({ progress, onExit, onFinish, onWrong }: {
-  progress: Progress; onExit: () => void;
+function MixedRound({ progress, onExit, onFinish, onWrong, flags }: {
+  progress: Progress; onExit: () => void; flags?: FlagHandlers;
   onFinish: (score: number, total: number) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
 }) {
@@ -1645,11 +1784,12 @@ function MixedRound({ progress, onExit, onFinish, onWrong }: {
     const shuffled = shuffleChoices(q.choices, q.answer, `mixed-${todayISO()}-${q.q}`);
     return [{ topic, question: { ...q, choices: shuffled.choices, answer: shuffled.answer } }];
   }), [progress]);
-  return <QuizRunner title="Mixed review" items={items} onExit={onExit} onFinish={onFinish} onWrong={onWrong} />;
+  return <QuizRunner title="Mixed review" items={items} onExit={onExit} onFinish={onFinish} onWrong={onWrong} flags={flags} flagSource="mixed" />;
 }
 
-function ErrorReview({ progress, onExit, onRetest }: {
+function ErrorReview({ progress, onExit, onRetest, flags }: {
   progress: Progress; onExit: () => void; onRetest: (id: string, correct: boolean) => void;
+  flags?: FlagHandlers;
 }) {
   const errors = progress.errors.filter((e) => !e.resolved);
   const [index, setIndex] = useState(0);
@@ -1667,6 +1807,34 @@ function ErrorReview({ progress, onExit, onRetest }: {
       <h2>Error review</h2>
       <TrapsView progress={progress} />
       <p className="hint">{index + 1} of {errors.length} · {error.topicTitle} · missed {error.day}. {laterDay ? 'A correct answer today clears it.' : 'Same-day practice only; it clears on a correct re-answer on a later day.'}</p>
+      <StudyTools
+        topicTitle={error.topicTitle}
+        chunkTitle="Error review"
+        prompt={error.question}
+        context={
+          picked !== null
+            ? `Question: ${error.question} Correct answer: ${error.correct}. ${error.explanation}`
+            : `Question: ${error.question} Choices: ${choices.join(' | ')}. Do not reveal the answer unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this question…"
+        flag={
+          flags && topic
+            ? {
+                flagged: flags.isFlagged(error.topicId, error.question),
+                onToggle: () =>
+                  flags.onToggle({
+                    topicId: error.topicId,
+                    topicTitle: error.topicTitle,
+                    question: error.question,
+                    choices: pool,
+                    correct: error.correct,
+                    explanation: error.explanation,
+                    source: 'error',
+                  }),
+              }
+            : undefined
+        }
+      />
       <QuestionText text={error.question} />
       <div className="choices">
         {choices.map((choice) => (
@@ -1694,9 +1862,10 @@ function ErrorReview({ progress, onExit, onRetest }: {
  * off; right-but-still-flagged and wrong both return tomorrow.
  * No hearts are lost here, ever.
  */
-function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
+function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
   progress: Progress;
   onExit: () => void;
+  flags?: FlagHandlers;
   onAnswer: (id: string, correct: boolean, stillFlagged: boolean) => void;
   onFinish: (cleared: number, total: number) => void;
 }) {
@@ -1705,6 +1874,8 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
   const [picked, setPicked] = useState<string | null>(null);
   const [keepFlagged, setKeepFlagged] = useState(true);
   const [cleared, setCleared] = useState(0);
+  const [recallRevealed, setRecallRevealed] = useState(false);
+  const [recallCorrect, setRecallCorrect] = useState<boolean | null>(null);
   const entry = queue[index];
   if (!entry) {
     const waiting = (progress.flaggedQuestions ?? []).length;
@@ -1721,7 +1892,9 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
     );
   }
   const choices = seededShuffle([...new Set(entry.choices)], `flagged-${entry.id}-${todayISO()}`);
-  const correct = picked === entry.correct;
+  const isRecall = entry.kind === 'recall' || entry.choices.length === 0;
+  const correct = isRecall ? recallCorrect === true : picked === entry.correct;
+  const answered = isRecall ? recallCorrect !== null : picked !== null;
   const willClear = correct && !keepFlagged;
   return (
     <main className="page">
@@ -1738,19 +1911,40 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
         onToggle={() => setKeepFlagged((v) => !v)}
       />
       <QuestionText text={entry.question} />
-      <div className="choices">
-        {choices.map((choice) => (
-          <button
-            key={choice}
-            disabled={picked !== null}
-            className={picked === null ? 'choice' : choice === entry.correct ? 'choice right' : choice === picked ? 'choice wrong' : 'choice'}
-            onClick={() => setPicked(choice)}
-          >
-            <InlineCodeText text={choice} />
-          </button>
-        ))}
-      </div>
-      {picked !== null && (
+      {isRecall ? (
+        recallCorrect === null ? (
+          !recallRevealed ? (
+            <>
+              <p className="hint">Say the answer out loud from memory, then reveal and grade yourself honestly.</p>
+              <button className="primary" onClick={() => setRecallRevealed(true)}>
+                Reveal the answer
+              </button>
+            </>
+          ) : (
+            <div className="reveal">
+              <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+              <div className="button-row">
+                <button className="primary" onClick={() => setRecallCorrect(true)}>I had it</button>
+                <button className="secondary" onClick={() => setRecallCorrect(false)}>Still shaky</button>
+              </div>
+            </div>
+          )
+        ) : null
+      ) : (
+        <div className="choices">
+          {choices.map((choice) => (
+            <button
+              key={choice}
+              disabled={picked !== null}
+              className={picked === null ? 'choice' : choice === entry.correct ? 'choice right' : choice === picked ? 'choice wrong' : 'choice'}
+              onClick={() => setPicked(choice)}
+            >
+              <InlineCodeText text={choice} />
+            </button>
+          ))}
+        </div>
+      )}
+      {answered && (
         <div className="reveal">
           <p className="lesson-text">
             {willClear
@@ -1759,7 +1953,9 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
                 ? 'Right, but still flagged, so it comes back tomorrow. That honesty is the whole point.'
                 : 'Not quite, so it stays flagged and comes back tomorrow. No heart lost.'}
           </p>
-          <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+          {!isRecall && (
+            <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+          )}
           <button
             className="primary"
             onClick={() => {
@@ -1773,6 +1969,8 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
                 setIndex(index + 1);
                 setPicked(null);
                 setKeepFlagged(true);
+                setRecallRevealed(false);
+                setRecallCorrect(null);
               }
             }}
           >
@@ -1780,13 +1978,25 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish }: {
           </button>
         </div>
       )}
+      <StudyTools
+        topicTitle={entry.topicTitle}
+        chunkTitle="Come back to this"
+        prompt={entry.question}
+        context={
+          answered || recallRevealed
+            ? `Question: ${entry.question} ${entry.correct ? `Correct answer: ${entry.correct}. ` : ''}${entry.explanation}`
+            : `Question: ${entry.question}. Do not reveal the answer unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this question…"
+      />
     </main>
   );
 }
 
-function CodingPatterns({ progress, onExit, onDone, onGrade }: {
+function CodingPatterns({ progress, onExit, onDone, onGrade, flags }: {
   progress: Progress; onExit: () => void; onDone: (id: string) => void;
   onGrade: (id: string, passed: boolean) => void;
+  flags?: FlagHandlers;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -1842,6 +2052,35 @@ function CodingPatterns({ progress, onExit, onDone, onGrade }: {
       {isReview && <p className="hint">Spaced review: rewrite it from memory before you look. Clean recall stretches the next review further out; shaky brings it back tomorrow.</p>}
       <QuestionText text={pattern.prompt} />
       <p className="hint">Hint: <InlineCodeText text={pattern.hint} /></p>
+      <StudyTools
+        topicTitle={pattern.title}
+        chunkTitle="Coding patterns"
+        prompt={pattern.prompt}
+        context={
+          revealed
+            ? `Pattern: ${pattern.title}. Prompt: ${pattern.prompt} Model: ${pattern.model} ${pattern.walkthrough} ${pattern.complexity}`
+            : `Pattern: ${pattern.title}. Prompt: ${pattern.prompt} Hint: ${pattern.hint}. Do not give the full solution unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this pattern…"
+        flag={
+          flags
+            ? {
+                flagged: flags.isFlagged(`coding-${pattern.id}`, pattern.prompt),
+                onToggle: () =>
+                  flags.onToggle({
+                    topicId: `coding-${pattern.id}`,
+                    topicTitle: pattern.title,
+                    question: pattern.prompt,
+                    choices: [],
+                    correct: '',
+                    explanation: `${pattern.walkthrough} ${pattern.complexity}`,
+                    kind: 'recall',
+                    source: 'coding',
+                  }),
+              }
+            : undefined
+        }
+      />
       <div className="answer-box">
         <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={10}
           placeholder="Write your pseudocode here, out loud in your head as you go…" aria-label="Your pseudocode" />
@@ -1913,8 +2152,9 @@ function TopicConnections({ topic, progress, onTopic }: {
  * order, banked topics first-class and unbanked ones honestly marked, so
  * the final skim shows both what you own and what is still ahead.
  */
-function TwoMinuteSheet({ progress, onExit, onTopic }: {
+function TwoMinuteSheet({ progress, onExit, onTopic, flags }: {
   progress: Progress; onExit: () => void; onTopic: (topicId: string) => void;
+  flags?: FlagHandlers;
 }) {
   const [onlyBanked, setOnlyBanked] = useState(false);
   const shown = topics.filter((t) => !onlyBanked || progress.topics[t.id]?.bankedOn);
@@ -1947,6 +2187,29 @@ function TwoMinuteSheet({ progress, onExit, onTopic }: {
                   </button>
                   <span className="chunk-kind">{bankedTopic ? 'banked' : 'not banked yet'}</span>
                   <p className="lesson-text">{twoMinuteVersions[topic.id]}</p>
+                  <StudyTools
+                    topicTitle={topic.title}
+                    chunkTitle="Two-minute version"
+                    prompt={`Explain ${topic.short} in about two minutes.`}
+                    context={twoMinuteVersions[topic.id]}
+                    placeholder="Ask about this topic…"
+                    flag={
+                      flags
+                        ? {
+                            flagged: flags.isFlagged(topic.id, `Explain ${topic.short} in about two minutes.`),
+                            onToggle: () =>
+                              flags.onToggle(
+                                recallFlag(
+                                  topic,
+                                  `Explain ${topic.short} in about two minutes.`,
+                                  twoMinuteVersions[topic.id],
+                                  'two-minute',
+                                ),
+                              ),
+                          }
+                        : undefined
+                    }
+                  />
                 </article>
               );
             })}
@@ -1958,9 +2221,10 @@ function TwoMinuteSheet({ progress, onExit, onTopic }: {
   );
 }
 
-function Simulation({ progress, onExit, onFinish, onWrong }: {
+function Simulation({ progress, onExit, onFinish, onWrong, flags }: {
   progress: Progress;
   onExit: () => void;
+  flags?: FlagHandlers;
   onFinish: (score: number, total: number, seenIds: string[]) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string) => void;
 }) {
@@ -2002,7 +2266,7 @@ function Simulation({ progress, onExit, onFinish, onWrong }: {
       <button className="primary" onClick={() => setStarted(true)}>Start timed simulation</button>
     </main>
   );
-  return <QuizRunner title="MFT simulation" items={items} timedMinutes={120} onExit={onExit}
+  return <QuizRunner title="MFT simulation" items={items} timedMinutes={120} onExit={onExit} flags={flags} flagSource="mixed"
     onFinish={(score, total, byCategory) => setResult({ score, total, byCategory })} onWrong={onWrong} />;
 }
 

@@ -95,11 +95,53 @@ export interface FlaggedQuestion {
   /** The correct choice text, so choice order can reshuffle in review. */
   correct: string;
   explanation: string;
-  source: 'practice' | 'checkpoint' | 'spot';
+  /**
+   * 'mcq' (default) reviews as multiple choice. 'recall' has no choices:
+   * review shows the prompt, she says the answer from memory, reveals the
+   * explanation, and grades herself honestly.
+   */
+  kind?: 'mcq' | 'recall';
+  source:
+    | 'practice'
+    | 'checkpoint'
+    | 'spot'
+    | 'matching'
+    | 'learn'
+    | 'teachback'
+    | 'interview'
+    | 'review'
+    | 'mixed'
+    | 'boss'
+    | 'error'
+    | 'coding'
+    | 'mock'
+    | 'fake-student'
+    | 'glossary'
+    | 'two-minute';
   /** ISO day first flagged. */
   flaggedOn: string;
   /** ISO day it next comes back in review. */
   due: string;
+}
+
+/**
+ * A flashcard rated "still learning" (or flagged by hand). It is never
+ * dropped: it resurfaces in the review deck from tomorrow until she
+ * recalls it, however many times that takes.
+ */
+export interface StillLearningCard {
+  /** Stable identity: topicId + card front. */
+  id: string;
+  topicId: string;
+  topicTitle: string;
+  front: string;
+  back: string;
+  /** ISO day first marked still learning. */
+  flaggedOn: string;
+  /** ISO day it next resurfaces in the review deck. */
+  due: string;
+  /** How many times it has been missed or re-flagged. */
+  misses: number;
 }
 
 export interface TopicProgress {
@@ -158,6 +200,8 @@ export interface Progress {
   errors: ErrorEntry[];
   /** Questions flagged "come back to this", awaiting review. */
   flaggedQuestions?: FlaggedQuestion[];
+  /** Flashcards still being learned; they resurface until recalled. */
+  stillLearningCards?: StillLearningCard[];
   /** ISO days with at least one completed round, for the streak. */
   activeDays: string[];
   /** Rounds completed per ISO day; the daily finish line is 3. */

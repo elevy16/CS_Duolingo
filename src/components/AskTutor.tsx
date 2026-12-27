@@ -58,11 +58,13 @@ export function AskTutor({
   chunkTitle,
   prompt,
   context,
+  placeholder = 'Ask about this chunk…',
 }: {
   topicTitle: string;
   chunkTitle?: string;
   prompt?: string;
   context?: string;
+  placeholder?: string;
 }) {
   const [thread, setThread] = useState<ThreadMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -268,7 +270,7 @@ export function AskTutor({
                 <span>{'\u200b'}</span>
               </>
             ) : (
-              <span className="answer-placeholder">Ask about this chunk…</span>
+              <span className="answer-placeholder">{placeholder}</span>
             )}
           </div>
           <textarea
@@ -276,7 +278,7 @@ export function AskTutor({
             value={displayText}
             rows={1}
             readOnly={listening}
-            aria-label="Ask a question about this chunk"
+            aria-label={placeholder.replace(/…$/, '')}
             onChange={(e) => {
               if (!listening) setDraft(e.target.value);
             }}

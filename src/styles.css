@@ -1375,3 +1375,6 @@ body { background: #dbe4f0; }
 @media (prefers-reduced-motion: reduce) {
   .quest-popup { animation: none; }
 }
+
+.study-tools { margin: 10px 0 14px; }
+.study-tools .ask-tutor { margin-top: 8px; }

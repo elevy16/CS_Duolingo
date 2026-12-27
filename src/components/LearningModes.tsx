@@ -21,6 +21,8 @@ import {
 import { AnswerBox } from './AnswerBox';
 import { InlineCodeText, QuestionText } from './QuestionText';
 import { TutorPanel } from './TutorPanel';
+import { StudyTools } from './StudyTools';
+import { recallFlag, type FlagHandlers } from './ChunkPlayer';
 import { GradeFeedback } from './GradeFeedback';
 import { gradeAnswer, interviewFollowup, verdictPasses, type AiGrade } from '../lib/tutor';
 import {
@@ -149,10 +151,12 @@ export function MockInterview({
   progress,
   onExit,
   onFinish,
+  flags,
 }: {
   progress: Progress;
   onExit: () => void;
   onFinish: (patternId: string, rubricDone: number) => void;
+  flags?: FlagHandlers;
 }) {
   const [problem] = useState(() => nextMockProblem(progress, topics));
   const { pattern, spin, pool } = problem;
@@ -402,6 +406,31 @@ export function MockInterview({
               ))}
             </div>
           </details>
+          <StudyTools
+            topicTitle={pattern.title}
+            chunkTitle="Mock interview"
+            prompt={spin.prompt}
+            context={`Problem: ${spin.prompt} Model: ${spin.model} ${spin.complexity} Twist: ${spin.twistTeach}`}
+            placeholder="Ask about this problem…"
+            flag={
+              flags
+                ? {
+                    flagged: flags.isFlagged(`mock-${pattern.id}`, spin.prompt),
+                    onToggle: () =>
+                      flags.onToggle({
+                        topicId: `mock-${pattern.id}`,
+                        topicTitle: pattern.title,
+                        question: spin.prompt,
+                        choices: [],
+                        correct: '',
+                        explanation: `${spin.complexity} ${spin.twistTeach}`,
+                        kind: 'recall',
+                        source: 'mock',
+                      }),
+                  }
+                : undefined
+            }
+          />
           <button
             className="primary"
             disabled={grading}
@@ -422,11 +451,13 @@ export function BossLevel({
   onExit,
   onFinish,
   onWrong,
+  flags,
 }: {
   progress: Progress;
   onExit: () => void;
   onFinish: (score: number, total: number) => void;
   onWrong: (topic: Topic, q: string, chosen: string, correct: string, explanation: string, patternId: string) => void;
+  flags?: FlagHandlers;
 }) {
   const lock = bossLockReason(progress, topics);
   const [started, setStarted] = useState(false);
@@ -536,6 +567,29 @@ export function BossLevel({
       {secondsLeft === 0 && (
         <p className="banner">Time is up. Finish this question, then see your breakdown.</p>
       )}
+      <StudyTools
+        topicTitle={topic.title}
+        chunkTitle="Boss level"
+        prompt={question.q}
+        ask={false}
+        flag={
+          flags
+            ? {
+                flagged: flags.isFlagged(topic.id, question.q),
+                onToggle: () =>
+                  flags.onToggle({
+                    topicId: topic.id,
+                    topicTitle: topic.title,
+                    question: question.q,
+                    choices: question.choices,
+                    correct: question.choices[question.answer],
+                    explanation: question.explanation,
+                    source: 'boss',
+                  }),
+              }
+            : undefined
+        }
+      />
       <QuestionText text={question.q} />
       <div className="choices">
         {question.choices.map((choice, i) => (
@@ -590,10 +644,12 @@ export function FakeStudent({
   progress,
   onExit,
   onFinish,
+  flags,
 }: {
   progress: Progress;
   onExit: () => void;
   onFinish: (topicId: string) => void;
+  flags?: FlagHandlers;
 }) {
   const [topicId, setTopicId] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
@@ -679,6 +735,28 @@ export function FakeStudent({
         onChange={setAnswer}
         placeholder="Explain it like a teacher, in full sentences…"
       />
+      <StudyTools
+        topicTitle={topic.title}
+        chunkTitle="Teach the fake student"
+        prompt={current.question}
+        context={
+          revealed
+            ? `Student question: ${current.question} Model answer: ${current.model}`
+            : `Student question: ${current.question}. Do not give the model answer unless asked directly; help her think it through.`
+        }
+        placeholder="Ask about this question…"
+        flag={
+          flags
+            ? {
+                flagged: flags.isFlagged(topic.id, current.question),
+                onToggle: () =>
+                  flags.onToggle(
+                    recallFlag(topic, current.question, current.model, 'fake-student'),
+                  ),
+              }
+            : undefined
+        }
+      />
       {!revealed ? (
         <button
           className="primary"
@@ -724,6 +802,7 @@ export function FakeStudent({
             learnerAnswer={answer}
             context={current.model}
             attempted
+            askPill={false}
           />
           <button
             className="primary"
@@ -746,9 +825,11 @@ export function FakeStudent({
 export function Glossary({
   progress,
   onExit,
+  flags,
 }: {
   progress: Progress;
   onExit: () => void;
+  flags?: FlagHandlers;
 }) {
   const [query, setQuery] = useState('');
   const all = useMemo(() => glossaryEntries(progress, topics, units), [progress]);
@@ -795,6 +876,30 @@ export function Glossary({
               <div key={`${entry.topicId}-${entry.term}`} className="glossary-entry">
                 <strong>{entry.term}</strong>
                 <p className="lesson-text">{entry.definition}</p>
+                <StudyTools
+                  topicTitle={entry.topicTitle}
+                  chunkTitle="Glossary"
+                  prompt={`What does "${entry.term}" mean?`}
+                  context={`Term: ${entry.term}. Definition: ${entry.definition}`}
+                  placeholder="Ask about this term…"
+                  flag={
+                    flags
+                      ? {
+                          flagged: flags.isCardFlagged(entry.topicId, entry.term),
+                          flaggedLabel: 'Still learning · back tomorrow',
+                          onToggle: () => {
+                            const topic = topicById.get(entry.topicId);
+                            if (topic) {
+                              flags.onToggleCard(topic, {
+                                front: entry.term,
+                                back: entry.definition,
+                              });
+                            }
+                          },
+                        }
+                      : undefined
+                  }
+                />
               </div>
             ))}
           </div>

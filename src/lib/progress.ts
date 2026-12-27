@@ -1,4 +1,4 @@
-import type { Card, FlaggedQuestion, Progress, Topic, TopicProgress } from './types';
+import type { Card, FlaggedQuestion, Progress, StillLearningCard, Topic, TopicProgress } from './types';
 import { patternForQuestion } from '../data/patterns';
 import { DEFAULT_CHUNKS_PER_DAY, sanitizePlanPhases } from './planPhases';
 import type { PlanPhase } from './types';
@@ -128,6 +128,7 @@ export function emptyProgress(): Progress {
     topics: {},
     errors: [],
     flaggedQuestions: [],
+    stillLearningCards: [],
     activeDays: [],
     roundsByDay: {},
     heartsByDay: {},
@@ -482,7 +483,8 @@ export interface DeckCard {
 }
 
 /**
- * The review deck: flashcards drawn ONLY from topics already banked
+ * The review deck: due still-learning cards first (never dropped, even
+ * before their topic banks), then flashcards from banked topics
  * (teach-back passed), so review never becomes guessing at unlearned
  * material. Shakiest and longest-waiting topics deal first, interleaved
  * round-robin so one topic cannot fill the whole session. Capped so a
@@ -492,7 +494,24 @@ export function reviewDeck(
   p: Progress,
   topics: Topic[],
   cap = REVIEW_DECK_CAP,
+  today = todayISO(),
 ): DeckCard[] {
+  const deck: DeckCard[] = [];
+  // Still-learning cards resurface first, due ones only, even when their
+  // topic is not banked yet: she met the card and said she does not know
+  // it, so it is never dropped waiting for the topic to bank.
+  const dealtCards = new Set<string>();
+  for (const entry of dueStillLearningCards(p, today)) {
+    if (deck.length >= cap) break;
+    const topic = topics.find((t) => t.id === entry.topicId);
+    if (!topic) continue;
+    const card = topic.cards.find((c) => c.front === entry.front) ?? {
+      front: entry.front,
+      back: entry.back,
+    };
+    deck.push({ topic, card });
+    dealtCards.add(stillLearningCardId(entry.topicId, entry.front));
+  }
   const banked = topics
     .filter((t) => p.topics[t.id]?.bankedOn && t.cards.length > 0)
     .sort((a, b) => {
@@ -504,7 +523,6 @@ export function reviewDeck(
         ta.ease - tb.ease
       );
     });
-  const deck: DeckCard[] = [];
   for (let round = 0; deck.length < cap; round += 1) {
     let dealt = false;
     for (const topic of banked) {
@@ -512,6 +530,7 @@ export function reviewDeck(
       // Rotate the starting card per topic so repeat sessions vary.
       const card = topic.cards[(round + p.topics[topic.id].timesReviewed) % topic.cards.length];
       if (round >= topic.cards.length) continue;
+      if (dealtCards.has(stillLearningCardId(topic.id, card.front))) continue;
       deck.push({ topic, card });
       dealt = true;
     }
@@ -522,6 +541,10 @@ export function reviewDeck(
 
 export interface DeckResult {
   topicId: string;
+  topicTitle?: string;
+  /** Card front/back, so still-learning settles per card, not per topic. */
+  front?: string;
+  back?: string;
   gotIt: boolean;
   /** Voice verdict when she said it out loud; absent = self-graded. */
   outcome?: CardOutcome;
@@ -542,7 +565,30 @@ export function gradeDeckSession(
   today = todayISO(),
 ): Progress {
   const p: Progress = structuredClone(prev);
-  if (results.length === 0 || p.reviewDeckDays.includes(today)) return p;
+  if (results.length === 0) return p;
+  // Still-learning settles per card on every session, even a repeat one
+  // that no longer moves scheduling or XP: a missed card is never
+  // dropped just because the deck was already counted today.
+  for (const r of results) {
+    if (!r.front) continue;
+    const outcome = r.outcome ?? (r.gotIt ? 'self-got' : 'self-shaky');
+    if (outcome === 'correct' || outcome === 'self-got') {
+      const id = stillLearningCardId(r.topicId, r.front);
+      p.stillLearningCards = (p.stillLearningCards ?? []).filter((c) => c.id !== id);
+    } else {
+      upsertStillLearning(
+        p,
+        {
+          topicId: r.topicId,
+          topicTitle: r.topicTitle ?? r.topicId,
+          front: r.front,
+          back: r.back ?? '',
+        },
+        today,
+      );
+    }
+  }
+  if (p.reviewDeckDays.includes(today)) return p;
   const byTopic = new Map<string, CardOutcome[]>();
   for (const r of results) {
     const outcome = r.outcome ?? (r.gotIt ? 'self-got' : 'self-shaky');
@@ -591,8 +637,13 @@ export function weakSpots(p: Progress, topics: Topic[]): Topic[] {
     p.errors.filter((e) => !e.resolved).map((e) => e.topicId),
   );
   const flagged = new Set((p.flaggedQuestions ?? []).map((f) => f.topicId));
+  const stillLearning = new Set((p.stillLearningCards ?? []).map((c) => c.topicId));
   return topics.filter(
-    (t) => p.topics[t.id]?.shaky || unresolved.has(t.id) || flagged.has(t.id),
+    (t) =>
+      p.topics[t.id]?.shaky ||
+      unresolved.has(t.id) ||
+      flagged.has(t.id) ||
+      stillLearning.has(t.id),
   );
 }
 
@@ -656,7 +707,8 @@ function refreshShaky(p: Progress, topicId: string): void {
   if (!tp) return;
   const stillShaky =
     p.errors.some((e) => e.topicId === topicId && !e.resolved) ||
-    (p.flaggedQuestions ?? []).some((f) => f.topicId === topicId);
+    (p.flaggedQuestions ?? []).some((f) => f.topicId === topicId) ||
+    (p.stillLearningCards ?? []).some((c) => c.topicId === topicId);
   if (!stillShaky) tp.shaky = false;
 }
 
@@ -727,6 +779,102 @@ export function answerFlaggedQuestion(
     tp.shaky = true;
   }
   return p;
+}
+
+/* ---------------- Still-learning flashcards ---------------- */
+
+/** Stable identity for a flashcard across chunk, deck, and glossary. */
+export function stillLearningCardId(topicId: string, front: string): string {
+  return `${topicId}::${front}`;
+}
+
+export function isStillLearning(p: Progress, topicId: string, front: string): boolean {
+  const id = stillLearningCardId(topicId, front);
+  return (p.stillLearningCards ?? []).some((c) => c.id === id);
+}
+
+/** Cards due to resurface today, oldest first. */
+export function dueStillLearningCards(p: Progress, today = todayISO()): StillLearningCard[] {
+  return (p.stillLearningCards ?? [])
+    .filter((c) => c.due <= today)
+    .sort((a, b) => a.due.localeCompare(b.due) || a.flaggedOn.localeCompare(b.flaggedOn));
+}
+
+function upsertStillLearning(
+  p: Progress,
+  card: { topicId: string; topicTitle: string; front: string; back: string },
+  today: string,
+): void {
+  p.stillLearningCards = p.stillLearningCards ?? [];
+  const id = stillLearningCardId(card.topicId, card.front);
+  const existing = p.stillLearningCards.find((c) => c.id === id);
+  if (existing) {
+    existing.misses += 1;
+    existing.back = card.back;
+    existing.due = addDays(today, 1);
+  } else {
+    p.stillLearningCards.push({
+      ...card,
+      id,
+      flaggedOn: today,
+      due: addDays(today, 1),
+      misses: 1,
+    });
+  }
+  const tp = topicProgress(p, card.topicId);
+  tp.shaky = true;
+  const tomorrow = addDays(today, 1);
+  if (tp.bankedOn && (!tp.reviewDue || tp.reviewDue > tomorrow)) {
+    tp.reviewDue = tomorrow;
+    tp.reviewIntervalDays = 1;
+  }
+}
+
+/**
+ * Record cards rated "still learning" at the end of a flashcard chunk.
+ * They are never dropped, however many passes they miss: each one
+ * resurfaces in the review deck from tomorrow until recalled.
+ */
+export function recordStillLearningCards(
+  prev: Progress,
+  cards: { topicId: string; topicTitle: string; front: string; back: string }[],
+  today = todayISO(),
+): Progress {
+  if (cards.length === 0) return prev;
+  const p: Progress = structuredClone(prev);
+  for (const card of cards) upsertStillLearning(p, card, today);
+  return p;
+}
+
+/** A card recalled cleanly leaves the still-learning list. */
+export function clearStillLearningCards(
+  prev: Progress,
+  cards: { topicId: string; front: string }[],
+): Progress {
+  if (cards.length === 0 || !(prev.stillLearningCards ?? []).length) return prev;
+  const p: Progress = structuredClone(prev);
+  const ids = new Set(cards.map((c) => stillLearningCardId(c.topicId, c.front)));
+  const topicsTouched = new Set(
+    (p.stillLearningCards ?? []).filter((c) => ids.has(c.id)).map((c) => c.topicId),
+  );
+  p.stillLearningCards = (p.stillLearningCards ?? []).filter((c) => !ids.has(c.id));
+  topicsTouched.forEach((topicId) => refreshShaky(p, topicId));
+  return p;
+}
+
+/**
+ * Hand-flag a card "come back to this" (or unflag it). Flagging is the
+ * same still-learning list, due tomorrow, no penalty.
+ */
+export function toggleStillLearningCard(
+  prev: Progress,
+  card: { topicId: string; topicTitle: string; front: string; back: string },
+  today = todayISO(),
+): Progress {
+  if (isStillLearning(prev, card.topicId, card.front)) {
+    return clearStillLearningCards(prev, [card]);
+  }
+  return recordStillLearningCards(prev, [card], today);
 }
 
 export function recordSimulation(prev: Progress, today = todayISO()): Progress {
@@ -925,6 +1073,17 @@ export function migrateProgress(parsed: unknown): Progress {
           Array.isArray(f.choices) &&
           typeof f.correct === 'string' &&
           isISODate(f.due),
+      )
+    : [];
+  migrated.stillLearningCards = Array.isArray(raw.stillLearningCards)
+    ? raw.stillLearningCards.filter(
+        (c): c is StillLearningCard =>
+          Boolean(c) &&
+          typeof c.id === 'string' &&
+          typeof c.topicId === 'string' &&
+          typeof c.front === 'string' &&
+          typeof c.back === 'string' &&
+          isISODate(c.due),
       )
     : [];
   migrated.roundsByDay = raw.roundsByDay ?? {};

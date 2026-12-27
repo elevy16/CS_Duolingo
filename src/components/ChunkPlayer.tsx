@@ -13,6 +13,8 @@ import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 import { InlineCodeText, QuestionText } from './QuestionText';
 import { ComeBackFlag } from './ComeBackFlag';
+import { StudyTools } from './StudyTools';
+import type { Card } from '../lib/types';
 import {
   briefSentence,
   nextUncoveredPiece,
@@ -23,6 +25,28 @@ import {
 export interface FlagHandlers {
   isFlagged: (topicId: string, question: string) => boolean;
   onToggle: (snapshot: Omit<FlaggedQuestion, 'id' | 'flaggedOn' | 'due'>) => void;
+  /** Flashcard flag = still-learning list, due tomorrow in the deck. */
+  isCardFlagged: (topicId: string, front: string) => boolean;
+  onToggleCard: (topic: Topic, card: Card) => void;
+}
+
+/** Recall-style flag snapshot for free-text prompts with no choices. */
+export function recallFlag(
+  topic: Topic,
+  question: string,
+  explanation: string,
+  source: FlaggedQuestion['source'],
+): Omit<FlaggedQuestion, 'id' | 'flaggedOn' | 'due'> {
+  return {
+    topicId: topic.id,
+    topicTitle: topic.title,
+    question,
+    choices: [],
+    correct: '',
+    explanation,
+    kind: 'recall',
+    source,
+  };
 }
 
 export interface ChunkOutcome {
@@ -32,6 +56,12 @@ export interface ChunkOutcome {
   onRightAnswer: () => void;
   /** First voice-graded card in a set: counts as Speak in today's quest. */
   onVoiceCards?: () => void;
+  /**
+   * Flashcard chunk finished: cards recalled cleanly clear any
+   * still-learning record; cards still missed are recorded and
+   * resurface tomorrow. Nothing is dropped.
+   */
+  onFlashcardsSettled?: (known: Card[], stillLearning: Card[]) => void;
 }
 
 /**
@@ -49,6 +79,8 @@ export function FreeTextCheck({
   keyPoints,
   onPass,
   passLabel = 'Continue',
+  flags,
+  flagSource = 'learn',
 }: {
   topic: Topic;
   chunk: Chunk;
@@ -57,6 +89,8 @@ export function FreeTextCheck({
   keyPoints: string[];
   onPass: () => void;
   passLabel?: string;
+  flags?: FlagHandlers;
+  flagSource?: FlaggedQuestion['source'];
 }) {
   const [answer, setAnswer] = useState('');
   const [phase, setPhase] = useState<'answering' | 'grading' | 'revealed'>('answering');
@@ -97,6 +131,14 @@ export function FreeTextCheck({
 
   return (
     <div>
+      {flags && (
+        <ComeBackFlag
+          flagged={flags.isFlagged(topic.id, prompt)}
+          onToggle={() =>
+            flags.onToggle(recallFlag(topic, prompt, keyPoints.join(' '), flagSource))
+          }
+        />
+      )}
       <QuestionText text={prompt} />
       <AnswerBox
         value={answer}
@@ -183,7 +225,7 @@ interface TeachBackResult {
  * when the AI tutor is unreachable the built-in concept check grades
  * each piece, labeled as such.
  */
-function TeachBackCheck({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome }) {
+function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome; flags?: FlagHandlers }) {
   const pieces = useMemo(() => teachBackPieces(topic), [topic]);
   const allConcepts = useMemo(
     () => pieces.flatMap((piece) => piece.concepts),
@@ -355,6 +397,16 @@ function TeachBackCheck({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk;
             ))}
           </details>
         )}
+        {flags && (
+          <ComeBackFlag
+            flagged={flags.isFlagged(topic.id, topic.teachBackPrompt)}
+            onToggle={() =>
+              flags.onToggle(
+                recallFlag(topic, topic.teachBackPrompt, topic.keyPoints.join(' '), 'teachback'),
+              )
+            }
+          />
+        )}
         <button className="primary" onClick={outcome.onComplete}>
           Continue
         </button>
@@ -369,6 +421,16 @@ function TeachBackCheck({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk;
         Short questions, one at a time. Piece {index + 1} of {pieces.length}. A few sentences each is plenty.
       </p>
       {skippedNotice && phase === 'answering' && <p className="hint">{skippedNotice}</p>}
+      {flags && (
+        <ComeBackFlag
+          flagged={flags.isFlagged(topic.id, piece.question)}
+          onToggle={() =>
+            flags.onToggle(
+              recallFlag(topic, piece.question, pieceKeyPoints.join(' '), 'teachback'),
+            )
+          }
+        />
+      )}
       <QuestionText text={piece.question} />
       <AnswerBox
         value={answer}
@@ -436,7 +498,7 @@ function TeachBackCheck({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk;
   );
 }
 
-function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome }) {
+function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chunk; outcome: ChunkOutcome; flags?: FlagHandlers }) {
   const check = quickCheck(topic.id, chunk.id);
   const concepts = useMemo(
     () => check?.concepts ?? chunkConcepts(topic, chunk),
@@ -470,6 +532,14 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
     return (
       <div className="predict-first">
         <h4>Predict first</h4>
+        {flags && chunk.predict && (
+          <ComeBackFlag
+            flagged={flags.isFlagged(topic.id, chunk.predict)}
+            onToggle={() =>
+              flags.onToggle(recallFlag(topic, chunk.predict ?? '', chunk.body ?? '', 'learn'))
+            }
+          />
+        )}
         <QuestionText text={chunk.predict ?? ''} />
         <p className="hint">Take a genuine guess before reading. Guessing first, even wrong, makes the explanation stick better. This is never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
@@ -511,17 +581,20 @@ function LearnChunk({ topic, chunk, outcome }: { topic: Topic; chunk: Chunk; out
         concepts={concepts}
         keyPoints={keyPoints}
         onPass={outcome.onComplete}
+        flags={flags}
+        flagSource="learn"
       />
     </div>
   );
 }
 
-function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
+function Flashcards({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers }) {
   const [queue, setQueue] = useState<number[]>(() => topic.cards.map((_, i) => i));
   const [pos, setPos] = useState(0);
   const [known, setKnown] = useState(0);
   const [missed, setMissed] = useState<number[]>([]);
   const [secondPass, setSecondPass] = useState(false);
+  const [knownCards, setKnownCards] = useState<Card[]>([]);
   const voiceCounted = useRef(false);
   const card = topic.cards[queue[pos]];
   if (!card) return <p>No flashcards for this topic yet.</p>;
@@ -532,19 +605,33 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
     }
     const gotIt = outcomeKnown(cardOutcome);
     if (gotIt) setKnown((k) => k + 1);
+    const nextKnownCards = gotIt ? [...knownCards, card] : knownCards;
+    if (gotIt) setKnownCards(nextKnownCards);
     const nextMissed = gotIt ? missed : [...missed, queue[pos]];
     if (pos + 1 >= queue.length) {
       if (!secondPass && nextMissed.length > 0) {
         setQueue(nextMissed); setMissed([]); setPos(0); setSecondPass(true);
-      } else outcome.onComplete();
+      } else {
+        // Still missed after the second pass: recorded, never dropped.
+        // They resurface in the review deck from tomorrow until recalled.
+        outcome.onFlashcardsSettled?.(
+          nextKnownCards,
+          nextMissed.map((i) => topic.cards[i]),
+        );
+        outcome.onComplete();
+      }
     } else {
       setMissed(nextMissed); setPos(pos + 1);
     }
   }
+  const stillCount = missed.length + (secondPass ? queue.length - pos : 0);
   return (
     <div>
       <p className="hint">
         {secondPass ? 'Second pass · ' : ''}Card {pos + 1} of {queue.length} · {known} known so far
+        {stillCount > 0
+          ? ` · ${stillCount} still learning, ${stillCount === 1 ? 'it returns' : 'they return'} tomorrow in the review deck`
+          : ''}
       </p>
       <VoiceFlashcard
         key={`${queue[pos]}-${pos}-${secondPass ? 'again' : 'first'}`}
@@ -554,11 +641,27 @@ function Flashcards({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome })
         shakyLabel="Still learning"
         onOutcome={rate}
       />
+      <StudyTools
+        topicTitle={topic.title}
+        chunkTitle="Flashcards"
+        prompt={`What does "${card.front}" mean?`}
+        context={`Term: ${card.front}. Meaning: ${card.back}`}
+        placeholder="Ask about this card…"
+        flag={
+          flags
+            ? {
+                flagged: flags.isCardFlagged(topic.id, card.front),
+                flaggedLabel: 'Still learning · back tomorrow',
+                onToggle: () => flags.onToggleCard(topic, card),
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }
 
-function Matching({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
+function Matching({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutcome; flags?: FlagHandlers }) {
   const pairs = useMemo(() => {
     const start = topic.cards.length > 6 ? (topic.id.length % (topic.cards.length - 5)) : 0;
     return seededShuffle(topic.cards, `${topic.id}-match-fronts`).slice(0, 6).length
@@ -623,6 +726,40 @@ function Matching({ topic, outcome }: { topic: Topic; outcome: ChunkOutcome }) {
         })}
       </div>
       {wrong && <p className="hint">Not that one. Think about what the term actually does, then try again.</p>}
+      {(() => {
+        const focus =
+          pairs.find((c) => c.front === selectedFront) ??
+          pairs.find((c) => !matched.has(c.front)) ??
+          pairs[0];
+        if (!focus) return null;
+        const question = `What does "${focus.front}" mean?`;
+        return (
+          <StudyTools
+            topicTitle={topic.title}
+            chunkTitle="Matching"
+            prompt={question}
+            context={`Matching pairs: ${pairs.map((c) => `${c.front} = ${c.back}`).join('; ')}`}
+            placeholder="Ask about this matching…"
+            flag={
+              flags
+                ? {
+                    flagged: flags.isFlagged(topic.id, question),
+                    onToggle: () =>
+                      flags.onToggle({
+                        topicId: topic.id,
+                        topicTitle: topic.title,
+                        question,
+                        choices: pairs.map((c) => c.back),
+                        correct: focus.back,
+                        explanation: `${focus.front}: ${focus.back}`,
+                        source: 'matching',
+                      }),
+                  }
+                : undefined
+            }
+          />
+        );
+      })()}
     </div>
   );
 }
@@ -635,6 +772,7 @@ function MultipleChoice({
   onDone,
   outcome,
   flag,
+  topicTitle,
 }: {
   question: string;
   choices: string[];
@@ -644,6 +782,7 @@ function MultipleChoice({
   outcome: ChunkOutcome;
   /** Bookmark state for this question; shown before and after answering. */
   flag?: { flagged: boolean; onToggle: () => void };
+  topicTitle?: string;
 }) {
   const shuffled = useMemo(
     () => shuffleChoices(choices, answer, `${question}-${choices.join('|')}`),
@@ -684,6 +823,18 @@ function MultipleChoice({
           </button>
         </div>
       )}
+      {topicTitle && (
+        <StudyTools
+          topicTitle={topicTitle}
+          prompt={question}
+          context={
+            picked !== null
+              ? `Question: ${question} Correct answer: ${shuffled.choices[shuffled.answer]}. ${explanation}`
+              : `Question: ${question} Choices: ${shuffled.choices.join(' | ')}. Do not reveal the answer unless asked directly; help her think it through.`
+          }
+          placeholder="Ask about this question…"
+        />
+      )}
     </div>
   );
 }
@@ -706,6 +857,7 @@ function Practice({ topic, outcome, flags }: { topic: Topic; outcome: ChunkOutco
       <p className="hint">Question {pos + 1} of {queue.length}{requeued.size ? ' · misses return until answered correctly' : ''}</p>
       <MultipleChoice
         key={`${queue[pos]}-${pos}`}
+        topicTitle={topic.title}
         question={question.q}
         choices={question.choices}
         answer={question.answer}
@@ -770,13 +922,14 @@ export function ChunkPlayer({
           takes progress away.
         </p>
       )}
-      {chunk.kind === 'learn' && <LearnChunk topic={topic} chunk={chunk} outcome={outcome} />}
-      {chunk.kind === 'flashcards' && <Flashcards topic={topic} outcome={outcome} />}
-      {chunk.kind === 'matching' && <Matching topic={topic} outcome={outcome} />}
+      {chunk.kind === 'learn' && <LearnChunk topic={topic} chunk={chunk} outcome={outcome} flags={flags} />}
+      {chunk.kind === 'flashcards' && <Flashcards topic={topic} outcome={outcome} flags={flags} />}
+      {chunk.kind === 'matching' && <Matching topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'spot' && (
         <div>
           <p className="hint">Three statements. One of them is the mistake. Find it.</p>
           <MultipleChoice
+            topicTitle={topic.title}
             question="Which statement is wrong?"
             choices={topic.spot.options}
             answer={topic.spot.correctIndex}
@@ -805,7 +958,7 @@ export function ChunkPlayer({
       )}
       {chunk.kind === 'practice' && <Practice topic={topic} outcome={outcome} flags={flags} />}
       {chunk.kind === 'teachback' && (
-        <TeachBackCheck topic={topic} chunk={chunk} outcome={outcome} />
+        <TeachBackCheck topic={topic} chunk={chunk} outcome={outcome} flags={flags} />
       )}
       {chunk.kind === 'interview' && (
         <FreeTextCheck
@@ -815,6 +968,8 @@ export function ChunkPlayer({
           concepts={concepts}
           keyPoints={keyPointsForConcepts(topic, concepts)}
           onPass={outcome.onComplete}
+          flags={flags}
+          flagSource="interview"
         />
       )}
     </div>

@@ -22,6 +22,7 @@ export function TutorPanel({
   learnerAnswer,
   context,
   attempted,
+  askPill: showAskPill = true,
 }: {
   topicTitle: string;
   chunkTitle?: string;
@@ -30,6 +31,8 @@ export function TutorPanel({
   context?: string;
   /** True once the learner has genuinely tried (checked an answer). */
   attempted?: boolean;
+  /** False when the screen already renders its own ask pill. */
+  askPill?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [response, setResponse] = useState<TutorResponse | null>(null);
@@ -55,11 +58,26 @@ export function TutorPanel({
     }
   }
 
+  // The ask pill is always visible: confusion should never need a
+  // menu opened first. Hints and feedback expand above it on request.
+  const askPill = showAskPill ? (
+    <AskTutor
+      key={`${topicTitle}::${chunkTitle ?? ''}::${prompt ?? ''}`}
+      topicTitle={topicTitle}
+      chunkTitle={chunkTitle}
+      prompt={prompt}
+      context={context}
+    />
+  ) : null;
+
   if (!open) {
     return (
-      <button className="link-button" onClick={() => setOpen(true)}>
-        Tutor help: ask a question, hint, or feedback
-      </button>
+      <div>
+        <button className="link-button" onClick={() => setOpen(true)}>
+          Tutor help: hint or feedback
+        </button>
+        {askPill}
+      </div>
     );
   }
 
@@ -123,13 +141,7 @@ export function TutorPanel({
           {response.followUp && <p className="lesson-text prompt">{response.followUp}</p>}
         </div>
       )}
-      <AskTutor
-        key={`${topicTitle}::${chunkTitle ?? ''}`}
-        topicTitle={topicTitle}
-        chunkTitle={chunkTitle}
-        prompt={prompt}
-        context={context}
-      />
+      {askPill}
       <button className="link-button" onClick={() => setOpen(false)}>Close tutor</button>
     </div>
   );

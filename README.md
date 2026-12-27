@@ -61,12 +61,17 @@ actually open every day.
   answered out loud: tap the microphone, say what the term means, and the
   AI tutor flips the card green (had it), yellow (partly, missing piece
   shown, back in two days), or red (not yet, back tomorrow). Flip and
-  self-grade stays for quiet places. Practice, checkpoint, and
-  spot-the-mistake questions carry a quiet "come back to this" bookmark:
-  one tap, before or after answering, no dialog and no penalty, for the
-  answer you got right without really understanding. Flagged questions
-  return in review tomorrow, topic flagged shaky, and clear only when
-  answered correctly there without being flagged again.
+  self-grade stays for quiet places. Every study screen carries the same
+  two quiet tools: an ask pill with the card or question as context, and
+  a "come back to this" bookmark, one tap, before or after answering, no
+  dialog and no penalty, for the answer you got right without really
+  understanding (timed boss and simulation screens keep the bookmark and
+  hold the ask pill until feedback, so the test stays a test). Flagged
+  questions return in review tomorrow, topic flagged shaky, and clear
+  only when answered correctly there without being flagged again.
+  Flashcards rated "still learning" are never dropped, however many
+  passes they miss: they join a visible still-learning count and
+  resurface first in the review deck from tomorrow until recalled.
 - **Code is translated, not just shown.** Every pseudocode question's
   explanation walks the code in plain English line by line and names the
   idiom (get-with-default frequency counting, insert-at-head, nested
