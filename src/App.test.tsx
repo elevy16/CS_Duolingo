@@ -360,6 +360,10 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).not.toContain('quest-progress-line');
     expect(html).not.toContain('green overall');
     expect(html.indexOf('top-dash')).toBeLessThan(html.indexOf('review-ring-button'));
+    // The sticky dash is the very top thing, above the title and
+    // the Interview/MFT path toggle.
+    expect(html.indexOf('top-dash')).toBeLessThan(html.indexOf('app-header'));
+    expect(html.indexOf('top-dash')).toBeLessThan(html.indexOf('path-toggle'));
   });
 });
 

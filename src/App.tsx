@@ -1420,6 +1420,13 @@ export default function App() {
     <main className="page home-page">
       <Confetti burst={confettiBurst} />
       {questPopup}
+      <div className="top-dash" aria-label="Streak, freezes, hearts, and XP">
+        <span title="Day streak">🔥 {streak(progress)}</span>
+        <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
+        <span title="Hearts">♥ {hearts}</span>
+        <span title="Experience points">⭐ {progress.xp} XP</span>
+      </div>
+
       <header className="app-header">
         <h1>CS Duolingo</h1>
         <div className="header-controls">
@@ -1443,13 +1450,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      <div className="top-dash" aria-label="Streak, freezes, hearts, and XP">
-        <span title="Day streak">🔥 {streak(progress)}</span>
-        <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
-        <span title="Hearts">♥ {hearts}</span>
-        <span title="Experience points">⭐ {progress.xp} XP</span>
-      </div>
 
       {celebration && <p className="banner celebration">{celebration}</p>}
 
