@@ -231,6 +231,9 @@ export interface Progress {
   frozenDays: string[];
   /** How many 7-quest-day freeze milestones have already been processed. */
   freezeMilestonesAwarded: number;
+  /** Everyone starts with one freeze; set once granted so spending it
+   *  never re-grants on migration. Absent only in pre-grant saves. */
+  startingFreezeGranted?: boolean;
   /** ISO days a timed MFT simulation was completed. */
   simulationDays?: string[];
   /** Coding-pattern ids completed via write-then-compare. */

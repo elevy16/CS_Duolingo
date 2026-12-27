@@ -288,8 +288,11 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('Say it out loud');
     expect(appSource).toContain('days to interview');
     expect(appSource).toContain('days to MFT');
-    // Jump pill only while the current topic is offscreen.
+    // Jump arrow only while the current topic is offscreen, no visible text.
     expect(appSource).toContain('next && !currentVisible');
+    expect(appSource).toContain('className="jump-arrow"');
+    expect(appSource).not.toContain('Jump to {next.label}');
+    expect(styles).toMatch(/\.jump-arrow \{[^}]*right: 16px;[^}]*width: 48px; height: 48px;[^}]*border-radius: 50%;/);
     expect(appSource).toContain('IntersectionObserver');
     expect(appSource).not.toContain('quest-pace pace-');
     expect(appSource).not.toContain('Shakiest first');
@@ -506,9 +509,9 @@ describe('audit dec26: path, nav, grouping, copy', () => {
     expect(appSource.match(/data-trail-anchor/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('jump pill, update banner, sheet, and nav stack without overlap', () => {
-    // Nav at the bottom, jump pill above it, update banner above that.
-    expect(styles).toMatch(/\.jump-pill \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\); z-index: 52;/);
+  it('jump arrow, update banner, sheet, and nav stack without overlap', () => {
+    // Nav at the bottom, jump arrow above it in the right corner, banner above that.
+    expect(styles).toMatch(/\.jump-arrow \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\); z-index: 52;/);
     expect(styles).toMatch(/\.update-banner \{[^}]*bottom: calc\(152px \+ env\(safe-area-inset-bottom\)\); z-index: 56;/);
     expect(styles).toMatch(/\.bottom-nav \{[^}]*z-index: 55;/);
     expect(styles).toMatch(/\.nav-sheet \{[^}]*bottom: calc\(92px \+ env\(safe-area-inset-bottom\)\); z-index: 54;/);

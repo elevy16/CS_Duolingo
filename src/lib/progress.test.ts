@@ -14,6 +14,7 @@ import {
   heartsToday,
   loadProgress,
   loseHeart,
+  migrateProgress,
   mixedReviewTopic,
   noteQuestCompleteDay,
   parseProgressImport,
@@ -275,8 +276,30 @@ describe('streak freezes', () => {
     return noteQuestCompleteDay(p, true, day);
   }
 
+  it('everyone starts with one freeze', () => {
+    expect(emptyProgress().streakFreezes).toBe(1);
+    expect(emptyProgress().startingFreezeGranted).toBe(true);
+  });
+
+  it('migration grants the starting freeze only to users who never had one', () => {
+    const base = { version: 2, xp: 10, topics: {}, activeDays: ['2027-01-01'] };
+    // Pre-grant save, never held/spent/earned a freeze: granted.
+    const granted = migrateProgress({ ...base, streakFreezes: 0, frozenDays: [], freezeMilestonesAwarded: 0, questFreezeMilestones: 0 });
+    expect(granted.streakFreezes).toBe(1);
+    expect(granted.startingFreezeGranted).toBe(true);
+    // Already holding an earned freeze: no extra.
+    expect(migrateProgress({ ...base, streakFreezes: 1, questFreezeMilestones: 1 }).streakFreezes).toBe(1);
+    // Earned and spent one: no re-grant.
+    expect(migrateProgress({ ...base, streakFreezes: 0, frozenDays: ['2027-01-02'], questFreezeMilestones: 1 }).streakFreezes).toBe(0);
+    // Starting freeze granted then spent: flag prevents re-grant.
+    expect(migrateProgress({ ...base, streakFreezes: 0, frozenDays: ['2027-01-02'], startingFreezeGranted: true }).streakFreezes).toBe(0);
+    // Re-migrating a granted save is idempotent.
+    expect(migrateProgress(granted).streakFreezes).toBe(1);
+  });
+
   it('earns a freeze after 7 quest-complete days, capped at 2', () => {
     let p = emptyProgress();
+    p.streakFreezes = 0; // isolate earning from the starting freeze
     for (let i = 1; i <= 7; i++) p = questDay(p, `2027-01-0${i}`);
     expect(p.streakFreezes).toBe(1);
     for (let i = 8; i <= 21; i++) {
@@ -334,7 +357,7 @@ describe('export and import progress', () => {
     });
     const restored = parseProgressImport(v1);
     expect(restored.xp).toBe(50);
-    expect(restored.streakFreezes).toBe(0);
+    expect(restored.streakFreezes).toBe(1); // starting freeze granted on migration
     expect(restored.frozenDays).toEqual([]);
   });
 });

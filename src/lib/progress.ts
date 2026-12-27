@@ -171,7 +171,7 @@ export function skipMftSetup(prev: Progress): Progress {
   p.mftSetupSeen = true;
   return p;
 }
-/** Streak freezes: earn one per 7 quest-complete days, hold at most 2. */
+/** Streak freezes: everyone starts with one, earn one more per 7 quest-complete days, hold at most 2. */
 export const MAX_STREAK_FREEZES = 2;
 export const QUEST_DAYS_PER_FREEZE = 7;
 /** XP bonus paid once, on the day the quest first completes. */
@@ -204,9 +204,10 @@ export function emptyProgress(): Progress {
     checkpoints: {},
     mixedReviewDays: [],
     reviewDeckDays: [],
-    streakFreezes: 0,
+    streakFreezes: 1,
     frozenDays: [],
     freezeMilestonesAwarded: 0,
+    startingFreezeGranted: true,
     simulationDays: [],
     codingDone: {},
     codingReviews: {},
@@ -1484,6 +1485,20 @@ export function migrateProgress(parsed: unknown): Progress {
     typeof raw.questFreezeMilestones === 'number' && Number.isFinite(raw.questFreezeMilestones)
       ? Math.max(0, Math.floor(raw.questFreezeMilestones))
       : 0;
+  // Everyone starts with one streak freeze. Existing saves from before
+  // the grant get theirs on migration, but only if they never had one:
+  // holding, having spent, or having earned a freeze all count as had.
+  // The flag is then set either way, so spending the starting freeze
+  // never re-grants it on a later load.
+  if (raw.startingFreezeGranted !== true) {
+    const neverHadFreeze =
+      migrated.streakFreezes === 0 &&
+      migrated.frozenDays.length === 0 &&
+      migrated.freezeMilestonesAwarded === 0 &&
+      (migrated.questFreezeMilestones ?? 0) === 0;
+    if (neverHadFreeze) migrated.streakFreezes = 1;
+  }
+  migrated.startingFreezeGranted = true;
   for (const tp of Object.values(migrated.topics)) {
     tp.ease = tp.ease ?? INITIAL_EASE;
     tp.reviewStreak = tp.reviewStreak ?? 0;

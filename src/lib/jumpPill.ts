@@ -1,11 +1,11 @@
 /**
- * Direction for the floating "Jump to <current topic>" pill.
+ * Direction for the floating arrow that jumps to the current topic.
  *
  * The arrow should point toward where the current topic actually is
  * relative to the viewport: up when her place is above the current
  * scroll position, down when it is below. While any part of the
  * target is on screen there is nowhere to jump, so this returns
- * null and the pill stays hidden (the existing behavior).
+ * null and the arrow stays hidden (the existing behavior).
  */
 export type JumpDirection = 'up' | 'down';
 

@@ -1554,10 +1554,11 @@ export default function App() {
       {browseChrome('path')}
       {next && !currentVisible && !navSheet && !pendingImport && (
         <button
-          className="jump-pill"
+          className="jump-arrow"
+          aria-label={`Jump to ${next.label}`}
           onClick={() => currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         >
-          {jumpArrow(currentDirection)} Jump to {next.label}
+          {jumpArrow(currentDirection)}
         </button>
       )}
     </main>

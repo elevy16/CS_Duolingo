@@ -220,8 +220,9 @@ actually open every day.
   material only, preferring questions you have not seen in practice,
   checkpoints, or earlier simulations, so the score does not inflate
   readiness. The result breaks down by category.
-- **Forgiving streak.** Finishing your quest on 7 days earns a streak
-  freeze (hold up to 2), and a freeze automatically covers a missed day,
+- **Forgiving streak.** Everyone starts with one streak freeze, and
+  finishing your quest on 7 days earns another (hold up to 2). A freeze
+  automatically covers a missed day,
   so a rest day does not break the chain.
 - **Installable PWA.** Add it to your iPhone Home Screen and it opens like
   an app, works offline, and saves progress in your browser's localStorage.
