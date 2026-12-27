@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { topics, topicById, units } from './data/curriculum';
 import { audienceLabel, mftCurriculum, PATH_STAGES, topicTags, topicsForPath, type PathMode, type PathStage } from './data/tags';
 import type { Card, Chunk, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
@@ -57,7 +57,8 @@ import {
 } from './lib/progress';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
-import { phaseForDate, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { diffDaysISO, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { buildPlanTrail } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -297,7 +298,6 @@ export default function App() {
   );
   const mixed = useMemo(() => mixedReviewTopic(progress, topics), [progress]);
   const quest = useMemo(() => questStatus(progress, topics), [progress]);
-  const todayPhase = phaseForDate(progress.planPhases, todayISO());
   // Single gate for every celebration: confetti only when a real
   // milestone happened (see lib/confetti). Quest-finish and rank-up are
   // derived from the before/after progress so no call site can forget
@@ -1086,22 +1086,9 @@ export default function App() {
                 </div>
               ))}
             </div>
-            {quest.paceLine && (
-              <p className={`quest-pace pace-${quest.paceState ?? 'none'}`}>{quest.paceLine}</p>
-            )}
             {quest.complete && <p className="quest-complete">Quest complete ✓</p>}
-            {quest.restDay && <p className="quest-phase">Rest day in your plan. Nothing owed.</p>}
-            {todayPhase && (
-              <p className="quest-phase">
-                {todayPhase.label} · {todayPhase.chunksPerDay} chunks today
-              </p>
-            )}
-            {pathMode === 'mft' && countdownLabel(progress) && (
-              <p className="mft-countdown">🗓 {countdownLabel(progress)}</p>
-            )}
-            {pathMode === 'interview' && interviewCountdownLabel(progress) && (
-              <p className="mft-countdown">🗓 {interviewCountdownLabel(progress)}</p>
-            )}
+            {quest.restDay && <p className="quest-phase">Rest day. Nothing owed.</p>}
+            <PlanTrailView progress={progress} compact />
           </div>
           <div className="dashboard-actions">
             {current && nextChunk ? (
@@ -1158,7 +1145,7 @@ export default function App() {
         {(reviews.length > 0 || weak.length > 0 || flaggedCount > 0 || stillLearningCount > 0) && (
           <section className="review-section">
             <h3>Review</h3>
-            <p className="hint">Capped at three at a time, shakiest first. The rest wait calmly for tomorrow.</p>
+            <p className="hint">Shakiest first, up to three.</p>
             <div className="chunk-list">
               {flaggedCount > 0 && (
                 <button className="chunk-row" onClick={() => setView({ name: 'flagged' })}>
@@ -2315,6 +2302,231 @@ function MftSetupCard({
 }
 
 /**
+ * The plan as a trail you can see: colored phase stretches with dates
+ * and chunks/day, milestone pins for the dates you set, a you-are-here
+ * marker, green chunks done, and a hatched gap stretch when the plan
+ * schedules fewer chunks than remain. One pace line; the paragraphs
+ * live collapsed under How the math works.
+ */
+type LandmarkKind =
+  | 'sprout' | 'flag' | 'briefcase' | 'finish-flag' | 'trophy'
+  | 'tree' | 'star' | 'character';
+
+/** Small cute SVG landmarks along the plan trail. Decorative only. */
+function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
+  const paths: Record<LandmarkKind, ReactNode> = {
+    sprout: (
+      <>
+        <path d="M12 21v-8" stroke="#16a34a" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <path d="M12 13c0-3.5-2.8-5.5-6.5-5.5 0 3.8 2.4 6 6.5 5.5Z" fill="#4ade80" />
+        <path d="M12 11c0-3.8 2.6-6 6.5-6 0 4-2.4 6.4-6.5 6Z" fill="#22c55e" />
+      </>
+    ),
+    flag: (
+      <>
+        <path d="M6 21V4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M6 4.5 18 8l-12 3.5Z" fill="#f472b6" />
+      </>
+    ),
+    briefcase: (
+      <>
+        <rect x="3" y="8" width="18" height="12" rx="2.5" fill="#f59e0b" />
+        <path d="M9 8V6.5A2.5 2.5 0 0 1 11.5 4h1A2.5 2.5 0 0 1 15 6.5V8" stroke="#b45309" strokeWidth="2" fill="none" />
+        <path d="M3 13h18" stroke="#b45309" strokeWidth="2" />
+        <rect x="10.2" y="11.6" width="3.6" height="3" rx="0.8" fill="#fff7ed" />
+      </>
+    ),
+    'finish-flag': (
+      <>
+        <path d="M6 21V4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M6 4.5h12v7H6Z" fill="#fff" stroke="#9ca3af" />
+        <path d="M6 4.5h4v3.5H6Zm8 0h4v3.5h-4ZM10 8h4v3.5h-4Z" fill="#374151" />
+      </>
+    ),
+    trophy: (
+      <>
+        <path d="M7 4h10v5a5 5 0 0 1-10 0Z" fill="#facc15" />
+        <path d="M7 5.5H4.5a3 3 0 0 0 3 3.4M17 5.5h2.5a3 3 0 0 1-3 3.4" stroke="#eab308" strokeWidth="2" fill="none" />
+        <path d="M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3Z" fill="#eab308" />
+      </>
+    ),
+    tree: (
+      <>
+        <path d="M12 3 17.5 11h-3L19 17H5l4.5-6h-3Z" fill="#34d399" />
+        <path d="M12 17v4" stroke="#92400e" strokeWidth="2.4" strokeLinecap="round" />
+      </>
+    ),
+    star: (
+      <path
+        d="m12 3 2.6 5.6 6 .7-4.4 4.1 1.2 5.9L12 16.4l-5.4 2.9 1.2-5.9L3.4 9.3l6-.7Z"
+        fill="#facc15"
+      />
+    ),
+    character: (
+      <>
+        <circle cx="12" cy="12" r="9" fill="#fde68a" stroke="#f59e0b" strokeWidth="1.6" />
+        <circle cx="8.8" cy="10.5" r="1.3" fill="#374151" />
+        <circle cx="15.2" cy="10.5" r="1.3" fill="#374151" />
+        <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" stroke="#374151" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+        <circle cx="6.8" cy="13.6" r="1.5" fill="#fda4af" opacity="0.8" />
+        <circle cx="17.2" cy="13.6" r="1.5" fill="#fda4af" opacity="0.8" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      className={`plan-landmark-icon landmark-${kind}`}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {paths[kind]}
+    </svg>
+  );
+}
+
+function PlanTrailView({
+  progress,
+  compact = false,
+}: {
+  progress: Progress;
+  compact?: boolean;
+}) {
+  const plan = planAnalytics(progress, topics);
+  const trail = buildPlanTrail({
+    today: todayISO(),
+    phases: plan.phases,
+    defaultChunksPerDay: plan.effort,
+    projectionFinish: plan.projection.finishDate,
+    mftDate: plan.mftDate,
+    interviewDate: progress.interviewDate ?? null,
+    finishBy: plan.pace?.finishBy ?? null,
+    doneChunks: plan.doneChunks,
+    totalChunks: plan.totalChunks,
+    remainingChunks: plan.remainingChunks,
+    plannedChunks: plan.pace?.plannedChunks ?? null,
+  });
+  const paceLine = plan.pace
+    ? plan.pace.onPace
+      ? `On pace to finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare.`
+      : `Plan schedules ${plan.pace.plannedChunks} of ${plan.remainingChunks} chunks by ${formatMftDate(plan.pace.finishBy)}; finishing all averages about ${plan.pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`
+    : `${plan.doneChunks} of ${plan.totalChunks} chunks done. Set your MFT date below to see the finish pace.`;
+  const milestoneKind: Record<string, LandmarkKind> = {
+    today: 'character',
+    interview: 'briefcase',
+    'finish-by': 'finish-flag',
+    mft: 'trophy',
+  };
+  return (
+    <div className="plan-trail-wrap">
+      <div className="plan-trail-scene">
+        <div className="plan-landmarks" aria-hidden="true">
+          <span className="plan-landmark" style={{ left: '1%' }}>
+            <LandmarkIcon kind="sprout" />
+          </span>
+          {trail.segments
+            .filter((s) => s.kind === 'phase' && s.leftPct > 4)
+            .map((segment) => (
+              <span
+                key={`flag-${segment.key}`}
+                className="plan-landmark"
+                style={{ left: `${segment.leftPct}%` }}
+              >
+                <LandmarkIcon kind="flag" />
+              </span>
+            ))}
+          {[28, 58, 84].map((pct, i) => (
+            <span
+              key={`deco-${pct}`}
+              className="plan-landmark plan-landmark-deco"
+              style={{ left: `${pct}%` }}
+            >
+              <LandmarkIcon kind={i === 1 ? 'star' : 'tree'} />
+            </span>
+          ))}
+          {trail.milestones.map((milestone) => (
+            <span
+              key={`lm-${milestone.key}`}
+              className={`plan-landmark plan-landmark-${milestone.key}`}
+              style={{ left: `${Math.min(97, Math.max(3, milestone.leftPct))}%` }}
+              title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
+            >
+              <LandmarkIcon kind={milestoneKind[milestone.key]} />
+            </span>
+          ))}
+        </div>
+      <div
+        className="plan-trail"
+        role="img"
+        aria-label={`Plan trail from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${paceLine}`}
+      >
+        {trail.segments.map((segment) => (
+          <div
+            key={segment.key}
+            className={`plan-trail-segment trail-${segment.focus}`}
+            style={{ left: `${segment.leftPct}%`, width: `${segment.widthPct}%` }}
+            title={`${segment.label}: ${formatMftDate(segment.start)} – ${formatMftDate(segment.end)}${segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}`}
+          />
+        ))}
+        {trail.milestones.map((milestone) => (
+          <div
+            key={milestone.key}
+            className={`plan-trail-pin pin-${milestone.key}`}
+            style={{ left: `${milestone.leftPct}%` }}
+            title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
+          />
+        ))}
+      </div>
+      </div>
+      {compact && (
+        <div className="countdown-chips">
+          {progress.interviewDate && (
+            <span className="countdown-chip chip-interview">
+              💼 {Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days to interview
+            </span>
+          )}
+          {plan.mftDate && (
+            <span className="countdown-chip chip-mft">
+              🏆 {Math.max(0, diffDaysISO(todayISO(), plan.mftDate))} days to MFT
+            </span>
+          )}
+        </div>
+      )}
+      {!compact && (
+        <>
+      <ul className="plan-trail-legend">
+        {trail.segments.map((segment) => (
+          <li key={segment.key}>
+            <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
+            <strong>{segment.label}</strong>{' '}
+            {formatMftDate(segment.start)} – {formatMftDate(segment.end)}
+            {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
+          </li>
+        ))}
+        {trail.milestones.map((milestone) => (
+          <li key={milestone.key} className="plan-trail-milestone">
+            📍 {milestone.label} · {formatMftDate(milestone.date)}
+          </li>
+        ))}
+      </ul>
+      <div
+        className="plan-done-bar"
+        role="img"
+        aria-label={`${plan.doneChunks} of ${plan.totalChunks} chunks done`}
+      >
+        <div className="plan-done-fill" style={{ width: `${trail.donePct}%` }} />
+      </div>
+      <p className="hint plan-done-label">
+        {plan.doneChunks} of {plan.totalChunks} chunks done
+      </p>
+      <p className="plan-pace-line">{paceLine}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * Your plan: neat summary first, honest math one tap down, and an
  * optional AI-personalized phase plan. The AI only proposes; nothing
  * applies until she confirms the phases, and resetting to the default
@@ -2435,6 +2647,9 @@ function YourPlan({
       <p className="plan-headline">{plan.headline}</p>
 
       <section className="plan-card" aria-label="Plan summary">
+        <PlanTrailView progress={progress} />
+        <details className="plan-details">
+          <summary>How the math works</summary>
         <ul className="plan-summary-lines">
           <li>
             <strong>Where you stand:</strong> {plan.doneChunks} of {plan.totalChunks} chunks
@@ -2463,8 +2678,6 @@ function YourPlan({
             </li>
           )}
         </ul>
-        <details className="plan-details">
-          <summary>How the math works</summary>
           <p className="lesson-text">{plan.framing}</p>
           <p className="hint">
             The plan counts chunks, not estimated study time. Reviews ride

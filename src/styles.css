@@ -1328,7 +1328,15 @@ body { background: #dbe4f0; }
 .menu-group-practice { color: #c2187a; }
 .menu-group-reference { color: #1273b8; }
 .menu-group-settings { color: #12805c; }
-.menu-item { padding: 11px 12px; }
+.menu-item { padding: 12px; gap: 2px; line-height: 1.4; overflow: visible; }
+/* Descenders (g, y, p) were clipped by overflow:hidden + nowrap on the
+   row text. Menu names are short, so let them wrap with a real
+   line-height and a little bottom padding instead of truncating. */
+.menu-item-main, .menu-item-sub {
+  overflow: visible; white-space: normal; text-overflow: clip;
+  line-height: 1.4; padding-bottom: 2px;
+}
+.menu-group-label { line-height: 1.4; padding-bottom: 2px; }
 .menu-item:active:not(:disabled) { background: var(--soft); }
 .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .menu-item-title { display: flex; align-items: center; gap: 8px; max-width: 100%; }
@@ -1347,6 +1355,107 @@ body { background: #dbe4f0; }
   .menu-group-practice { color: #f9a8d4; }
   .menu-group-reference { color: #7dd3fc; }
   .menu-group-settings { color: #6ee7b7; }
+}
+
+/* Plan trail: colored phase stretches, milestone pins, gap hatch. */
+.plan-trail-wrap { margin: 4px 0 6px; }
+.plan-trail-scene { position: relative; padding-top: 30px; }
+.plan-landmarks { position: absolute; inset: 0 0 auto 0; height: 30px; pointer-events: none; }
+.plan-landmark {
+  position: absolute; bottom: 0; transform: translateX(-50%);
+  display: inline-flex; color: var(--muted);
+}
+.plan-landmark-icon { width: 22px; height: 22px; display: block; }
+.plan-landmark-deco { opacity: 0.55; }
+.plan-landmark-deco .plan-landmark-icon { width: 16px; height: 16px; }
+.plan-landmark-today .plan-landmark-icon { width: 26px; height: 26px; }
+.plan-landmark-mft .plan-landmark-icon,
+.plan-landmark-interview .plan-landmark-icon { width: 24px; height: 24px; }
+.plan-trail {
+  position: relative; height: 26px; border-radius: 999px;
+  background: var(--soft); border: 1.5px solid var(--border);
+  overflow: hidden;
+}
+.plan-trail-segment { position: absolute; top: 0; bottom: 0; min-width: 6px; }
+.trail-light { background: #7dd3fc; }
+.trail-balanced { background: #a78bfa; }
+.trail-interview { background: #f472b6; }
+.trail-mft { background: #34d399; }
+.trail-buffer { background: #bbf7d0; }
+.trail-gap {
+  background: repeating-linear-gradient(
+    45deg, #fbbf24 0 6px, #f59e0b 6px 12px
+  );
+}
+.plan-trail-pin {
+  position: absolute; top: 2px; bottom: 2px; width: 3px;
+  margin-left: -1.5px; border-radius: 999px; background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.pin-today { background: #16a34a; width: 5px; margin-left: -2.5px; }
+.plan-trail-legend {
+  list-style: none; margin: 10px 0 0; padding: 0;
+  display: grid; gap: 4px; font-size: 13.5px; line-height: 1.45;
+  color: var(--ink);
+}
+.plan-trail-dot {
+  display: inline-block; width: 10px; height: 10px; border-radius: 999px;
+  margin-right: 7px; vertical-align: baseline;
+}
+.plan-trail-milestone { color: var(--muted); }
+.plan-done-bar {
+  height: 10px; border-radius: 999px; margin-top: 12px;
+  background: var(--soft); border: 1.5px solid var(--border);
+  overflow: hidden;
+}
+.plan-done-fill { height: 100%; background: #22c55e; border-radius: 999px; }
+.plan-done-label { margin: 5px 0 0; }
+.plan-pace-line { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .trail-light { background: #0369a1; }
+  .trail-balanced { background: #7c3aed; }
+  .trail-interview { background: #be185d; }
+  .trail-mft { background: #047857; }
+  .trail-buffer { background: #14532d; }
+  .pin-today { background: #4ade80; }
+  .plan-done-fill { background: #22c55e; }
+}
+
+/* Home tidy: mini trail with countdown chips, balanced action row,
+   aligned quest stats. No truncated button text. */
+.countdown-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.countdown-chip {
+  font-size: 12.5px; font-weight: 800; line-height: 1.35;
+  border-radius: 999px; padding: 4px 10px 5px;
+  border: 1.5px solid var(--border); background: var(--soft); color: var(--ink);
+}
+.chip-interview { border-color: #f9a8d4; }
+.chip-mft { border-color: #6ee7b7; }
+.dashboard .stats-row {
+  display: grid; grid-template-columns: repeat(4, auto);
+  gap: 12px; align-items: center; font-variant-numeric: tabular-nums;
+}
+.dashboard .stats-row span { text-align: right; white-space: nowrap; }
+.quest-progress-line { font-variant-numeric: tabular-nums; }
+.quest-part-count { font-variant-numeric: tabular-nums; }
+.dashboard-secondary-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr; align-items: stretch;
+}
+.dashboard-chip {
+  height: 100%; min-height: 60px; overflow: visible;
+  padding: 10px 6px 11px;
+}
+.dashboard-chip .button-main,
+.dashboard-chip .button-sub {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  line-height: 1.35; padding-bottom: 1px; text-align: center;
+  overflow-wrap: break-word;
+}
+.dashboard .continue-main,
+.dashboard .continue-sub {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  line-height: 1.3; padding-bottom: 1px;
 }
 
 /* Quest: one main bar, felt progress, short pace line, popup. */

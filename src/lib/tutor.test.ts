@@ -237,6 +237,15 @@ describe('AI individualized grading', () => {
     expect(tutorApiSource).toContain('Analogies belong in lessons, hints, and explain-differently, not here');
   });
 
+  it('grades only the visible question, with no prompt meta language', () => {
+    expect(tutorApiSource).toContain('ONLY the visible question the learner was asked');
+    expect(tutorApiSource).toContain('not a checklist');
+    expect(tutorApiSource).toContain('Never downgrade an answer for omitting anything the visible question did not ask about');
+    expect(tutorApiSource).toContain('do not say the prompt, the prompt also asks, this piece, or the case being described');
+    expect(tutorApiSource).toContain('Question the learner was asked:');
+    expect(tutorApiSource).not.toContain('Concepts this prompt tests');
+  });
+
   it('forces structured grade output so twist grades parse reliably', () => {
     // Raw-JSON grade replies failed parsing consistently for
     // mock-interview twist answers, even with corrective retries.

@@ -17,6 +17,7 @@ import { StudyTools } from './StudyTools';
 import type { Card } from '../lib/types';
 import {
   briefSentence,
+  cleanTeachBackGrade,
   nextUncoveredPiece,
   teachBackPieces,
 } from '../lib/teachBack';
@@ -260,17 +261,22 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
     setPhase('grading');
     const offlineAll = gradeConcepts(snapshot, allConcepts);
     const offlinePiece = gradeConcepts(snapshot, piece.concepts);
-    const { grade } = await gradeAnswer({
+    const { grade: rawGrade } = await gradeAnswer({
       topicTitle: topic.title,
       chunkTitle: chunk.title,
       prompt:
-        `Short teach-back piece ${index + 1} of ${pieces.length}. ` +
-        `Question: ${piece.question} Grade only this piece. ` +
-        'A clear core idea in a few sentences is correct, even if other pieces of the topic are not mentioned.',
+        `The learner was asked exactly this question and nothing else: ${piece.question} ` +
+        'Grade only whether the answer covers the core idea that question asks about. ' +
+        'The listed concepts are the core points for this question, not a checklist: ' +
+        'a clear core answer in a few sentences is correct, never partly, even if ' +
+        'background material or other parts of the topic are not mentioned. ' +
+        'Never refer to a prompt, a piece, or a case being described; ' +
+        'talk only about the question and the answer.',
       learnerAnswer: snapshot,
       concepts: piece.concepts,
       context: pieceKeyPoints.join(' '),
     });
+    const grade = rawGrade ? cleanTeachBackGrade(rawGrade) : rawGrade;
     const words = snapshot.trim().split(/\s+/).filter(Boolean).length;
     // Partly there moves on: the fix is shown, and chasing a perfect
     // paragraph is not the skill being taught.
@@ -456,7 +462,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                   : '↺ Not yet'}
             </span>{' '}
             <span className="hint">
-              {feedback.source === 'ai' ? 'graded by your AI tutor, on this piece' : 'built-in check, AI tutor unreachable'}
+              {feedback.source === 'ai' ? 'graded by your AI tutor' : 'built-in check, AI tutor unreachable'}
             </span>
           </p>
           <p className="lesson-text">{feedback.brief}</p>

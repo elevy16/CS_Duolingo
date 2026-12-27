@@ -261,7 +261,8 @@ function systemPrompt(req: ValidatedRequest): string {
     }
   } else if (req.mode === 'grade') {
     lines.push(
-      'Grade the learner answer individually against ONLY the prompt, the listed concepts, and the lesson material. Do not grade on anything the prompt did not ask for.',
+      'Grade the learner answer individually against ONLY the visible question the learner was asked. The listed concepts are the core points for that question, not a checklist, and the lesson material is background only. Never downgrade an answer for omitting anything the visible question did not ask about, however important that material is elsewhere in the topic. A clear core answer to the visible question is correct, never partly, even when background details are missing.',
+      'Never use meta language about the grading setup: do not say the prompt, the prompt also asks, this piece, or the case being described. Talk only about the question that was asked and what the learner said.',
       'Return ONLY a JSON object, no markdown fences and no text outside it, with exactly these fields: {"verdict": "correct" | "partly" | "not-yet", "gotRight": string, "fix": string, "modelAnswer": string}.',
       'Verdict meanings: "correct" means the core idea is right and complete enough for this prompt, even if wording is informal or a minor detail is missing. "partly" means part of the core idea is right but one important piece is missing, vague, or wrong. "not-yet" means the core idea is missing or wrong.',
       'gotRight: one or two full sentences naming specifically what THIS learner got right, quoting or closely paraphrasing their own words. If nothing is right yet, say so kindly and name any useful starting word or idea they used.',
@@ -338,8 +339,8 @@ function userPrompt(req: ValidatedRequest): string {
   const parts: string[] = [`Topic: ${req.topicTitle}`];
   if (req.chunkTitle) parts.push(`Lesson chunk: ${req.chunkTitle}`);
   if (req.context) parts.push(`Lesson material:\n${req.context}`);
-  if (req.prompt) parts.push(`Prompt the learner is working on:\n${req.prompt}`);
-  if (req.concepts?.length) parts.push(`Concepts this prompt tests:\n${req.concepts.join(', ')}`);
+  if (req.prompt) parts.push(`Question the learner was asked:\n${req.prompt}`);
+  if (req.concepts?.length) parts.push(`Core concepts for this question (not a checklist):\n${req.concepts.join(', ')}`);
   if (req.history?.length) {
     parts.push('Ask thread so far:\n' + req.history
       .map((t) => `${t.role === 'learner' ? 'Learner' : 'Tutor'}: ${t.text}`)

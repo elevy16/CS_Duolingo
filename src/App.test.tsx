@@ -178,11 +178,38 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('LockIcon');
     expect(appSource).toContain('Bank 4 topics to unlock');
     expect(appSource).toContain('Bank a topic to unlock');
+    // Menu row text must not clip descenders: real line-height, no
+    // overflow-hidden truncation on names or subtitles.
+    expect(styles).toMatch(/\.menu-item-main, \.menu-item-sub \{\s*overflow: visible; white-space: normal;[^}]*line-height: 1\.4; padding-bottom: 2px;/);
     expect(appSource).not.toContain('Coverage map by ETS category');
     expect(appSource).not.toContain('Download a backup file');
     // Plan page: calm summary lines, math collapsed, proposal behind Edit.
     expect(appSource).toContain('Where you stand:');
     expect(appSource).toContain('How the math works');
+    // Plan trail visual: stretches, pins, gap, green done, one pace line.
+    expect(appSource).toContain('PlanTrailView');
+    expect(appSource).toContain('plan-trail-segment');
+    expect(appSource).toContain('plan-trail-pin');
+    expect(styles).toContain('.trail-gap');
+    // Cute landmarks along the trail, decorative SVG only.
+    for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'tree', 'star', 'character']) {
+      expect(appSource).toContain(`'${kind}'`);
+    }
+    expect(appSource).toContain('LandmarkIcon');
+    expect(styles).toContain('.plan-landmark-icon');
+    expect(styles).toContain('.plan-done-fill');
+    expect(appSource.indexOf('<PlanTrailView')).toBeLessThan(
+      appSource.indexOf('Where you stand:'),
+    );
+    // Home: mini trail + countdown chips instead of plan paragraphs,
+    // balanced action row, short review explanation.
+    expect(appSource).toContain('<PlanTrailView progress={progress} compact />');
+    expect(appSource).toContain('days to interview');
+    expect(appSource).toContain('days to MFT');
+    expect(appSource).not.toContain('quest-pace pace-');
+    expect(appSource).toContain('Shakiest first, up to three.');
+    expect(styles).toMatch(/\.dashboard-chip \.button-main,\s*\.dashboard-chip \.button-sub \{\s*white-space: normal; overflow: visible;/);
+    expect(styles).toContain('.countdown-chip');
     expect(appSource).toContain('proposalEditing');
     expect(appSource).not.toContain('plan-stats');
     expect(styles).toContain('.mft-progress-fill');

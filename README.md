@@ -106,8 +106,13 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows a neat summary first (chunks left, projected finish,
-  buffer in plain words) with the full math one tap down.
+  menu shows the plan as a horizontal trail first: colored phase
+  stretches with dates and chunks/day, milestone pins for your
+  interview, finish-by, and MFT dates (briefcase, finish flag, and
+  trophy landmarks, with a sprout at the start, phase flags, and a
+  little character where you are), green
+  chunks done, and a hatched gap stretch when the plan falls short,
+  with one pace line and the full math collapsed one tap down.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then
@@ -180,8 +185,10 @@ one thing to fix, and a short model answer written the way you would say
 it in an interview: direct and technical, with no analogies. Correct turns the chunk green;
 partly turns it green only when the built-in concept check also passed;
 not yet means hide the feedback and retry from memory. Teach-back pieces
-are graded one short question at a time against only that piece's
-concepts, with one-sentence feedback; partly there shows the fix and
+are graded one short question at a time against only the core concepts
+that visible question asks about (unasked topic material is never
+graded, and a clear core answer is correct, not partly), with
+one-sentence feedback; partly there shows the fix and
 moves to the next piece instead of demanding a perfect paragraph. Re-checking the
 same answer reuses the cached grade instead of billing again. If the AI
 cannot be reached, the built-in concept check (key terms used in real

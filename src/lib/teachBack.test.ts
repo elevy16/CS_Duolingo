@@ -3,6 +3,7 @@ import { topics, topicById } from '../data/curriculum';
 import { promptConcepts } from './grading';
 import {
   briefSentence,
+  cleanTeachBackGrade,
   nextUncoveredPiece,
   pieceCovered,
   teachBackClauses,
@@ -22,14 +23,58 @@ describe('teach-back pieces', () => {
     }
   });
 
-  it('concepts are partitioned exactly once across the pieces', () => {
+  it('piece concepts belong to the visible question, never duplicated', () => {
+    // Unasked topic concepts are dropped from teach-back grading rather
+    // than forced into a piece whose question never asked about them.
+    const authored = new Set([
+      'copies the string each time',
+      'smaller case builds to the next',
+      'passwords cannot be reversed',
+    ]);
     for (const topic of topics) {
       const pieces = teachBackPieces(topic);
       const all = pieces.flatMap((piece) => piece.concepts);
-      expect([...all].sort(), topic.id).toEqual(
-        [...promptConcepts(topic, 'teachback')].sort(),
-      );
+      expect(new Set(all).size, topic.id).toBe(all.length);
+      for (const concept of all) {
+        expect(
+          promptConcepts(topic, 'teachback').includes(concept) ||
+            authored.has(concept),
+          `${topic.id}: ${concept}`,
+        ).toBe(true);
+      }
     }
+  });
+
+  it('audited mismatches stay fixed: no unasked concepts on a piece', () => {
+    const bigO = teachBackPieces(topicById.get('big-o')!);
+    expect(bigO[0].question).toContain('actually measure');
+    expect(bigO[0].concepts).toEqual(['growth rate', 'input size n']);
+    const hash = teachBackPieces(topicById.get('hash-map')!);
+    expect(hash[0].concepts.join(' ')).not.toContain('collision');
+    expect(hash[2].concepts.join(' ')).toContain('collision');
+    const os = teachBackPieces(topicById.get('operating-systems')!);
+    expect(os[0].concepts.join(' ')).not.toContain('deadlock');
+    const advanced = teachBackPieces(topicById.get('advanced-data-structures')!);
+    expect(advanced.flatMap((p) => p.concepts).join(' ')).not.toContain('trie');
+  });
+
+  it('meta feedback about unasked material cannot downgrade a core answer', () => {
+    const cleaned = cleanTeachBackGrade({
+      verdict: 'partly',
+      gotRight: 'You said Big O measures how work grows as the input grows, which is the heart of the idea.',
+      fix: 'The prompt also asks about the case being described, so add that Big O can describe the best, average, or worst case.',
+      modelAnswer: 'Big O measures how work grows as the input grows.',
+    });
+    expect(cleaned.verdict).toBe('correct');
+    expect(cleaned.fix).toBe('');
+    const genuine = cleanTeachBackGrade({
+      verdict: 'partly',
+      gotRight: 'You had the growth idea.',
+      fix: 'Say what grows: time or memory as the input size grows.',
+      modelAnswer: 'Big O measures growth.',
+    });
+    expect(genuine.verdict).toBe('partly');
+    expect(genuine.fix).toContain('input size');
   });
 
   it('hash maps ask the interview-shaped pieces, not one paragraph', () => {
@@ -59,7 +104,7 @@ describe('teach-back pieces', () => {
   it('a single-clause prompt still gets a follow-up piece', () => {
     const pieces = teachBackPieces(topicById.get('intervals')!);
     expect(pieces).toHaveLength(2);
-    expect(pieces[1].question).toContain('catch');
+    expect(pieces[1].question).toContain('overlap');
   });
 
   it('covered pieces are skipped', () => {

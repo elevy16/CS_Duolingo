@@ -60,7 +60,9 @@ export function teachBackClauses(prompt: string): string[] {
       clauses.push(part);
     } else if (
       clauses.length > 0 &&
-      (!QUESTION_START.test(part) || words < 5)
+      (!QUESTION_START.test(part) ||
+        words < 3 ||
+        /^with one example\b/i.test(part))
     ) {
       clauses[clauses.length - 1] = `${clauses[clauses.length - 1]}, ${part}`;
     } else {
@@ -140,6 +142,192 @@ function assignConcepts(questions: string[], concepts: string[]): string[][] {
   return assigned;
 }
 
+/**
+ * Curated piece concepts, from auditing every topic's pieces against the
+ * visible question wording. The topic-wide concept list includes ideas
+ * other chunks teach (trie prefixes, topological sort, best/worst case);
+ * forcing every concept into some piece made grading demand things the
+ * question never asked. Here each piece owns only the core concepts its
+ * visible question actually asks about, and unasked concepts are simply
+ * not graded in teach-back. A few authored core phrases stand in where
+ * the topic list has no concept for what the question asks.
+ */
+interface PieceOverride {
+  concepts: string[][];
+  questions?: (string | null)[];
+}
+const PIECE_OVERRIDES: Record<string, PieceOverride> = {
+  'hash-map': { concepts: [
+    ['hash function turns the key into a location', 'about constant time'],
+    ['hash set stores no values'],
+    ['collision', 'array keeps order and indexes'],
+  ] },
+  'linked-list': { concepts: [
+    ['node holds a value and a pointer', 'walk from the head'],
+    ['ArrayList doubles when full', 'amortized'],
+    ['no direct jump to an index'],
+  ] },
+  'tree-traversals': { concepts: [
+    ['depth-first goes deep', 'queue', 'stack or recursion'],
+    ['breadth-first goes level by level'],
+  ] },
+  graphs: { concepts: [
+    ['nodes and edges'],
+    ['cycles allowed', 'directed or undirected'],
+  ] },
+  'advanced-data-structures': { concepts: [
+    ['heap extreme on top', 'priority queue'],
+    ['balanced tree rotations', 'degenerate tree'],
+  ] },
+  'big-o': { concepts: [
+    ['growth rate', 'input size n'],
+    ['constant time'],
+  ] },
+  'binary-search': { concepts: [
+    ['check the middle', 'discard half', 'O(log n)'],
+    ['sorted data'],
+  ] },
+  sorting: { concepts: [
+    ['bubble sort swaps neighbors'],
+    ['merge sort splits and merges', 'quick sort pivot', 'O(n log n)'],
+  ] },
+  'algorithm-strategies': {
+    concepts: [
+      ['greedy local best', 'divide and conquer independent pieces'],
+      ['overlapping subproblems'],
+    ],
+    questions: [null, 'What makes a problem fit dynamic programming?'],
+  },
+  'graph-algorithms': { concepts: [
+    ['Dijkstra cheapest route'],
+    ['minimum spanning tree'],
+  ] },
+  'dynamic-programming': { concepts: [
+    ['overlapping subproblems', 'recurrence', 'base case'],
+    ['memoization top-down', 'tabulation bottom-up'],
+  ] },
+  'programming-fundamentals': { concepts: [['pass by value'], ['scope']] },
+  strings: { concepts: [
+    ['sequence of characters'],
+    ['immutable'],
+    ['copies the string each time'],
+  ] },
+  pseudocode: { concepts: [
+    ['plain words, no single language'],
+    ['trace step by step', 'loop boundary'],
+  ] },
+  memory: { concepts: [
+    ['stack holds call frames'],
+    ['heap holds objects'],
+    ['reference is an address'],
+  ] },
+  sql: { concepts: [
+    ['primary key identifies a row', 'foreign key references another table',
+      'JOIN matches keys', 'index speeds lookups'],
+    ['GROUP BY with COUNT'],
+  ] },
+  'web-apis': { concepts: [
+    ['client sends requests', 'server returns responses', 'status codes'],
+    ['API is a menu of requests'],
+  ] },
+  'digital-logic': { concepts: [
+    ['AND OR NOT gates'],
+    ['combinational versus sequential', 'circuits that remember'],
+  ] },
+  architecture: { concepts: [
+    ['bits and bytes'],
+    ['fetch decode execute'],
+    ['cache', 'memory hierarchy', 'locality'],
+  ] },
+  'discrete-math': { concepts: [
+    ['induction base case and step'],
+    ['smaller case builds to the next'],
+  ] },
+  'complexity-classes': { concepts: [
+    ['P solvable in polynomial time', 'NP verifiable in polynomial time'],
+    ['NP-complete hardest in NP'],
+  ] },
+  'operating-systems': { concepts: [
+    ['manages processes memory files devices'],
+    ['scheduling time slices', 'virtual memory paging', 'deadlock circle'],
+  ] },
+  networking: { concepts: [
+    ['TCP reliable and ordered', 'UDP fast no guarantees'],
+    ['DNS translates names', 'IP address'],
+  ] },
+  'databases-deep': { concepts: [
+    ['normalization each fact once'],
+    ['transaction all or nothing', 'atomicity', 'isolation'],
+  ] },
+  'software-engineering': {
+    concepts: [
+      ['requirements first', 'unit test', 'design pattern'],
+      ['validation versus verification'],
+    ],
+    questions: [null, 'How do validation and verification differ?'],
+  },
+  'programming-languages': { concepts: [
+    ['compiled versus interpreted'],
+    ['garbage collection'],
+  ] },
+  'probability-and-number-theory': { concepts: [
+    ['permutation order matters', 'combination order does not'],
+    ['modulo remainder'],
+  ] },
+  'data-representation': { concepts: [
+    ['binary'],
+    ['floating point rounding'],
+  ] },
+  'concurrency-and-scheduling': { concepts: [
+    ['race condition'],
+    ['mutual exclusion', 'deadlock four conditions'],
+  ] },
+  'distributed-systems': { concepts: [
+    ['partial failure', 'replication'],
+    ['CAP theorem', 'consistency versus availability'],
+  ] },
+  'security-basics': { concepts: [
+    ['symmetric encryption same key', 'public key pair',
+      'hashing is one-way fingerprint'],
+    ['passwords cannot be reversed'],
+  ] },
+  'intelligent-systems': { concepts: [
+    ['heuristic guides search', 'A star'],
+    ['overfitting memorizes'],
+  ] },
+  'hci-graphics-ethics': { concepts: [['affordance'], ['should it ship']] },
+  'binary-search-patterns': { concepts: [
+    ['monotonic check flips once', 'answer space with feasibility check'],
+    ['rotated half is sorted', 'discard half'],
+  ] },
+  intervals: {
+    concepts: [
+      ['sort by start', 'compare with last kept'],
+      ['overlap test', 'maximum overlap is rooms'],
+    ],
+    questions: [
+      null,
+      'How do you tell whether two intervals overlap, and what does maximum overlap tell you?',
+    ],
+  },
+  'heap-top-k': { concepts: [
+    ['extreme on top', 'min-heap of size K'],
+    ['evict weakest', 'log K per item'],
+  ] },
+  'graph-traversal-patterns': { concepts: [
+    ['BFS rings with queue', 'DFS dives with stack'],
+    ['visited set'],
+  ] },
+  'logic-estimation': { concepts: [
+    ['decompose into factors', 'assumptions out loud', 'sanity check'],
+    ['invariant never changes'],
+  ] },
+  'ets-test-craft': { concepts: [
+    ['arrow assignment', 'end if end while', 'pass by value versus reference'],
+    ['never blank'],
+  ] },
+};
+
 /** The two or three short questions for a topic's teach-back. */
 export function teachBackPieces(topic: Topic): TeachBackPiece[] {
   const concepts = promptConcepts(topic, 'teachback');
@@ -154,11 +342,48 @@ export function teachBackPieces(topic: Topic): TeachBackPiece[] {
       'What is the catch here, or when would this not work?',
     ];
   }
+  const override = PIECE_OVERRIDES[topic.id];
+  if (override && override.concepts.length === questions.length) {
+    return questions.map((question, index) => ({
+      question: override.questions?.[index] ?? question,
+      concepts: override.concepts[index],
+    }));
+  }
   const assigned = assignConcepts(questions, concepts);
   return questions.map((question, index) => ({
     question,
     concepts: assigned[index],
   }));
+}
+
+/**
+ * Feedback must talk about the visible question, never about the
+ * machinery behind it. A grade whose only complaint is phrased as
+ * unasked material ("the prompt also asks...", "the case being
+ * described") is a correct core answer being downgraded for something
+ * the learner was never asked, so it becomes correct with no fix.
+ * Meta sentences are stripped from the other fields either way.
+ */
+const META_FEEDBACK =
+  /\b(the prompt|prompt also|also asks|case being described|as described|described in the prompt|other piece|this piece)\b/i;
+
+function stripMetaSentences(text: string): string {
+  const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
+  const kept = sentences.filter((s) => !META_FEEDBACK.test(s));
+  return kept.join(' ').trim();
+}
+
+export function cleanTeachBackGrade<
+  T extends { verdict: string; gotRight: string; fix: string; modelAnswer: string },
+>(grade: T): T {
+  const metaFix = META_FEEDBACK.test(grade.fix);
+  return {
+    ...grade,
+    verdict: grade.verdict === 'partly' && metaFix ? 'correct' : grade.verdict,
+    gotRight: stripMetaSentences(grade.gotRight) || grade.gotRight,
+    fix: metaFix ? '' : stripMetaSentences(grade.fix),
+    modelAnswer: stripMetaSentences(grade.modelAnswer) || grade.modelAnswer,
+  };
 }
 
 /** True when every concept of a piece is already covered. */
