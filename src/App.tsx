@@ -1267,13 +1267,15 @@ export default function App() {
     (c) => !progress.topics[current.id]?.chunksDone[c.id],
   );
 
-  const topicNode = (topic: Topic, i: number, color: string) => (
+  const topicNode = (topic: Topic, i: number, color: string) => {
+    const offset = [0, 44, 64, 44, 0, -44, -64][i % 7];
+    return (
     <button
       key={topic.id}
       ref={current?.id === topic.id ? currentRef : undefined}
       className={`topic-node${current?.id === topic.id ? ' current' : ''}${['due', 'overdue'].includes(glowForTopic(progress.topics[topic.id]).stage ?? '') ? ' decay-due' : ''}`}
       aria-label={`${topic.short}, ${chunksDoneCount(progress, topic)} of ${topic.chunks.length} chunks done${current?.id === topic.id ? ', current topic' : ''}`}
-      style={{ transform: `translateX(calc(${[0, 44, 64, 44, 0, -44, -64][i % 7]}px * var(--travel, 1)))` }}
+      style={{ transform: `translateX(calc(${offset}px * var(--travel, 1)))` }}
       onClick={() => {
         setCelebration('');
         setView({ name: 'topic', topicId: topic.id });
@@ -1285,25 +1287,27 @@ export default function App() {
         data-trail-done={progress.topics[topic.id]?.bankedOn ? 'true' : 'false'}
       >
         {current?.id === topic.id && (
-          <>
-            <span className="topic-today-bubble" aria-hidden="true">You are here</span>
-            <span className="topic-pin" aria-hidden="true">
-              <LandmarkIcon kind="pin" />
-            </span>
-          </>
+          <span className="topic-pin" aria-hidden="true">
+            <LandmarkIcon kind="pin" />
+          </span>
         )}
         <SegmentedRing topic={topic} progress={progress} color={color} />
         {progress.topics[topic.id]?.bankedOn && (
           <span className="topic-check" aria-hidden="true">✓</span>
         )}
       </span>
-      <span className="topic-label">{topic.short}</span>
-      <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} topic-audience`}>
-        {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+      {/* Label sits beside the disc, toward the center of the trail,
+          so the dotted line never runs through the text. The check
+          badge is the one status indicator; no BANKED word. */}
+      <span className={`topic-meta ${offset > 0 ? 'meta-left' : 'meta-right'}`}>
+        <span className="topic-label">{topic.short}</span>
+        <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} topic-audience`}>
+          {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+        </span>
       </span>
-      {progress.topics[topic.id]?.bankedOn && <span className="banked">banked</span>}
     </button>
-  );
+    );
+  };
 
   const checkpointNode = (stage: PathStage) => {
     const checkpoint = progress.checkpoints[stage.id];
@@ -1523,11 +1527,6 @@ export default function App() {
         </section>
 
         <div className="path-column">
-          <p className="path-intro-line">
-            {pathMode === 'interview'
-              ? 'Learn the topics interviews actually ask about, and practice saying them out loud.'
-              : 'Cover the whole ETS test, in the order and weight it is tested.'}
-          </p>
           {PATH_STAGES[pathMode].map((stage, stageIndex) => {
             const stageTopics = stage.topicIds
               .map((id) => topicById.get(id))
@@ -1535,8 +1534,7 @@ export default function App() {
             return (
               <section key={stage.id} className="unit">
                 <div className="unit-banner" style={{ background: stage.color }}>
-                  <h3>Stage {stageIndex + 1}: {stage.title}</h3>
-                  <p>{stage.tagline}</p>
+                  <h3>Stage {stageIndex + 1} · {stage.title}</h3>
                 </div>
                 <PathTrail>
                   {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}

@@ -1310,7 +1310,6 @@ body { background: #dbe4f0; }
 .topic-audience { font-size: 10px; padding: 2px 8px; text-transform: uppercase; letter-spacing: 0.04em; }
 .chunk-audience { font-size: 10px; padding: 2px 8px; white-space: nowrap; }
 .mft-only-note { color: #1273b8; font-weight: 600; }
-.path-intro-line { margin: 4px 2px 16px; font-size: 15.5px; line-height: 1.45; color: var(--muted); font-weight: 600; }
 @media (prefers-color-scheme: dark) {
   .tag-chip.audience-interview { background: #a31364; border-color: #a31364; }
   .tag-chip.audience-mft { background: #0d5487; border-color: #0d5487; }
@@ -1707,12 +1706,6 @@ body { background: #dbe4f0; }
   animation: pin-bob 2.2s ease-in-out infinite;
 }
 .topic-pin svg { width: 100%; height: 100%; }
-.topic-today-bubble {
-  position: absolute; left: 50%; top: -56px; transform: translateX(-50%);
-  background: var(--green, #16a34a); color: #fff; font-weight: 800;
-  font-size: 12.5px; line-height: 1.3; padding: 4px 12px; border-radius: 999px;
-  white-space: nowrap; box-shadow: 0 3px 0 rgba(10, 25, 45, 0.25); z-index: 2;
-}
 .topic-node.current { margin-top: 44px; }
 .topic-node.current .topic-node-disc { animation: node-hop 0.7s ease-out 1; }
 @keyframes pin-bob {
@@ -1832,4 +1825,32 @@ body { background: #dbe4f0; }
 @media (prefers-color-scheme: dark) {
   .bottom-nav, .nav-sheet { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
   .nav-tile { box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
+}
+
+/* Path top declutter: slim one-line stage banner, label beside the
+   disc toward the trail center (dots never cross text), pin only on
+   the current node, check badge as the single status indicator. */
+.unit { margin: 20px 0; }
+.unit-banner { padding: 9px 14px; border-radius: 12px; }
+.unit-banner h3 { margin: 0; font-size: 15.5px; line-height: 1.3; }
+.path { gap: 24px; padding: 20px 0 4px; }
+.topic-node { position: relative; }
+.topic-meta {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 112px; display: flex; flex-direction: column; gap: 4px;
+  pointer-events: none;
+}
+.topic-meta.meta-right { left: calc(50% + 54px); align-items: flex-start; text-align: left; }
+.topic-meta.meta-left { right: calc(50% + 54px); align-items: flex-end; text-align: right; }
+.topic-meta .topic-label { line-height: 1.25; }
+.topic-node.current { margin-top: 30px; }
+.topic-node.current .topic-meta.meta-right { left: calc(50% + 64px); }
+.topic-node.current .topic-meta.meta-left { right: calc(50% + 64px); }
+@media (min-width: 900px) {
+  .unit-banner { padding: 10px 16px; }
+  .topic-meta { width: 140px; }
+  .topic-meta.meta-right { left: calc(50% + 62px); }
+  .topic-meta.meta-left { right: calc(50% + 62px); }
+  .topic-node.current .topic-meta.meta-right { left: calc(50% + 72px); }
+  .topic-node.current .topic-meta.meta-left { right: calc(50% + 72px); }
 }

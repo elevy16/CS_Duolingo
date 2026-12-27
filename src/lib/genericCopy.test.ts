@@ -47,12 +47,12 @@ describe('generic consumer copy', () => {
     }
   });
 
-  it('path descriptions are the exact one-liners, no big paragraph', () => {
+  it('no path intro paragraph above the trail', () => {
     const app = uiFiles.find(([path]) => path.endsWith('/App.tsx'))?.[1] ?? '';
-    expect(app).toContain(
+    expect(app).not.toContain(
       'Learn the topics interviews actually ask about, and practice saying them out loud.',
     );
-    expect(app).toContain(
+    expect(app).not.toContain(
       'Cover the whole ETS test, in the order and weight it is tested.',
     );
     expect(app).not.toContain('Chips mark every topic');

@@ -377,7 +377,8 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
     }
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
     expect(html).toContain('MFT only');
-    expect(html).toContain('Cover the whole ETS test, in the order and weight it is tested.');
+    expect(html).not.toContain('Cover the whole ETS test');
+    expect(html).not.toContain('Learn the topics interviews actually ask');
     expect(html).not.toContain('Chips mark every topic');
     // Export/Import live in the More sheet as data rows, not on home.
     expect(html).not.toContain('Export progress');
@@ -560,6 +561,16 @@ describe('audit dec26: path, nav, grouping, copy', () => {
     }
     // Audience chip once on the topic page header, not on every chunk row.
     expect(appSource.match(/chunk-audience/g)).toHaveLength(1);
+    // Path top declutter: pin only (no bubble), label beside the disc,
+    // check badge is the one status indicator, slim one-line banner.
+    expect(appSource).not.toContain('You are here');
+    expect(appSource).not.toContain('topic-today-bubble');
+    expect(appSource).not.toContain('path-intro-line');
+    expect(appSource).not.toContain('stage.tagline');
+    expect(appSource).toContain('topic-meta');
+    expect(appSource).not.toContain('<span className="banked">banked</span>');
+    expect(styles).toContain('.topic-meta.meta-left');
+    expect(styles).toContain('.topic-meta.meta-right');
     // Plan today node is the pin, not solid green.
     expect(styles).toMatch(/\.saga-node\.node-today \{[^}]*background: var\(--surface\);/);
     expect(styles).not.toMatch(/\.saga-node\.node-today \{[^}]*background: #4ade80/);
