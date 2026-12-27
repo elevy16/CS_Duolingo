@@ -9,8 +9,10 @@ import {
 } from './planPhases';
 import {
   addDays,
+  dueCodingReviews,
   dueFlaggedQuestions,
   dueReviews,
+  dueStillLearningCards,
   reviewCapFor,
   todayISO,
 } from './progress';
@@ -20,9 +22,10 @@ import {
  *
  * Learn asks the planned phase count, kept as written: a light phase
  * asks little, an intense heavy phase asks a lot. No plan asks the
- * chosen default pace. Review appears only when something is due.
- * Extra chunks pull the projected finish earlier without lowering
- * tomorrow's target. paceLine is one short line.
+ * chosen default pace. Review is separate from the quest: its own
+ * ring beside the Learn bar, so due work never makes the plan feel
+ * behind. Extra chunks pull the projected finish earlier without
+ * lowering tomorrow's target. paceLine is one short line.
  */
 
 export interface QuestPart {
@@ -36,8 +39,10 @@ export interface QuestPart {
 }
 
 export interface QuestStatus {
-  /** Bars to show: Learn always, Review only when something is due. */
+  /** The quest bar: Learn only. Review lives in `review`, apart. */
   parts: QuestPart[];
+  /** Today's review ring: due work cleared against the capped target. */
+  review: QuestPart;
   complete: boolean;
   /** New chunks completed today; the progress that should feel real. */
   chunksToday: number;
@@ -151,7 +156,9 @@ export function questStatus(
 
   const dueCount =
     dueReviews(progress, topics, today, Number.MAX_SAFE_INTEGER).length +
-    dueFlaggedQuestions(progress, today).length;
+    dueFlaggedQuestions(progress, today).length +
+    dueStillLearningCards(progress, today).length +
+    dueCodingReviews(progress, today, Number.MAX_SAFE_INTEGER).length;
   const activity = progress.questByDay?.[today] ?? { review: 0, speak: 0 };
   // Sessions recorded before quest counters existed still count once.
   const legacyReview =
@@ -181,14 +188,14 @@ export function questStatus(
     detail: 'due and flagged',
     complete: reviewDone >= reviewTarget,
   };
-  // Review only shows when something is (or was, earlier today) due.
-  const parts = reviewTarget > 0 ? [learn, review] : [learn];
-  const didSomething = learnDone > 0 || reviewDone > 0;
+  const parts = [learn];
   return {
     parts,
+    review,
     // A rest day owes nothing and never completes;
     // an all-done curriculum completes only on a day with real work.
-    complete: !restDay && didSomething && parts.every((part) => part.complete),
+    // Review never gates quest completion.
+    complete: !restDay && learnDone > 0 && learn.complete,
     chunksToday: learnDone,
     overallGreen,
     totalChunks,

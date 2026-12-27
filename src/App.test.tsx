@@ -43,7 +43,7 @@ describe('design batch', () => {
     const html = renderToString(<App />);
     expect(html).not.toContain('never owed');
     expect(html).not.toContain('small rounds done');
-    expect(html).toContain('checkpoint-node locked');
+    expect(html).toContain('checkpoint-node trail-node locked');
     expect(html).toContain('trophy-icon');
     expect(html).toContain('home-layout');
     expect(html).toContain('path-column');
@@ -52,7 +52,7 @@ describe('design batch', () => {
   it('rings render one separated segment per chunk', () => {
     const html = renderToString(<App />);
     const segments = html.match(/stroke-dasharray/g) ?? [];
-    expect(segments.length).toBe(393); // MFT Path chunks
+    expect(segments.length).toBe(394); // MFT Path chunks + Review ring segment
     expect(html).toContain('stroke-linecap="butt"');
     expect(html).toContain('#b9c9da');
     // Exactly one current topic gets the larger ring.
@@ -191,9 +191,12 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('glowForTopic');
     expect(appSource).not.toContain('Coverage map by ETS category');
     expect(appSource).not.toContain('Download a backup file');
-    // Plan page: calm summary lines, math collapsed, proposal behind Edit.
-    expect(appSource).toContain('Where you stand:');
+    // Plan page decluttered: saga, collapsed math, Dates, phases only.
+    expect(appSource).not.toContain('Where you stand');
+    expect(appSource).not.toContain('plan-headline');
+    expect(appSource).not.toContain('Progress by path');
     expect(appSource).toContain('How the math works');
+    expect(appSource.match(/Fix my plan/g)).toHaveLength(1);
     // Plan page: vertical saga map, one winding node per day sized by
     // effort with the count inside, phase banners, cracked gap nodes,
     // pale buffer, green checks behind, one pace line.
@@ -249,7 +252,7 @@ describe('topic tags and two paths', () => {
     expect(styles).toContain('.saga-node.node-today');
     expect(styles).toContain('animation: saga-pulse');
     expect(appSource.indexOf('<PlanTrailView')).toBeLessThan(
-      appSource.indexOf('Where you stand:'),
+      appSource.indexOf('How the math works'),
     );
     // Home: slim journey strip instead of the mini path or plan
     // paragraphs, balanced action row, short review explanation.
@@ -266,17 +269,17 @@ describe('topic tags and two paths', () => {
     expect(styles).toContain('.journey-dots');
     expect(styles).not.toContain('.journey-gap');
     expect(styles).toContain('.saga-link.broken');
-    // Action row always has three even one-word buttons.
-    expect(appSource).toContain('<span className="button-main">Review</span>');
-    expect(appSource).toContain('<span className="button-main">Mixed</span>');
-    expect(appSource).toContain('<span className="button-main">Mock</span>');
-    expect(appSource).not.toContain('<span className="button-main">Mock interview</span>');
-    expect(appSource).not.toContain('<span className="button-main">Review deck</span>');
+    // One Review ring on home; Mixed and Mock live in Practice only.
+    expect(appSource).toContain('review-ring-button');
+    expect(appSource).toContain('review-seg');
+    expect(appSource).not.toContain('dashboard-actions');
+    expect(appSource).not.toContain('Continue {current.short}');
+    expect(appSource).not.toContain('<span className="button-main">Mock</span>');
     expect(appSource).toContain('Say it out loud');
     expect(appSource).toContain('days to interview');
     expect(appSource).toContain('days to MFT');
     // Jump pill only while the current topic is offscreen.
-    expect(appSource).toContain('current && !currentVisible');
+    expect(appSource).toContain('next && !currentVisible');
     expect(appSource).toContain('IntersectionObserver');
     expect(appSource).not.toContain('quest-pace pace-');
     expect(appSource).not.toContain('Shakiest first');
@@ -328,19 +331,19 @@ describe('round 3: banners, deck entry, continue button', () => {
     }
   });
 
-  it('continue button has no em dash and dashboard stays clean', () => {
+  it('home top: no Continue button, one Review ring, arrow pill only', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toMatch(/Continue [A-Z]/);
-    expect(html).toContain('continue-sub');
-    expect(html).not.toContain('Continue:');
-    expect(html).not.toMatch(/Continue[^<]*—/);
-    // Action row: three even buttons, Mock included.
+    expect(html).not.toMatch(/Continue [A-Z]/);
+    expect(html).not.toContain('continue-button');
+    expect(html).toContain('review-ring-button');
     expect(html).toContain('>Review<');
-    expect(html).toContain('>Mixed<');
-    expect(html).toContain('>Mock<');
+    expect(html).not.toContain('>Mixed<');
+    expect(html).not.toContain('>Mock<');
     expect(html).toContain('journey-strip');
-    expect(html).toContain('Mock interview');
     expect(html).toContain('bottom-nav');
+    // Quest is Learn only; no Review bar inside it.
+    expect(html).toContain('>Learn<');
+    expect(html).not.toContain('due and flagged');
   });
 });
 
@@ -398,20 +401,18 @@ describe('desktop layout fixes', () => {
     expect(styles).not.toMatch(/\.dashboard \{[^}]*background: transparent/);
   });
 
-  it('dashboard is compact: full-width continue, equal short-label chips, no towers', () => {
+  it('dashboard is compact: one Review ring, no action row towers', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    // Three even action buttons under Continue, Mock always present
-    // so the row never looks like a third button is missing.
-    expect(html).toContain('dashboard-secondary-grid');
-    expect(html).toContain('Mock interview');
+    expect(html).toContain('review-ring-button');
+    expect(html).not.toContain('dashboard-secondary-grid');
     expect(html).not.toContain('>Boss<');
     expect(html).not.toContain('>Teach<');
     expect(html).not.toContain('>Glossary<');
     expect(html).not.toContain('>Coding<');
     expect(html).not.toContain('>MFT sim<');
     expect(html).toContain('>Review<');
-    expect(html).toContain('>Mixed<');
-    expect(html).toContain('>Mock<');
+    expect(html).not.toContain('>Mixed<');
+    expect(html).not.toContain('>Mock<');
     expect(html).toContain('journey-strip');
     // No confidence ranking anywhere on the home screen.
     expect(html.toLowerCase()).not.toContain('confident');
@@ -458,10 +459,10 @@ describe('MFT date setup and countdown', () => {
     const appSource = Object.values(
       import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
     )[0] as string;
-    expect(appSource).toContain('>\n              Fix my plan\n');
+    expect(appSource).toContain('>\n            Fix my plan\n');
     expect(appSource).not.toContain('Fix my plan to finish everything');
     expect(appSource).toContain('fixAppliedPlan(plan.phases');
-    expect(appSource).toContain('see\n              the new math before anything applies');
+    expect(appSource).not.toContain('the new math before anything applies');
     expect(appSource).toContain('if every day were equal${plan.pace.heavyRequiredPerDay');
     expect(appSource).not.toContain('chunks short · needs ~${plan.pace.requiredPerDay}/day`');
     expect(styles).toContain('.plan-fix-button');

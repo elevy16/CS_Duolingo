@@ -58,10 +58,9 @@ describe('generic consumer copy', () => {
     expect(app).not.toContain('Chips mark every topic');
   });
 
-  it('plan suggestion chips use placeholders the learner replaces', () => {
+  it('plan describe placeholder uses placeholders the learner replaces', () => {
     const app = uiFiles.find(([path]) => path.endsWith('/App.tsx'))?.[1] ?? '';
-    expect(app).toContain('[your busy stretch ends]');
-    expect(app).toContain('[date]');
     expect(app).toContain('[date or event]');
+    expect(app).not.toContain('exampleChips');
   });
 });

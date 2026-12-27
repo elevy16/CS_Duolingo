@@ -147,12 +147,12 @@ describe('plan-based quest', () => {
       correct: 'a', explanation: 'e', source: 'practice',
     }, '2026-12-25');
     const status = questStatus(p, topics, '2026-12-26');
-    expect(status.parts[1].target).toBe(3); // 4 due + 1 flagged, capped
+    expect(status.review.target).toBe(3); // 4 due + 1 flagged, capped
     const id = p.flaggedQuestions![0].id;
     p = answerFlaggedQuestion(p, id, true, false, '2026-12-26');
     const after = questStatus(p, topics, '2026-12-26');
-    expect(after.parts[1].done).toBe(1);
-    expect(after.parts[1].target).toBe(3); // target does not shrink mid-quest
+    expect(after.review.done).toBe(1);
+    expect(after.review.target).toBe(3); // target does not shrink mid-quest
   });
 
   it('voice flashcard deck counts Review', () => {
@@ -164,12 +164,12 @@ describe('plan-based quest', () => {
     };
     p = gradeDeckSession(p, [{ topicId: 'a', gotIt: true, outcome: 'correct' }], '2026-12-26');
     const status = questStatus(p, topics, '2026-12-26');
-    expect(status.parts[1].done).toBe(1);
+    expect(status.review.done).toBe(1);
     // Self-graded deck counts Review the same way.
     let q = emptyProgress();
     q.topics['a'] = { ...p.topics['a'], reviewDue: '2026-12-26' };
     q = gradeDeckSession(q, [{ topicId: 'a', gotIt: true, outcome: 'self-got' }], '2026-12-26');
-    expect(questStatus(q, topics, '2026-12-26').parts[1].done).toBe(1);
+    expect(questStatus(q, topics, '2026-12-26').review.done).toBe(1);
   });
 
   it('rest phase owes no quest', () => {
@@ -179,6 +179,8 @@ describe('plan-based quest', () => {
     const status = questStatus(p, topics, '2026-12-26');
     expect(status.restDay).toBe(true);
     expect(status.complete).toBe(false);
-    expect(status.parts.every((part) => part.target === 0)).toBe(true);
+    expect(status.parts).toHaveLength(1);
+    expect(status.parts[0].target).toBe(0);
+    expect(status.review.target).toBe(0);
   });
 });

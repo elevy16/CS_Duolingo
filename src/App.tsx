@@ -58,11 +58,12 @@ import {
   type CompleteChunkOptions,
 } from './lib/progress';
 import { checkpointQuestions } from './lib/sampling';
-import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
+import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
 import { buildPlanTrail, buildSagaLayout, trailLinkPath } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
+import { connectionsAfterTopic, nextStep } from './lib/nextStep';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
@@ -398,9 +399,11 @@ export default function App() {
 
   const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
   const pathTopics = useMemo(() => topicsForPath(topics, pathMode), [pathMode]);
-  const current = useMemo(
-    () => currentTopic(progress, pathTopics),
-    [progress, pathTopics],
+  // The one next thing: topic, unlocked connection, or checkpoint.
+  // Pin and arrow pill land on it, so there is no thinking about when.
+  const next = useMemo(
+    () => nextStep(progress, PATH_STAGES[pathMode], topics, allConnectionChunks),
+    [progress, pathMode],
   );
   const mixed = useMemo(() => mixedReviewTopic(progress, topics), [progress]);
   const quest = useMemo(() => questStatus(progress, topics), [progress]);
@@ -496,7 +499,7 @@ export default function App() {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [view, current, pathMode]);
+  }, [view, next, pathMode]);
 
   function finishChunk(topic: Topic, chunk: Chunk, options?: CompleteChunkOptions) {
     const wasDone = Boolean(progress.topics[topic.id]?.chunksDone[chunk.id]);
@@ -907,7 +910,8 @@ export default function App() {
               markedCompleteAfterFailures: options?.outcome === 'marked-complete',
               failures: options?.failures,
             });
-            const next = view.mixed ? recordMixedReview(graded) : graded;
+            const graded2 = recordQuestActivity(graded, 'review');
+            const next = view.mixed ? recordMixedReview(graded2) : graded2;
             setProgress(next);
             maybeConfetti(progress, next);
             setCelebration('Review passed ✓');
@@ -917,7 +921,7 @@ export default function App() {
         <button
           className="link-button danger"
           onClick={() => {
-            const graded = gradeReview(progress, topic, false);
+            const graded = recordQuestActivity(gradeReview(progress, topic, false), 'review');
             const next = view.mixed ? recordMixedReview(graded) : graded;
             setProgress(next);
             maybeConfetti(progress, next);
@@ -939,7 +943,11 @@ export default function App() {
         flags={flagHandlers}
         onExit={() => setView({ name: 'home' })}
         onFinish={(results) => {
-          const next = gradeDeckSession(progress, results);
+          let next = gradeDeckSession(progress, results);
+          if (results.length > 0) {
+            const cleared = Math.max(1, Math.min(dueStillLearning.length, results.length));
+            for (let i = 0; i < cleared; i += 1) next = recordQuestActivity(next, 'review');
+          }
           setProgress(next);
           maybeConfetti(progress, next);
           const got = results.filter((r) => r.gotIt).length;
@@ -1104,6 +1112,13 @@ export default function App() {
     return <FlaggedReview progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
       onAnswer={(id, correct, stillFlagged) => { const next = answerFlaggedQuestion(progress, id, correct, stillFlagged); setProgress(next); maybeConfetti(progress, next); }}
       onFinish={(cleared, total) => {
+        if (cleared > 0) {
+          setProgress((prev) => {
+            let next = prev;
+            for (let i = 0; i < cleared; i += 1) next = recordQuestActivity(next, 'review');
+            return next;
+          });
+        }
         setCelebration(total === 0 ? '' : cleared === total
           ? 'Flagged questions cleared ✓'
           : `Flagged review done: ${cleared} of ${total} cleared. The rest come back tomorrow.`);
@@ -1117,7 +1132,7 @@ export default function App() {
   if (view.name === 'coding') {
     return <CodingPatterns progress={progress} flags={flagHandlers} nav={browseChrome('practice')} onExit={() => setView({ name: 'home' })}
       onDone={(id) => setProgress((p) => recordCoding(p, id))}
-      onGrade={(id, passed) => { const next = gradeCodingReview(progress, id, passed); setProgress(next); maybeConfetti(progress, next); }} />;
+      onGrade={(id, passed) => { const next = recordQuestActivity(gradeCodingReview(progress, id, passed), 'review'); setProgress(next); maybeConfetti(progress, next); }} />;
   }
   if (view.name === 'mock') {
     return <MockInterview progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })}
@@ -1261,20 +1276,39 @@ export default function App() {
     );
   }
 
-  // Home: today's quest over the path. Due work lives in the Practice
-  // sheet and the Review shortcut, not below the whole path.
-  const nextChunk = current?.chunks.find(
-    (c) => !progress.topics[current.id]?.chunksDone[c.id],
-  );
+  // Home: today's quest over the path. No Continue button: the pin
+  // marks her place and the arrow pill jumps to it. One Review ring
+  // deals whatever is due; Mock and Mixed live in the Practice tab.
+  const reviewRing = quest.review;
+  const reviewSegments = Math.max(reviewRing.target, 1);
+  const reviewLit = reviewRing.target === 0
+    ? reviewSegments
+    : Math.min(reviewRing.done, reviewRing.target);
+  const reviewDoneToday = reviewRing.target > 0 && reviewRing.done >= reviewRing.target;
+  const reviewSub = reviewRing.target > 0
+    ? reviewDoneToday ? 'Done ✓' : `${reviewRing.done} / ${reviewRing.target} due`
+    : mixed ? 'Mixed' : banked > 0 || stillLearningCount > 0 ? 'Flashcards' : 'Nothing due';
+  const openReview = () => {
+    if (reviews.length > 0) setView({ name: 'review', topicId: reviews[0].topic.id });
+    else if (dueStillLearning.length > 0) setView({ name: 'deck' });
+    else if (dueFlagged.length > 0) setView({ name: 'flagged' });
+    else if (dueCodingReviews(progress).length > 0) setView({ name: 'coding' });
+    else if (mixed) setView({ name: 'mixed' });
+    else setView({ name: 'deck' });
+  };
+  const reviewDisabled =
+    reviews.length === 0 && dueStillLearning.length === 0 &&
+    dueFlagged.length === 0 && dueCodingReviews(progress).length === 0 &&
+    !mixed && banked === 0 && stillLearningCount === 0;
 
   const topicNode = (topic: Topic, i: number, color: string) => {
     const offset = [0, 44, 64, 44, 0, -44, -64][i % 7];
     return (
     <button
       key={topic.id}
-      ref={current?.id === topic.id ? currentRef : undefined}
-      className={`topic-node${current?.id === topic.id ? ' current' : ''}${['due', 'overdue'].includes(glowForTopic(progress.topics[topic.id]).stage ?? '') ? ' decay-due' : ''}`}
-      aria-label={`${topic.short}, ${chunksDoneCount(progress, topic)} of ${topic.chunks.length} chunks done${current?.id === topic.id ? ', current topic' : ''}`}
+      ref={next?.kind === 'topic' && next.topicId === topic.id ? currentRef : undefined}
+      className={`topic-node${next?.kind === 'topic' && next.topicId === topic.id ? ' current' : ''}${['due', 'overdue'].includes(glowForTopic(progress.topics[topic.id]).stage ?? '') ? ' decay-due' : ''}`}
+      aria-label={`${topic.short}, ${chunksDoneCount(progress, topic)} of ${topic.chunks.length} chunks done${next?.kind === 'topic' && next.topicId === topic.id ? ', up next' : ''}`}
       style={{ transform: `translateX(calc(${offset}px * var(--travel, 1)))` }}
       onClick={() => {
         setCelebration('');
@@ -1286,7 +1320,7 @@ export default function App() {
         data-trail-anchor=""
         data-trail-done={progress.topics[topic.id]?.bankedOn ? 'true' : 'false'}
       >
-        {current?.id === topic.id && (
+        {next?.kind === 'topic' && next.topicId === topic.id && (
           <span className="topic-pin" aria-hidden="true">
             <LandmarkIcon kind="pin" />
           </span>
@@ -1309,7 +1343,7 @@ export default function App() {
     );
   };
 
-  const checkpointNode = (stage: PathStage) => {
+  const checkpointNode = (stage: PathStage, offset: number) => {
     const checkpoint = progress.checkpoints[stage.id];
     const legacy = stage.legacyCheckpointId
       ? progress.checkpoints[stage.legacyCheckpointId]
@@ -1323,64 +1357,65 @@ export default function App() {
     // the old stage keys before paths existed.
     const unlocked =
       passed || stageTopics.every((t) => isTopicComplete(progress, t));
+    const isNext = next?.kind === 'checkpoint' && next.stageId === stage.id;
     return (
       <button
-        className={
-          passed
-            ? 'checkpoint-node passed'
-            : unlocked
-              ? 'checkpoint-node available'
-              : 'checkpoint-node locked'
-        }
+        key={`checkpoint-${stage.id}`}
+        ref={isNext ? currentRef : undefined}
+        className={`checkpoint-node trail-node${passed ? ' passed' : unlocked ? ' available' : ' locked'}${isNext ? ' current' : ''}`}
+        style={{ transform: `translateX(calc(${offset}px * var(--travel, 1)))` }}
         disabled={!unlocked}
+        aria-label={passed ? `Checkpoint passed, ${best} best` : unlocked ? 'Checkpoint, up next' : 'Checkpoint, locked'}
         onClick={() => setView({ name: 'checkpoint', mode: pathMode, stageId: stage.id })}
       >
-        <span className="checkpoint-badge" data-trail-anchor="" data-trail-done={passed ? 'true' : 'false'}><TrophyIcon /></span>
-        <span>
-          {passed
-            ? `Checkpoint passed (${best} best)`
-            : unlocked
-              ? 'Checkpoint: mixed quiz across this stage'
-              : 'Checkpoint unlocks when every topic in this stage is complete'}
+        <span className="checkpoint-badge trail-disc" data-trail-anchor="" data-trail-done={passed ? 'true' : 'false'}>
+          {isNext && (
+            <span className="topic-pin" aria-hidden="true"><LandmarkIcon kind="pin" /></span>
+          )}
+          {passed ? '✓' : <TrophyIcon />}
+        </span>
+        <span className={`topic-meta trail-meta ${offset > 0 ? 'meta-left' : 'meta-right'}`}>
+          <span className="topic-label">Checkpoint</span>
+          {passed && <span className="trail-sub">{best} best</span>}
         </span>
       </button>
     );
   };
 
-  const connectionNode = (connection: ConnectionChunk) => {
+  const connectionNode = (connection: ConnectionChunk, offset: number) => {
     const pair = connection.topicIds
       .map((id) => topicById.get(id))
       .filter((t): t is Topic => Boolean(t));
     const unlocked = pair.length === 2 && pair.every((t) => isTopicComplete(progress, t));
     const doneConnection = Boolean(progress.connectionsDone?.[connection.id]);
+    const isNext = next?.kind === 'connection' && next.connectionId === connection.id;
     return (
       <button
         key={connection.id}
-        className={`connection-node${doneConnection ? ' done' : ''}`}
+        ref={isNext ? currentRef : undefined}
+        className={`connection-node trail-node${doneConnection ? ' done' : ''}${unlocked ? ' unlocked' : ' locked'}${isNext ? ' current' : ''}`}
+        style={{ transform: `translateX(calc(${offset}px * var(--travel, 1)))` }}
         disabled={!unlocked}
+        aria-label={`Connection: ${connection.title}${doneConnection ? ', done' : isNext ? ', up next' : unlocked ? '' : ', locked'}`}
         onClick={() => { setCelebration(''); setView({ name: 'connection', connectionId: connection.id }); }}
       >
-        <span className="connection-badge" aria-hidden="true" data-trail-anchor="" data-trail-done={doneConnection ? 'true' : 'false'}>{doneConnection ? '✓' : '⇄'}</span>
-        <span>
-          Connection: {connection.title}
-          <span className="connection-sub">
-            {pair.map((t) => t.short).join(' + ')}
-            {doneConnection ? ' · done' : unlocked ? '' : ' · finish both topics to unlock'}
-          </span>
+        <span className="connection-badge trail-disc" aria-hidden="true" data-trail-anchor="" data-trail-done={doneConnection ? 'true' : 'false'}>
+          {isNext && (
+            <span className="topic-pin" aria-hidden="true"><LandmarkIcon kind="pin" /></span>
+          )}
+          {doneConnection ? '✓' : '⇄'}
+        </span>
+        <span className={`topic-meta trail-meta ${offset > 0 ? 'meta-left' : 'meta-right'}`}>
+          <span className="topic-label">{connection.title}</span>
+          <span className="trail-sub">{pair.map((t) => t.short).join(' + ')}</span>
         </span>
       </button>
     );
   };
-  // A connection sits at the end of the later of its two topics' stages
-  // on the current path, so it appears as soon as both are taught.
-  const connectionsForStage = (stageIndex: number) =>
-    allConnectionChunks.filter((connection) => {
-      const stageIndexes = connection.topicIds.map((id) =>
-        PATH_STAGES[pathMode].findIndex((st) => st.topicIds.includes(id)),
-      );
-      return stageIndexes.every((i) => i >= 0)
-        && Math.max(...stageIndexes) === stageIndex;
-    });
+  // A connection sits on the trail right after the later of its two
+  // topics, so finishing that topic makes it the next thing.
+  const pathTopicIds = PATH_STAGES[pathMode].flatMap((stage) => stage.topicIds);
+  const trailOffset = (i: number) => [0, 44, 64, 44, 0, -44, -64][i % 7];
 
   return (
     <main className="page home-page">
@@ -1422,6 +1457,7 @@ export default function App() {
       <div className="home-layout">
         <section className="quest-card dashboard home-quest-header" aria-label="Today">
           <div className="dashboard-top">
+           <div className="quest-main">
             <div className="dashboard-quest">
               <h2>Today&apos;s quest</h2>
               <div className="stats-row">
@@ -1463,67 +1499,36 @@ export default function App() {
             </div>
             {quest.complete && <p className="quest-complete">Quest complete ✓</p>}
             {quest.restDay && <p className="quest-phase">Rest day. Nothing owed.</p>}
-            <PlanTrailView progress={progress} compact onOpenPlan={() => setView({ name: 'plan' })} />
+           </div>
+            <button
+              className={`review-ring-button${reviewDoneToday || reviewRing.target === 0 ? ' lit' : ''}`}
+              aria-label={`Review: ${reviewSub}`}
+              disabled={reviewDisabled}
+              onClick={openReview}
+            >
+              <span className="review-ring" aria-hidden="true">
+                <svg viewBox="0 0 84 84">
+                  {Array.from({ length: reviewSegments }, (_, i) => {
+                    const circumference = 2 * Math.PI * 36;
+                    const gap = reviewSegments > 1 ? 6 : 0;
+                    const seg = circumference / reviewSegments - gap;
+                    return (
+                      <circle
+                        key={i}
+                        cx="42" cy="42" r="36" fill="none"
+                        className={i < reviewLit ? 'review-seg lit' : 'review-seg'}
+                        strokeDasharray={`${Math.max(seg, 1)} ${circumference - Math.max(seg, 1)}`}
+                        transform={`rotate(${-90 + (360 / reviewSegments) * i} 42 42)`}
+                      />
+                    );
+                  })}
+                </svg>
+                <span className="review-ring-label">Review</span>
+              </span>
+              <span className="review-ring-sub">{reviewSub}</span>
+            </button>
           </div>
-          <div className="dashboard-actions">
-            {current && nextChunk ? (
-              <button
-                className="primary continue-button"
-                onClick={() => setView({ name: 'chunk', topicId: current.id, chunkId: nextChunk.id })}
-              >
-                <span className="continue-copy">
-                  <span className="continue-main">Continue {current.short}</span>
-                  <span className="continue-sub">{nextChunk.title}</span>
-                </span>
-                <span className="continue-arrow" aria-hidden="true">→</span>
-              </button>
-            ) : (
-              <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
-            )}
-            <div className="dashboard-secondary-grid">
-              {reviews.length > 0 ? (
-                <button className="secondary dashboard-chip" aria-label={`Review due: ${reviews[0].topic.short}`} onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
-                  <span className="button-main">Review</span>
-                  <span className="button-sub">{reviews[0].topic.short}</span>
-                </button>
-              ) : dueStillLearning.length > 0 ? (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
-                  <span className="button-main">Review</span>
-                  <span className="button-sub">Still learning · {dueStillLearning.length} due</span>
-                </button>
-              ) : dueFlagged.length > 0 ? (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'flagged' })}>
-                  <span className="button-main">Review</span>
-                  <span className="button-sub">Come back · {dueFlagged.length} due</span>
-                </button>
-              ) : dueCodingReviews(progress).length > 0 ? (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
-                  <span className="button-main">Review</span>
-                  <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
-                </button>
-              ) : (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
-                  <span className="button-main">Review</span>
-                  <span className="button-sub">Flashcards</span>
-                </button>
-              )}
-              {mixed ? (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mixed' })}>
-                  <span className="button-main">Mixed</span>
-                  <span className="button-sub">5 topics</span>
-                </button>
-              ) : (
-                <button className="secondary dashboard-chip" disabled>
-                  <span className="button-main">Mixed</span>
-                  <span className="button-sub">Bank a topic first</span>
-                </button>
-              )}
-              <button className="secondary dashboard-chip" aria-label="Mock interview" onClick={() => setView({ name: 'mock' })}>
-                <span className="button-main">Mock</span>
-                <span className="button-sub">Say it out loud</span>
-              </button>
-            </div>
-          </div>
+          <PlanTrailView progress={progress} compact onOpenPlan={() => setView({ name: 'plan' })} />
         </section>
 
         <div className="path-column">
@@ -1537,9 +1542,13 @@ export default function App() {
                   <h3>Stage {stageIndex + 1} · {stage.title}</h3>
                 </div>
                 <PathTrail>
-                  {stageTopics.map((topic, i) => topicNode(topic, i, stage.color))}
-                  {connectionsForStage(stageIndex).map(connectionNode)}
-                  {checkpointNode(stage)}
+                  {stageTopics.flatMap((topic, i) => [
+                    topicNode(topic, i, stage.color),
+                    ...connectionsAfterTopic(topic.id, pathTopicIds, allConnectionChunks)
+                      .map((connection) =>
+                        connectionNode(connection, Math.round((trailOffset(i) + trailOffset(i + 1)) / 2))),
+                  ])}
+                  {checkpointNode(stage, trailOffset(stageTopics.length))}
                 </PathTrail>
               </section>
             );
@@ -1548,12 +1557,12 @@ export default function App() {
       </div>
 
       {browseChrome('path')}
-      {current && !currentVisible && !navSheet && !pendingImport && (
+      {next && !currentVisible && !navSheet && !pendingImport && (
         <button
           className="jump-pill"
           onClick={() => currentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         >
-          {jumpArrow(currentDirection)} Jump to {current.short}
+          {jumpArrow(currentDirection)} Jump to {next.label}
         </button>
       )}
     </main>
@@ -2960,24 +2969,6 @@ function YourPlan({
   const [editing, setEditing] = useState(false);
   const [proposalEditing, setProposalEditing] = useState(false);
 
-  const interviewTopics = topicsForPath(topics, 'interview');
-  const interviewDone = interviewTopics.reduce(
-    (n, t) => n + chunksDoneCount(progress, t),
-    0,
-  );
-  const interviewTotal = interviewTopics.reduce((n, t) => n + t.chunks.length, 0);
-  const mftTopics = topicsForPath(topics, 'mft');
-  const mftDone = mftTopics.reduce((n, t) => n + chunksDoneCount(progress, t), 0);
-  const mftTotal = mftTopics.reduce((n, t) => n + t.chunks.length, 0);
-  const groups = mftCurriculum(topics).map((group) => {
-    const chunksTotal = group.topics.reduce((n, t) => n + t.chunks.length, 0);
-    const chunksDone = group.topics.reduce(
-      (n, t) => n + chunksDoneCount(progress, t),
-      0,
-    );
-    return { ...group, chunksTotal, chunksDone, pct: chunksTotal ? chunksDone / chunksTotal : 0 };
-  });
-
   const askAi = async () => {
     setAsking(true);
     setPlanError('');
@@ -3080,45 +3071,22 @@ function YourPlan({
     </li>
   );
 
-  const exampleChips = [
-    'Light until [your busy stretch ends], then heavier until my test.',
-    'Light on weekdays, heavier on weekends.',
-    'Almost nothing until [date], then 20 chunks a day until my test.',
-    'Steady until my interview, then switch focus to the test.',
-  ];
-
   return (
     <main className="page plan-page">
       <button className="link-button" onClick={onExit}>← Path</button>
       <h2>Plan</h2>
       {celebration && <p className="banner celebration">{celebration}</p>}
-      <p className="plan-headline">{plan.headline}</p>
 
       <section className="plan-card" aria-label="Plan summary">
         <PlanTrailView progress={progress} />
         {planFallsShort && !proposal && (
-          <>
-            <button className="primary plan-fix-button" onClick={fixMyPlan}>
-              Fix my plan
-            </button>
-            <p className="hint">
-              Same shape, light and interview days stay light. You will see
-              the new math before anything applies.
-            </p>
-          </>
+          <button className="primary plan-fix-button" onClick={fixMyPlan}>
+            Fix my plan
+          </button>
         )}
         <details className="plan-details">
           <summary>How the math works</summary>
         <ul className="plan-summary-lines">
-          <li>
-            <strong>Where you stand:</strong> {plan.doneChunks} of {plan.totalChunks} chunks
-            done, {plan.bankedTopics} of {plan.totalTopics} topics banked.
-          </li>
-          <li>
-            <strong>Today:</strong> {plan.todayTarget.label}, {plan.todayTarget.chunksPerDay}{' '}
-            chunks a day. Learn {plan.todayTarget.questLearnTarget} new chunks and review what is
-            due.
-          </li>
           <li>
             <strong>The pace:</strong>{' '}
             {plan.pace
@@ -3128,10 +3096,6 @@ function YourPlan({
               : 'set your MFT date below and the pace to finish every chunk, with buffer days spare, appears here.'}
           </li>
         </ul>
-          <p className="hint">
-            The plan counts chunks, not estimated study time. Reviews ride
-            along separately, capped at three a day.
-          </p>
           {!plan.personalized && (
             <>
               <h4>Daily chunks</h4>
@@ -3229,22 +3193,14 @@ function YourPlan({
       </section>
 
       <section className="plan-card" id="personalize-plan" aria-label="Personalize with AI">
-        <h3>Personalize with AI <span className="plan-optional">optional</span></h3>
+        <h3>Phases</h3>
         {plan.personalized && !proposal && !editing ? (
           <>
-            {progress.planExplanation && (
-              <p className="lesson-text">{progress.planExplanation}</p>
-            )}
             <ul className="phase-list">
               {plan.phases.map((phase) =>
                 phaseRow(phase, plan.currentPhase?.start === phase.start),
               )}
             </ul>
-            {planFallsShort && (
-              <button className="primary plan-fix-button" onClick={fixMyPlan}>
-                Fix my plan
-              </button>
-            )}
             <div className="button-row">
               <button
                 className="secondary"
@@ -3263,15 +3219,12 @@ function YourPlan({
                 Edit with AI
               </button>
               <button className="secondary" onClick={onClearPlan}>
-                Reset to default plan
+                Reset
               </button>
             </div>
           </>
         ) : proposal ? (
           <>
-            <p className="lesson-text">
-              {proposal.explanation || 'Here is the proposed plan. Check it before applying.'}
-            </p>
             {!proposalEditing && (
               <>
               <ul className="plan-summary-lines">
@@ -3417,18 +3370,6 @@ function YourPlan({
           </>
         ) : (
           <>
-            <p className="lesson-text">
-              Describe your real schedule and the AI will propose dated phases,
-              light stretches and heavy stretches, for you to confirm. Nothing
-              changes until you apply it.
-            </p>
-            <div className="plan-chips">
-              {exampleChips.map((chip) => (
-                <button key={chip} className="plan-chip" onClick={() => setNote(chip)}>
-                  {chip}
-                </button>
-              ))}
-            </div>
             <AnswerBox
               value={note}
               onChange={setNote}
@@ -3455,68 +3396,6 @@ function YourPlan({
         )}
       </section>
 
-      <section className="plan-card" aria-label="Progress by path">
-        <h3>Where you stand</h3>
-        <div className="plan-standing">
-          <div className="plan-standing-row">
-            <span>Interview Path</span>
-            <strong>{interviewDone}/{interviewTotal} chunks</strong>
-          </div>
-          <div className="plan-standing-row">
-            <span>MFT Path</span>
-            <strong>{mftDone}/{mftTotal} chunks</strong>
-          </div>
-          <div className="plan-standing-row">
-            <span>MFT-only ahead</span>
-            <strong>{mftOnlyRemaining(progress, topics)} chunks</strong>
-          </div>
-          <div className="plan-standing-row">
-            <span>Overall green</span>
-            <strong>{plan.doneChunks}/{plan.totalChunks}</strong>
-          </div>
-          <div className="plan-standing-row">
-            <span>Streak</span>
-            <strong>🔥 {plan.streakDays} days</strong>
-          </div>
-          <div className="plan-standing-row">
-            <span>Boss</span>
-            <strong>
-              {plan.bossBest
-                ? `best ${plan.bossBest.score}/${plan.bossBest.total}`
-                : 'unlocks at 4 banked topics'}
-            </strong>
-          </div>
-          {plan.simulationsDone > 0 && (
-            <div className="plan-standing-row">
-              <span>Timed simulations</span>
-              <strong>{plan.simulationsDone} done</strong>
-            </div>
-          )}
-        </div>
-        <div className="mft-curriculum">
-          {groups.map((group) => (
-            <div key={group.category} className="mft-category plan-category">
-              <div className="mft-category-head">
-                <span className="mft-category-name">{group.category}</span>
-                <span className="mft-category-weight">{group.weight}</span>
-              </div>
-              <span className="mft-category-counts">
-                {group.chunksDone}/{group.chunksTotal} chunks
-              </span>
-              <span
-                className="mft-progress"
-                role="progressbar"
-                aria-label={`${group.category} progress`}
-                aria-valuenow={Math.round(group.pct * 100)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <span className="mft-progress-fill" style={{ width: `${Math.round(group.pct * 100)}%` }} />
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
     </main>
   );
 }

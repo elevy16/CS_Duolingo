@@ -94,8 +94,9 @@ actually open every day.
   the learner's own: set an MFT date and an interview date in Plan,
   and each path shows its own countdown.
 - **Home is the path, bottom nav for the rest.** Home opens on the
-  winding trail itself, quest and Continue as a header over it, the
-  current topic under a pin, and a dotted S-curve connector through
+  winding trail itself, the Learn quest and a segmented Review ring as a slim header over
+  it, the current topic under a pin (an arrow pill jumps to it; no
+  Continue button), and a dotted S-curve connector through
   the node centers (green only behind banked topics). A bottom nav
   (Path, Plan, Practice, More) stays on browse surfaces (Path, Plan,
   topic, reference pages) with the current surface active, and hides
@@ -107,13 +108,17 @@ actually open every day.
   (export/import, updates, version). Screens explain themselves
   visually; where a number matters it is a chip or a bar, not a
   paragraph. One naming set everywhere: Path, Plan, Stage.
-- **Connection chunks and honest decay.** At the end of each stage,
-  connection nodes combine two topics in one question that needs both
+- **Connection chunks and honest decay.** Small nodes on the trail
+  right after the later of their two topics (checkpoints are small
+  trail nodes closing each stage), connection nodes combine two
+  topics in one question that needs both
   (hash map plus Big O, recursion plus stacks, and so on), because
   interviews and the MFT ask on the seam between topics. Green
   segments also fade as a topic's review comes due, never below a
   visible floor, so the path shows memory honestly; passing review
-  re-lights them.
+  re-lights them. The pin and arrow pill always land on the one
+  next thing, topic, unlocked connection, or checkpoint, so there
+  is no deciding when.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in
   Plan). A calm countdown sits in the dashboard, and Plan in the
@@ -130,7 +135,10 @@ actually open every day.
   against each stage's remaining work, so the map says where a stage
   finishes, where you will be by the interview, and whether every
   stage is done at the finish flag. The pace math itself lives in
-  one collapsed "How the math works" section, stated once.
+  one collapsed "How the math works" section, stated once. Under the
+  saga the page is only that collapsed math, the Dates card, and
+  phase editing; standing/progress duplicates live on home and the
+  MFT map, not repeated here.
   Briefcase, finish-flag, and
   trophy landmarks are the biggest nodes, with tiny date pills; a
   coffee marks where a heavy stretch begins and a moon where the
@@ -143,8 +151,10 @@ actually open every day.
   road to a briefcase labeled with days to the interview, then a
   dotted road to a trophy labeled with days to the MFT. The strip
   opens Plan; pace details live there, not as a warning on home.
-  The three home actions are one
-  word each: Review, Mixed, Mock.
+  Home has one action: a Review ring whose segments light as due,
+  flagged, still-learning, and coding work clears, glowing when the
+  day's review is done; it deals whatever is due, then mixed. Mock
+  and Mixed live in the Practice tab.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then

@@ -1854,3 +1854,86 @@ body { background: #dbe4f0; }
   .topic-node.current .topic-meta.meta-right { left: calc(50% + 72px); }
   .topic-node.current .topic-meta.meta-left { right: calc(50% + 72px); }
 }
+
+/* --- Home top redesign: arrow only, one Review ring, Learn quest ---
+   No Continue banner, no Review/Mixed/Mock row. Quest is the Learn
+   bar; review is a segmented ring beside it that lights as due work
+   clears and glows when done. Top shrinks so the path is on screen. */
+.home-page .app-header { margin-bottom: 2px; }
+.home-page .app-header h1 { font-size: 24px; margin: 6px 0; }
+.home-page .path-toggle { padding: 3px; }
+.home-page .path-tab { padding: 7px 14px; font-size: 14px; }
+.home-quest-header { padding: 2px 0 10px; gap: 4px; }
+.home-quest-header .dashboard-top {
+  display: flex; flex-direction: row; align-items: center; gap: 14px;
+}
+.quest-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.home-quest-header .dashboard-quest h2 { font-size: 17px; }
+.home-quest-header .stats-row { font-size: 13.5px; gap: 9px; }
+.home-quest-header .quest-progress-line { margin: 0; font-size: 13.5px; }
+.home-quest-header .quest-parts { gap: 4px; }
+.home-quest-header .journey-strip-wrap { margin: 2px 0 0; }
+.review-ring-button {
+  flex: none; border: none; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 2px; color: var(--ink); font: inherit;
+}
+.review-ring-button:disabled { opacity: 0.45; cursor: default; }
+.review-ring { position: relative; width: 84px; height: 84px; display: block; }
+.review-ring svg { width: 84px; height: 84px; display: block; }
+.review-seg { stroke: var(--border); stroke-width: 7; stroke-linecap: round; }
+.review-seg.lit { stroke: #22c55e; }
+.review-ring-label {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-weight: 800; font-size: 15px;
+}
+.review-ring-sub { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+.review-ring-button.lit .review-ring {
+  filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.55));
+}
+.review-ring-button:active:not(:disabled) .review-ring { transform: translateY(2px); }
+@media (min-width: 900px) {
+  .home-quest-header { flex-direction: column; align-items: stretch; }
+  .home-quest-header .dashboard-top { width: 100%; }
+}
+
+/* --- Connections and checkpoints: small nodes on the trail ---
+   No big boxes. A 52px disc on the dotted line right after the
+   second topic (checkpoint closes the stage), label beside it,
+   pin on whichever is next. */
+.trail-node {
+  position: relative; width: 130px; margin: 0; padding: 0;
+  background: none; border: none; box-shadow: none;
+  display: flex; justify-content: center; cursor: pointer; color: var(--ink);
+}
+.trail-node:disabled { cursor: default; }
+.trail-disc {
+  position: relative; flex: none; width: 52px; height: 52px;
+  border-radius: 50%; display: grid; place-items: center;
+  font-size: 20px; font-weight: 800;
+  box-shadow: 0 4px 0 rgba(10, 25, 45, 0.25);
+}
+.trail-node:active:not(:disabled) .trail-disc { transform: translateY(2px); }
+.trail-node.current { margin-top: 30px; }
+.trail-node.current .trail-disc { animation: node-hop 0.7s ease-out 1; }
+.connection-node .trail-disc { background: #7c3aed; color: #fff; box-shadow: 0 4px 0 #4c1d95; }
+.connection-node.locked .trail-disc { background: var(--border); color: var(--muted); box-shadow: 0 4px 0 rgba(10, 25, 45, 0.18); }
+.connection-node.done .trail-disc { background: #16a34a; box-shadow: 0 4px 0 #14532d; }
+.connection-node.unlocked:not(.done) .trail-disc { box-shadow: 0 4px 0 #4c1d95, 0 0 14px 2px rgba(124, 58, 237, 0.45); }
+.checkpoint-node .trail-disc { background: var(--border); color: var(--muted); }
+.checkpoint-node.available .trail-disc { background: #f59e0b; color: #fff; box-shadow: 0 4px 0 #b45309, 0 0 14px 2px rgba(245, 158, 11, 0.45); }
+.checkpoint-node.passed .trail-disc { background: #16a34a; color: #fff; box-shadow: 0 4px 0 #14532d; }
+.checkpoint-node .trophy-icon { width: 24px; height: 24px; }
+.trail-meta { width: 112px; }
+.trail-meta.meta-right { left: calc(50% + 34px); }
+.trail-meta.meta-left { right: calc(50% + 34px); }
+.trail-meta .topic-label { font-size: 13.5px; }
+.trail-sub { font-size: 11.5px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+.trail-node.locked .topic-label { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .trail-node.current .trail-disc { animation: none; }
+}
+@media (prefers-color-scheme: dark) {
+  .connection-node, .checkpoint-node { background: none; }
+  .trail-disc { box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); }
+}
