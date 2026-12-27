@@ -1088,7 +1088,7 @@ export default function App() {
             </div>
             {quest.complete && <p className="quest-complete">Quest complete ✓</p>}
             {quest.restDay && <p className="quest-phase">Rest day. Nothing owed.</p>}
-            <PlanTrailView progress={progress} compact />
+            <PlanTrailView progress={progress} compact onOpenPlan={() => setView({ name: 'plan' })} />
           </div>
           <div className="dashboard-actions">
             {current && nextChunk ? (
@@ -1105,40 +1105,49 @@ export default function App() {
             ) : (
               <p className="lesson-text">Every topic is complete. Reviews will keep the knowledge alive.</p>
             )}
-            {(reviews.length > 0 || mixed || dueCodingReviews(progress).length > 0 || dueFlagged.length > 0 || dueStillLearning.length > 0) && (
             <div className="dashboard-secondary-grid">
-              {reviews.length > 0 && (
+              {reviews.length > 0 ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'review', topicId: reviews[0].topic.id })}>
                   <span className="button-main">Review due</span>
                   <span className="button-sub">{reviews[0].topic.short}</span>
                 </button>
-              )}
-              {dueCodingReviews(progress).length > 0 && (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
-                  <span className="button-main">Coding review</span>
-                  <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
-                </button>
-              )}
-              {dueFlagged.length > 0 && (
-                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'flagged' })}>
-                  <span className="button-main">Come back to this</span>
-                  <span className="button-sub">{dueFlagged.length} flagged due</span>
-                </button>
-              )}
-              {dueStillLearning.length > 0 && (
+              ) : dueStillLearning.length > 0 ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
                   <span className="button-main">Still learning</span>
                   <span className="button-sub">{dueStillLearning.length} card{dueStillLearning.length === 1 ? '' : 's'} due</span>
                 </button>
+              ) : dueFlagged.length > 0 ? (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'flagged' })}>
+                  <span className="button-main">Come back</span>
+                  <span className="button-sub">{dueFlagged.length} flagged due</span>
+                </button>
+              ) : dueCodingReviews(progress).length > 0 ? (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'coding' })}>
+                  <span className="button-main">Coding review</span>
+                  <span className="button-sub">{codingPatterns.find((cp) => cp.id === dueCodingReviews(progress)[0].patternId)?.title ?? 'Pattern due'}</span>
+                </button>
+              ) : (
+                <button className="secondary dashboard-chip" onClick={() => setView({ name: 'deck' })}>
+                  <span className="button-main">Review deck</span>
+                  <span className="button-sub">Flashcards</span>
+                </button>
               )}
-              {mixed && (
+              {mixed ? (
                 <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mixed' })}>
                   <span className="button-main">Mixed</span>
                   <span className="button-sub">5 topics</span>
                 </button>
+              ) : (
+                <button className="secondary dashboard-chip" disabled>
+                  <span className="button-main">Mixed</span>
+                  <span className="button-sub">Bank a topic first</span>
+                </button>
               )}
+              <button className="secondary dashboard-chip" onClick={() => setView({ name: 'mock' })}>
+                <span className="button-main">Mock interview</span>
+                <span className="button-sub">Say it out loud</span>
+              </button>
             </div>
-            )}
           </div>
         </section>
 
@@ -2388,9 +2397,11 @@ function LandmarkIcon({ kind }: { kind: LandmarkKind }) {
 function PlanTrailView({
   progress,
   compact = false,
+  onOpenPlan,
 }: {
   progress: Progress;
   compact?: boolean;
+  onOpenPlan?: () => void;
 }) {
   const plan = planAnalytics(progress, topics);
   const trail = buildPlanTrail({
@@ -2410,40 +2421,53 @@ function PlanTrailView({
     ? plan.pace.onPace
       ? `On pace to finish every chunk by ${formatMftDate(plan.pace.finishBy)}, keeping ${plan.pace.bufferDays} days spare.`
       : `Plan schedules ${plan.pace.plannedChunks} of ${plan.remainingChunks} chunks by ${formatMftDate(plan.pace.finishBy)}; finishing all averages about ${plan.pace.requiredPerDay}/day. Heavy phases can carry it, or adjust the plan.`
-    : `${plan.doneChunks} of ${plan.totalChunks} chunks done. Set your MFT date below to see the finish pace.`;
+    : `${plan.doneChunks} of ${plan.totalChunks} chunks done. Set your MFT date to see the finish pace.`;
   const milestoneKind: Record<string, LandmarkKind> = {
+    start: 'sprout',
     today: 'character',
     interview: 'briefcase',
     'finish-by': 'finish-flag',
     mft: 'trophy',
   };
+  // Short axis names under the trail so every icon is labeled.
+  const axisName: Record<string, string> = {
+    start: 'Start',
+    today: 'Today',
+    interview: 'Interview',
+    'finish-by': 'Finish by',
+    mft: 'MFT',
+  };
   return (
-    <div className="plan-trail-wrap">
+    <div className={compact ? 'plan-trail-wrap compact' : 'plan-trail-wrap'}>
       <div className="plan-trail-scene">
         <div className="plan-landmarks" aria-hidden="true">
-          <span className="plan-landmark" style={{ left: '1%' }}>
-            <LandmarkIcon kind="sprout" />
-          </span>
-          {trail.segments
-            .filter((s) => s.kind === 'phase' && s.leftPct > 4)
-            .map((segment) => (
+          {!compact && (
+            <span className="plan-landmark" style={{ left: '1%' }}>
+              <LandmarkIcon kind="sprout" />
+            </span>
+          )}
+          {!compact &&
+            trail.segments
+              .filter((s) => s.kind === 'phase' && s.leftPct > 4)
+              .map((segment) => (
+                <span
+                  key={`flag-${segment.key}`}
+                  className="plan-landmark"
+                  style={{ left: `${segment.leftPct}%` }}
+                >
+                  <LandmarkIcon kind="flag" />
+                </span>
+              ))}
+          {!compact &&
+            [28, 58, 84].map((pct, i) => (
               <span
-                key={`flag-${segment.key}`}
-                className="plan-landmark"
-                style={{ left: `${segment.leftPct}%` }}
+                key={`deco-${pct}`}
+                className="plan-landmark plan-landmark-deco"
+                style={{ left: `${pct}%` }}
               >
-                <LandmarkIcon kind="flag" />
+                <LandmarkIcon kind={i === 1 ? 'star' : 'tree'} />
               </span>
             ))}
-          {[28, 58, 84].map((pct, i) => (
-            <span
-              key={`deco-${pct}`}
-              className="plan-landmark plan-landmark-deco"
-              style={{ left: `${pct}%` }}
-            >
-              <LandmarkIcon kind={i === 1 ? 'star' : 'tree'} />
-            </span>
-          ))}
           {trail.milestones.map((milestone) => (
             <span
               key={`lm-${milestone.key}`}
@@ -2455,71 +2479,102 @@ function PlanTrailView({
             </span>
           ))}
         </div>
-      <div
-        className="plan-trail"
-        role="img"
-        aria-label={`Plan trail from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${paceLine}`}
-      >
-        {trail.segments.map((segment) => (
-          <div
-            key={segment.key}
-            className={`plan-trail-segment trail-${segment.focus}`}
-            style={{ left: `${segment.leftPct}%`, width: `${segment.widthPct}%` }}
-            title={`${segment.label}: ${formatMftDate(segment.start)} – ${formatMftDate(segment.end)}${segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}`}
-          />
-        ))}
-        {trail.milestones.map((milestone) => (
-          <div
-            key={milestone.key}
-            className={`plan-trail-pin pin-${milestone.key}`}
-            style={{ left: `${milestone.leftPct}%` }}
-            title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
-          />
-        ))}
-      </div>
+        <div
+          className="plan-trail"
+          role="img"
+          aria-label={`Plan trail from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
+        >
+          {trail.segments.map((segment) => (
+            <div
+              key={segment.key}
+              className={`plan-trail-segment trail-${segment.focus}`}
+              style={{ left: `${segment.leftPct}%`, width: `${segment.widthPct}%` }}
+              title={`${segment.label}: ${formatMftDate(segment.start)} – ${formatMftDate(segment.end)}${segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}`}
+            />
+          ))}
+          {trail.milestones.map((milestone) => (
+            <div
+              key={milestone.key}
+              className={`plan-trail-pin pin-${milestone.key}`}
+              style={{ left: `${milestone.leftPct}%` }}
+              title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
+            />
+          ))}
+        </div>
+        <div className="plan-trail-axis" aria-hidden="true">
+          {trail.milestones.map((milestone) => (
+            <span
+              key={`axis-${milestone.key}`}
+              className={`plan-trail-axis-label axis-${milestone.key}${milestone.leftPct < 4 ? ' axis-edge-left' : ''}`}
+              style={{ left: `${milestone.leftPct}%` }}
+            >
+              {axisName[milestone.key]}
+              <small>{formatMftDate(milestone.date)}</small>
+            </span>
+          ))}
+        </div>
       </div>
       {compact && (
-        <div className="countdown-chips">
-          {progress.interviewDate && (
-            <span className="countdown-chip chip-interview">
-              💼 {Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days to interview
-            </span>
-          )}
-          {plan.mftDate && (
-            <span className="countdown-chip chip-mft">
-              🏆 {Math.max(0, diffDaysISO(todayISO(), plan.mftDate))} days to MFT
-            </span>
-          )}
-        </div>
+        <>
+          <ul className="plan-trail-legend compact-legend">
+            {trail.segments.map((segment) => (
+              <li key={segment.key}>
+                <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
+                <strong>{segment.label}</strong>
+                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
+              </li>
+            ))}
+          </ul>
+          <div className="countdown-chips">
+            {progress.interviewDate ? (
+              <span className="countdown-chip chip-interview">
+                💼 {Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days to interview
+              </span>
+            ) : (
+              <button type="button" className="countdown-chip chip-interview chip-prompt" onClick={onOpenPlan}>
+                💼 Set interview date
+              </button>
+            )}
+            {plan.mftDate ? (
+              <span className="countdown-chip chip-mft">
+                🏆 {Math.max(0, diffDaysISO(todayISO(), plan.mftDate))} days to MFT
+              </span>
+            ) : (
+              <button type="button" className="countdown-chip chip-mft chip-prompt" onClick={onOpenPlan}>
+                🏆 Set MFT date
+              </button>
+            )}
+          </div>
+        </>
       )}
       {!compact && (
         <>
-      <ul className="plan-trail-legend">
-        {trail.segments.map((segment) => (
-          <li key={segment.key}>
-            <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
-            <strong>{segment.label}</strong>{' '}
-            {formatMftDate(segment.start)} – {formatMftDate(segment.end)}
-            {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
-          </li>
-        ))}
-        {trail.milestones.map((milestone) => (
-          <li key={milestone.key} className="plan-trail-milestone">
-            📍 {milestone.label} · {formatMftDate(milestone.date)}
-          </li>
-        ))}
-      </ul>
-      <div
-        className="plan-done-bar"
-        role="img"
-        aria-label={`${plan.doneChunks} of ${plan.totalChunks} chunks done`}
-      >
-        <div className="plan-done-fill" style={{ width: `${trail.donePct}%` }} />
-      </div>
-      <p className="hint plan-done-label">
-        {plan.doneChunks} of {plan.totalChunks} chunks done
-      </p>
-      <p className="plan-pace-line">{paceLine}</p>
+          <ul className="plan-trail-legend">
+            {trail.segments.map((segment) => (
+              <li key={segment.key}>
+                <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
+                <strong>{segment.label}</strong>{' '}
+                {formatMftDate(segment.start)} – {formatMftDate(segment.end)}
+                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
+              </li>
+            ))}
+            {trail.milestones.map((milestone) => (
+              <li key={milestone.key} className="plan-trail-milestone">
+                📍 {milestone.label} · {formatMftDate(milestone.date)}
+              </li>
+            ))}
+          </ul>
+          <div
+            className="plan-done-bar"
+            role="img"
+            aria-label={`${plan.doneChunks} of ${plan.totalChunks} chunks done`}
+          >
+            <div className="plan-done-fill" style={{ width: `${trail.donePct}%` }} />
+          </div>
+          <p className="hint plan-done-label">
+            {plan.doneChunks} of {plan.totalChunks} chunks done
+          </p>
+          <p className="plan-pace-line">{paceLine}</p>
         </>
       )}
     </div>

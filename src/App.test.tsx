@@ -203,7 +203,16 @@ describe('topic tags and two paths', () => {
     );
     // Home: mini trail + countdown chips instead of plan paragraphs,
     // balanced action row, short review explanation.
-    expect(appSource).toContain('<PlanTrailView progress={progress} compact />');
+    expect(appSource).toContain('<PlanTrailView progress={progress} compact onOpenPlan=');
+    // Mini trail is labeled: axis names, compact legend incl. gap,
+    // interview chip or a prompt to set the date.
+    expect(appSource).toContain('plan-trail-axis-label');
+    expect(appSource).toContain('compact-legend');
+    expect(appSource).toContain('Set interview date');
+    expect(styles).toContain('.plan-trail-axis-label.axis-finish-by');
+    // Action row always has three even buttons, Mock included.
+    expect(appSource).toContain('Mock interview');
+    expect(appSource).toContain('Say it out loud');
     expect(appSource).toContain('days to interview');
     expect(appSource).toContain('days to MFT');
     expect(appSource).not.toContain('quest-pace pace-');
@@ -251,8 +260,9 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).toContain('continue-sub');
     expect(html).not.toContain('Continue:');
     expect(html).not.toMatch(/Continue[^<]*—/);
-    // Review deck moved into the hamburger menu; dashboard stays clean.
-    expect(html).not.toContain('Review deck');
+    // Action row: three even buttons, Mock included.
+    expect(html).toContain('Review deck');
+    expect(html).toContain('Mock interview');
     expect(html).toContain('aria-label="Open menu"');
   });
 });
@@ -309,17 +319,16 @@ describe('desktop layout fixes', () => {
 
   it('dashboard is compact: full-width continue, equal short-label chips, no towers', () => {
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    // Dashboard stays clean for a fresh learner: quest + Continue only.
-    // Mock/Boss/Teach/Glossary/Coding/MFT sim/Review deck live in the
-    // hamburger menu; Review due/Mixed chips appear only when due.
-    expect(html).not.toContain('dashboard-secondary-grid');
-    expect(html).not.toContain('>Mock<');
+    // Three even action buttons under Continue, Mock always present
+    // so the row never looks like a third button is missing.
+    expect(html).toContain('dashboard-secondary-grid');
+    expect(html).toContain('Mock interview');
     expect(html).not.toContain('>Boss<');
     expect(html).not.toContain('>Teach<');
     expect(html).not.toContain('>Glossary<');
     expect(html).not.toContain('>Coding<');
     expect(html).not.toContain('>MFT sim<');
-    expect(html).not.toContain('Review deck');
+    expect(html).toContain('Review deck');
     // No confidence ranking anywhere on the home screen.
     expect(html.toLowerCase()).not.toContain('confident');
     // Long labels that overflowed narrow phone columns are gone.

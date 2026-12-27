@@ -40,7 +40,7 @@ describe('plan trail', () => {
       'finish-by',
       'mft',
     ]);
-    expect(trail.milestones[0].label).toBe('You are here');
+    expect(trail.milestones[0].label).toBe('Today');
     expect(trail.milestones[0].leftPct).toBe(0);
     expect(trail.milestones[3].leftPct).toBeGreaterThan(90);
     expect(trail.donePct).toBeCloseTo((90 / 483) * 100);
@@ -58,5 +58,26 @@ describe('plan trail', () => {
     const trail = buildPlanTrail({ ...base, phases: [], plannedChunks: null });
     expect(trail.segments[0].label).toBe('Default pace');
     expect(trail.segments[0].chunksPerDay).toBe(5);
+  });
+});
+
+describe('plan trail scaling (screenshot regression)', () => {
+  it('scales to the MFT date, not a far-off projection', () => {
+    const trail = buildPlanTrail({
+      ...base, phases: [], plannedChunks: 85, remainingChunks: 465,
+      interviewDate: null, projectionFinish: '2027-04-01',
+    });
+    expect(trail.end).toBe('2027-01-14');
+    const pace = trail.segments[0];
+    expect(pace.label).toBe('Default pace');
+    expect(pace.widthPct).toBeGreaterThan(75);
+    const gap = trail.segments.find((seg) => seg.kind === 'gap');
+    expect(gap?.label).toBe('Gap: 380 chunks short');
+    const finish = trail.milestones.find((m) => m.key === 'finish-by');
+    const mft = trail.milestones.find((m) => m.key === 'mft');
+    expect(finish?.label).toBe('Finish by');
+    expect(finish!.leftPct).toBeGreaterThan(75);
+    expect(mft!.leftPct).toBe(100);
+    expect(trail.milestones.map((m) => m.label)).toEqual(['Today', 'Finish by', 'MFT']);
   });
 });

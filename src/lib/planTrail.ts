@@ -20,7 +20,7 @@ export interface TrailSegment {
 }
 
 export interface TrailMilestone {
-  key: 'today' | 'interview' | 'finish-by' | 'mft';
+  key: 'start' | 'today' | 'interview' | 'finish-by' | 'mft';
   label: string;
   date: string;
   leftPct: number;
@@ -52,7 +52,10 @@ export function buildPlanTrail(input: {
   const phaseEnds = input.phases.map((p) => p.end);
   const start = [input.today, ...phaseStarts].sort()[0];
   const endCandidates = [
-    input.projectionFinish,
+    // With a test date, scale the trail to the test, not to a far-off
+    // projected finish: otherwise every stretch shrinks to an
+    // unlabeled sliver and finish/test icons pile up at the left.
+    ...(input.mftDate ? [] : [input.projectionFinish]),
     ...phaseEnds,
     ...(input.mftDate ? [input.mftDate] : []),
     ...(input.interviewDate ? [input.interviewDate] : []),
@@ -111,12 +114,15 @@ export function buildPlanTrail(input: {
     return {
       ...segment,
       leftPct,
-      widthPct: Math.max(1.5, rightPct - leftPct),
+      widthPct: Math.max(1.5, Math.min(100 - leftPct, rightPct - leftPct)),
     };
   });
 
   const milestones: TrailMilestone[] = [
-    { key: 'today', label: 'You are here', date: input.today, leftPct: pct(input.today) },
+    ...(start < input.today
+      ? [{ key: 'start' as const, label: 'Start', date: start, leftPct: 0 }]
+      : []),
+    { key: 'today', label: 'Today', date: input.today, leftPct: pct(input.today) },
     ...(input.interviewDate
       ? [{ key: 'interview' as const, label: 'Interview', date: input.interviewDate, leftPct: pct(input.interviewDate) }]
       : []),

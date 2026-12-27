@@ -1487,3 +1487,24 @@ body { background: #dbe4f0; }
 
 .study-tools { margin: 10px 0 14px; }
 .study-tools .ask-tutor { margin-top: 8px; }
+
+/* Mini trail labels: every icon named, legend explains colors/gap. */
+.plan-trail-axis { position: relative; height: 34px; margin-top: 5px; }
+.plan-trail-axis-label {
+  position: absolute; top: 0; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center;
+  font-size: 11.5px; font-weight: 800; line-height: 1.25;
+  color: var(--ink); white-space: nowrap; text-align: center;
+}
+.plan-trail-axis-label small { font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.plan-trail-axis-label.axis-edge-left { transform: translateX(0); align-items: flex-start; text-align: left; }
+.plan-trail-axis-label.axis-mft { transform: translateX(-100%); align-items: flex-end; text-align: right; }
+/* Finish-by sits a few days before the MFT; shift its label left so
+   the two names never collide on a phone. */
+.plan-trail-axis-label.axis-finish-by { transform: translateX(-88%); align-items: flex-end; text-align: right; }
+.plan-trail-legend.compact-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px;
+  font-size: 12.5px;
+}
+button.countdown-chip.chip-prompt { cursor: pointer; font: inherit; }
+button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }

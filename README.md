@@ -102,7 +102,7 @@ actually open every day.
   The same menu holds mock interview, boss level, teach-a-fake-student,
   coding patterns, review deck, glossary, error patterns, the timed
   MFT simulation, and export/import, keeping the dashboard to the
-  quest, Continue, and review chips only when something is due.
+  quest, Continue, and three even action buttons (review, mixed, mock).
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
@@ -110,8 +110,12 @@ actually open every day.
   stretches with dates and chunks/day, milestone pins for your
   interview, finish-by, and MFT dates (briefcase, finish flag, and
   trophy landmarks, with a sprout at the start, phase flags, and a
-  little character where you are), green
-  chunks done, and a hatched gap stretch when the plan falls short,
+  little character where you are), every milestone labeled with its
+  date under the trail, a legend naming each colored stretch, and a
+  hatched gap stretch labeled with how many chunks short the plan is.
+  The home screen shows a mini version of the same labeled trail with
+  interview and MFT countdown chips (or a prompt to set each date).
+  Green chunks done,
   with one pace line and the full math collapsed one tap down.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
