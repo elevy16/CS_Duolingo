@@ -1444,6 +1444,13 @@ export default function App() {
         </div>
       </header>
 
+      <div className="top-dash" aria-label="Streak, freezes, hearts, and XP">
+        <span title="Day streak">🔥 {streak(progress)}</span>
+        <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
+        <span title="Hearts">♥ {hearts}</span>
+        <span title="Experience points">⭐ {progress.xp} XP</span>
+      </div>
+
       {celebration && <p className="banner celebration">{celebration}</p>}
 
       {shouldShowMftSetup(progress, topics) && (
@@ -1459,17 +1466,7 @@ export default function App() {
            <div className="quest-main">
             <div className="dashboard-quest">
               <h2>Today&apos;s quest</h2>
-              <div className="stats-row">
-                <span title="Day streak">🔥 {streak(progress)}</span>
-                <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
-                <span title="Hearts">♥ {hearts}</span>
-                <span title="Experience points">⭐ {progress.xp} XP</span>
-              </div>
             </div>
-            <p className="quest-progress-line">
-              <strong>{quest.chunksToday} chunk{quest.chunksToday === 1 ? '' : 's'} today</strong>
-              {' · '}{quest.overallGreen} / {quest.totalChunks} green overall
-            </p>
             <div className="quest-parts">
               {quest.parts.map((part) => (
                 <div className="quest-part" key={part.id}>

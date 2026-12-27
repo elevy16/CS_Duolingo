@@ -184,6 +184,8 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('stat-chips');
     // Home is the path: quest header over the trail, pin on current node.
     expect(appSource).toContain('home-quest-header');
+    expect(appSource).toContain('top-dash');
+    expect(styles).toMatch(/\.top-dash \{[^}]*position: sticky;/);
     expect(appSource).toContain('topic-pin');
     expect(styles).toContain('.home-quest-header');
     // Connection chunks sit at level ends; decay fades done segments.
@@ -352,6 +354,12 @@ describe('round 3: banners, deck entry, continue button', () => {
     // Quest is Learn only; no Review bar inside it.
     expect(html).toContain('>Learn<');
     expect(html).not.toContain('due and flagged');
+    // Sticky top dash carries streak/freezes/hearts/XP; no chunk
+    // count line in the quest; Review ring stays beside the quest.
+    expect(html).toContain('top-dash');
+    expect(html).not.toContain('quest-progress-line');
+    expect(html).not.toContain('green overall');
+    expect(html.indexOf('top-dash')).toBeLessThan(html.indexOf('review-ring-button'));
   });
 });
 
