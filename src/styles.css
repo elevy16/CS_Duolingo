@@ -1508,3 +1508,68 @@ body { background: #dbe4f0; }
 }
 button.countdown-chip.chip-prompt { cursor: pointer; font: inherit; }
 button.countdown-chip.chip-prompt:hover { filter: brightness(1.08); }
+
+/* Winding S snake path: one stepping stone per day. */
+.snake-path { position: relative; margin: 2px 0 4px; }
+.snake-connector { position: absolute; inset: 0; width: 100%; height: 100%; }
+.snake-link { stroke: var(--border); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 6; }
+.snake-link.done { stroke: #22c55e; stroke-dasharray: none; }
+.snake-link.broken { stroke: #f59e0b; stroke-dasharray: 5 7; }
+.trail-stone {
+  position: absolute; width: 34px; height: 24px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgba(15, 27, 45, 0.18);
+  box-shadow: 0 3px 0 rgba(15, 27, 45, 0.18);
+}
+.plan-trail-wrap.compact .trail-stone { width: 38px; height: 27px; }
+.trail-stone.stone-past { background: #22c55e; }
+.trail-stone.stone-today {
+  background: #4ade80; border-color: #16a34a;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.35), 0 0 18px 6px rgba(74, 222, 128, 0.55);
+  animation: stone-glow 1.8s ease-in-out infinite;
+  z-index: 3;
+}
+@keyframes stone-glow {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(74,222,128,.3), 0 0 12px 4px rgba(74,222,128,.45); }
+  50% { box-shadow: 0 0 0 6px rgba(74,222,128,.4), 0 0 22px 8px rgba(74,222,128,.65); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trail-stone.stone-today { animation: none; }
+}
+.trail-stone.stone-gap {
+  background: repeating-linear-gradient(45deg, #fbbf24 0 6px, #f59e0b 6px 12px);
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+.stone-crack {
+  position: absolute; left: 50%; top: 1px; bottom: 1px; width: 2px;
+  background: rgba(120, 53, 15, 0.75);
+  transform: translateX(-50%) rotate(14deg);
+  clip-path: polygon(40% 0, 100% 0, 60% 45%, 100% 100%, 30% 100%, 55% 55%, 0 45%);
+}
+.stone-character {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: inline-flex; filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9));
+}
+.stone-character .plan-landmark-icon { width: 30px; height: 30px; }
+.stone-landmark {
+  position: absolute; left: 50%; bottom: 15px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  color: var(--ink); z-index: 2; pointer-events: none;
+}
+.stone-landmark .plan-landmark-icon { width: 24px; height: 24px; }
+.stone-landmark small {
+  font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 5px 1px; margin-top: -3px;
+}
+.snake-gap-note {
+  margin: 2px 0 6px; font-size: 12.5px; font-weight: 800; color: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  .snake-gap-note { color: #fbbf24; }
+  .trail-stone { border-color: rgba(255,255,255,0.16); box-shadow: 0 3px 0 rgba(0,0,0,0.4); }
+  .trail-stone.stone-past { background: #16a34a; }
+}
+.stone-today .stone-landmark { transform: translateX(-118%); }
+.stone-today .stone-character { transform: translateX(-12%); }

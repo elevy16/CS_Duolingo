@@ -106,17 +106,15 @@ actually open every day.
 - **Your MFT date, countdown, and honest plan.** On first run the app
   asks for your planned MFT date (skippable, editable anytime in the
   menu). A calm countdown sits in the dashboard, and "Your plan" in the
-  menu shows the plan as a horizontal trail first: colored phase
-  stretches with dates and chunks/day, milestone pins for your
-  interview, finish-by, and MFT dates (briefcase, finish flag, and
-  trophy landmarks, with a sprout at the start, phase flags, and a
-  little character where you are), every milestone labeled with its
-  date under the trail, a legend naming each colored stretch, and a
-  hatched gap stretch labeled with how many chunks short the plan is.
-  The home screen shows a mini version of the same labeled trail with
-  interview and MFT countdown chips (or a prompt to set each date).
-  Green chunks done,
-  with one pace line and the full math collapsed one tap down.
+  menu shows the plan as a winding S-shaped path of stepping stones,
+  one stone per day: past days green, today glowing with a little
+  character standing on it, future stones colored by phase, and
+  briefcase, finish-flag, and trophy landmarks with tiny dates for
+  your interview, finish-by, and MFT days. A plan that falls short
+  shows cracked amber gap stones and a broken connector. The home
+  screen shows a zoomed window of the same path around today, with
+  interview and MFT countdown chips (or a prompt to set each date),
+  one pace line, and the full math collapsed one tap down.
   Confidence through clear math, not softening: plans count chunks
   per day, with no estimated study time. The chosen date also drives the spaced-review
   interval cap, so reviews stay within a week until your test, then

@@ -58,7 +58,7 @@ import {
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, mftOnlyRemaining, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
 import { diffDaysISO, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
-import { buildPlanTrail } from './lib/planTrail';
+import { buildPlanTrail, buildTrailStones, layoutTrailStones, zoomTrailStones } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { personalizePlan } from './lib/tutor';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
@@ -2404,8 +2404,9 @@ function PlanTrailView({
   onOpenPlan?: () => void;
 }) {
   const plan = planAnalytics(progress, topics);
+  const today = todayISO();
   const trail = buildPlanTrail({
-    today: todayISO(),
+    today,
     phases: plan.phases,
     defaultChunksPerDay: plan.effort,
     projectionFinish: plan.projection.finishDate,
@@ -2424,111 +2425,83 @@ function PlanTrailView({
     : `${plan.doneChunks} of ${plan.totalChunks} chunks done. Set your MFT date to see the finish pace.`;
   const milestoneKind: Record<string, LandmarkKind> = {
     start: 'sprout',
-    today: 'character',
     interview: 'briefcase',
     'finish-by': 'finish-flag',
     mft: 'trophy',
   };
-  // Short axis names under the trail so every icon is labeled.
-  const axisName: Record<string, string> = {
-    start: 'Start',
-    today: 'Today',
-    interview: 'Interview',
-    'finish-by': 'Finish by',
-    mft: 'MFT',
-  };
+  const shortDate = (iso: string) => formatMftDate(iso).replace(/, \d{4}$/, '');
+  const allStones = buildTrailStones(trail, today);
+  // Home shows a zoomed window around today; the plan page shows all.
+  const stones = layoutTrailStones(
+    compact ? zoomTrailStones(allStones, 12) : allStones,
+    compact ? 6 : 7,
+  );
+  const rows = stones.length ? stones[stones.length - 1].row + 1 : 1;
+  const rowH = compact ? 58 : 56;
+  const height = rows * rowH + 14;
+  const yFor = (row: number) => row * rowH + 34;
+  const gapSegment = trail.segments.find((seg) => seg.kind === 'gap');
   return (
     <div className={compact ? 'plan-trail-wrap compact' : 'plan-trail-wrap'}>
-      <div className="plan-trail-scene">
-        <div className="plan-landmarks" aria-hidden="true">
-          {!compact && (
-            <span className="plan-landmark" style={{ left: '1%' }}>
-              <LandmarkIcon kind="sprout" />
-            </span>
-          )}
-          {!compact &&
-            trail.segments
-              .filter((s) => s.kind === 'phase' && s.leftPct > 4)
-              .map((segment) => (
-                <span
-                  key={`flag-${segment.key}`}
-                  className="plan-landmark"
-                  style={{ left: `${segment.leftPct}%` }}
-                >
-                  <LandmarkIcon kind="flag" />
-                </span>
-              ))}
-          {!compact &&
-            [28, 58, 84].map((pct, i) => (
-              <span
-                key={`deco-${pct}`}
-                className="plan-landmark plan-landmark-deco"
-                style={{ left: `${pct}%` }}
-              >
-                <LandmarkIcon kind={i === 1 ? 'star' : 'tree'} />
-              </span>
-            ))}
-          {trail.milestones.map((milestone) => (
-            <span
-              key={`lm-${milestone.key}`}
-              className={`plan-landmark plan-landmark-${milestone.key}`}
-              style={{ left: `${Math.min(97, Math.max(3, milestone.leftPct))}%` }}
-              title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
-            >
-              <LandmarkIcon kind={milestoneKind[milestone.key]} />
-            </span>
-          ))}
-        </div>
-        <div
-          className="plan-trail"
-          role="img"
-          aria-label={`Plan trail from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
+      <div
+        className="snake-path"
+        role="img"
+        style={{ height }}
+        aria-label={`Plan path from ${formatMftDate(trail.start)} to ${formatMftDate(trail.end)}. ${trail.milestones.map((m) => `${m.label} ${formatMftDate(m.date)}`).join(', ')}. ${paceLine}`}
+      >
+        <svg
+          className="snake-connector"
+          viewBox={`0 0 100 ${height}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
         >
-          {trail.segments.map((segment) => (
-            <div
-              key={segment.key}
-              className={`plan-trail-segment trail-${segment.focus}`}
-              style={{ left: `${segment.leftPct}%`, width: `${segment.widthPct}%` }}
-              title={`${segment.label}: ${formatMftDate(segment.start)} – ${formatMftDate(segment.end)}${segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}`}
-            />
-          ))}
-          {trail.milestones.map((milestone) => (
-            <div
-              key={milestone.key}
-              className={`plan-trail-pin pin-${milestone.key}`}
-              style={{ left: `${milestone.leftPct}%` }}
-              title={`${milestone.label}: ${formatMftDate(milestone.date)}`}
-            />
-          ))}
-        </div>
-        <div className="plan-trail-axis" aria-hidden="true">
-          {trail.milestones.map((milestone) => (
-            <span
-              key={`axis-${milestone.key}`}
-              className={`plan-trail-axis-label axis-${milestone.key}${milestone.leftPct < 4 ? ' axis-edge-left' : ''}`}
-              style={{ left: `${milestone.leftPct}%` }}
-            >
-              {axisName[milestone.key]}
-              <small>{formatMftDate(milestone.date)}</small>
-            </span>
-          ))}
-        </div>
+          {stones.slice(1).map((stone, i) => {
+            const prev = stones[i];
+            const broken = stone.kind === 'gap' || prev.kind === 'gap';
+            return (
+              <line
+                key={`link-${stone.date}`}
+                x1={prev.xPct}
+                y1={yFor(prev.row)}
+                x2={stone.xPct}
+                y2={yFor(stone.row)}
+                className={`snake-link${broken ? ' broken' : ''}${stone.state === 'past' || stone.state === 'today' ? ' done' : ''}`}
+                vectorEffect="non-scaling-stroke"
+              />
+            );
+          })}
+        </svg>
+        {stones.map((stone) => (
+          <span
+            key={stone.date}
+            className={`trail-stone stone-${stone.state} trail-${stone.focus}${stone.kind === 'gap' ? ' stone-gap' : ''}`}
+            style={{ left: `${stone.xPct}%`, top: yFor(stone.row) }}
+            title={formatMftDate(stone.date)}
+          >
+            {stone.kind === 'gap' && <span className="stone-crack" aria-hidden="true" />}
+            {stone.state === 'today' && (
+              <span className="stone-character" aria-hidden="true">
+                <LandmarkIcon kind="character" />
+              </span>
+            )}
+            {stone.milestone && milestoneKind[stone.milestone] && (
+              <span className={`stone-landmark landmark-${stone.milestone}`} aria-hidden="true">
+                <LandmarkIcon kind={milestoneKind[stone.milestone]} />
+                <small>{shortDate(stone.date)}</small>
+              </span>
+            )}
+          </span>
+        ))}
       </div>
-      {compact && (
+      {compact ? (
         <>
-          <ul className="plan-trail-legend compact-legend">
-            {trail.segments.map((segment) => (
-              <li key={segment.key}>
-                <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
-                <strong>{segment.label}</strong>
-                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
-              </li>
-            ))}
-          </ul>
+          {gapSegment && (
+            <p className="snake-gap-note">⚠ {gapSegment.label}</p>
+          )}
           <div className="countdown-chips">
             {progress.interviewDate ? (
               <span className="countdown-chip chip-interview">
-                💼 {Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days to interview
+                💼 {Math.max(0, diffDaysISO(today, progress.interviewDate))} days to interview
               </span>
             ) : (
               <button type="button" className="countdown-chip chip-interview chip-prompt" onClick={onOpenPlan}>
@@ -2537,7 +2510,7 @@ function PlanTrailView({
             )}
             {plan.mftDate ? (
               <span className="countdown-chip chip-mft">
-                🏆 {Math.max(0, diffDaysISO(todayISO(), plan.mftDate))} days to MFT
+                🏆 {Math.max(0, diffDaysISO(today, plan.mftDate))} days to MFT
               </span>
             ) : (
               <button type="button" className="countdown-chip chip-mft chip-prompt" onClick={onOpenPlan}>
@@ -2546,34 +2519,17 @@ function PlanTrailView({
             )}
           </div>
         </>
-      )}
-      {!compact && (
+      ) : (
         <>
-          <ul className="plan-trail-legend">
+          <ul className="plan-trail-legend compact-legend">
             {trail.segments.map((segment) => (
               <li key={segment.key}>
                 <span className={`plan-trail-dot trail-${segment.focus}`} aria-hidden="true" />
-                <strong>{segment.label}</strong>{' '}
-                {formatMftDate(segment.start)} – {formatMftDate(segment.end)}
-                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay} chunks/day` : ''}
-              </li>
-            ))}
-            {trail.milestones.map((milestone) => (
-              <li key={milestone.key} className="plan-trail-milestone">
-                📍 {milestone.label} · {formatMftDate(milestone.date)}
+                <strong>{segment.label}</strong>
+                {segment.chunksPerDay !== null ? ` · ${segment.chunksPerDay}/day` : ''}
               </li>
             ))}
           </ul>
-          <div
-            className="plan-done-bar"
-            role="img"
-            aria-label={`${plan.doneChunks} of ${plan.totalChunks} chunks done`}
-          >
-            <div className="plan-done-fill" style={{ width: `${trail.donePct}%` }} />
-          </div>
-          <p className="hint plan-done-label">
-            {plan.doneChunks} of {plan.totalChunks} chunks done
-          </p>
           <p className="plan-pace-line">{paceLine}</p>
         </>
       )}

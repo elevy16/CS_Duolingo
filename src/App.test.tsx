@@ -188,8 +188,10 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('How the math works');
     // Plan trail visual: stretches, pins, gap, green done, one pace line.
     expect(appSource).toContain('PlanTrailView');
-    expect(appSource).toContain('plan-trail-segment');
-    expect(appSource).toContain('plan-trail-pin');
+    expect(appSource).toContain('snake-path');
+    expect(appSource).toContain('trail-stone');
+    expect(appSource).toContain('stone-crack');
+    expect(appSource).toContain('zoomTrailStones');
     expect(styles).toContain('.trail-gap');
     // Cute landmarks along the trail, decorative SVG only.
     for (const kind of ['sprout', 'flag', 'briefcase', 'finish-flag', 'trophy', 'tree', 'star', 'character']) {
@@ -197,7 +199,7 @@ describe('topic tags and two paths', () => {
     }
     expect(appSource).toContain('LandmarkIcon');
     expect(styles).toContain('.plan-landmark-icon');
-    expect(styles).toContain('.plan-done-fill');
+    expect(styles).toContain('.trail-stone.stone-today');
     expect(appSource.indexOf('<PlanTrailView')).toBeLessThan(
       appSource.indexOf('Where you stand:'),
     );
@@ -206,10 +208,10 @@ describe('topic tags and two paths', () => {
     expect(appSource).toContain('<PlanTrailView progress={progress} compact onOpenPlan=');
     // Mini trail is labeled: axis names, compact legend incl. gap,
     // interview chip or a prompt to set the date.
-    expect(appSource).toContain('plan-trail-axis-label');
-    expect(appSource).toContain('compact-legend');
+    expect(appSource).toContain('stone-landmark');
+    expect(appSource).toContain('snake-gap-note');
     expect(appSource).toContain('Set interview date');
-    expect(styles).toContain('.plan-trail-axis-label.axis-finish-by');
+    expect(styles).toContain('.snake-link.broken');
     // Action row always has three even buttons, Mock included.
     expect(appSource).toContain('Mock interview');
     expect(appSource).toContain('Say it out loud');

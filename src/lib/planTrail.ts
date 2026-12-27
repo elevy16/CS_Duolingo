@@ -146,3 +146,74 @@ export function buildPlanTrail(input: {
     gapChunks,
   };
 }
+
+/** One stepping stone per day on the winding S path. */
+export interface TrailStone {
+  date: string;
+  state: 'past' | 'today' | 'future';
+  focus: string;
+  kind: 'phase' | 'buffer' | 'gap';
+  milestone: TrailMilestone['key'] | null;
+  xPct: number;
+  row: number;
+}
+
+export function buildTrailStones(trail: PlanTrail, today: string): TrailStone[] {
+  const totalDays = Math.max(1, diffDaysISO(trail.start, trail.end) + 1);
+  // Very long plans sample every few days so stones stay readable;
+  // today and milestone days are always included.
+  const step = totalDays > 56 ? Math.ceil(totalDays / 56) : 1;
+  const dates = new Set<string>();
+  for (let i = 0; i < totalDays; i += step) dates.add(addDaysISO(trail.start, i));
+  dates.add(trail.end);
+  if (today >= trail.start && today <= trail.end) dates.add(today);
+  for (const m of trail.milestones) {
+    if (m.date >= trail.start && m.date <= trail.end) dates.add(m.date);
+  }
+  const milestoneByDate = new Map<string, TrailMilestone['key']>();
+  // Later milestones win a shared day (MFT over finish-by, etc.),
+  // except today, which is where the character stands.
+  for (const m of trail.milestones) {
+    // The character marks today; a same-day landmark keeps its icon.
+    if (m.key !== 'today') milestoneByDate.set(m.date, m.key);
+  }
+  return [...dates].sort().map((date) => {
+    const segment =
+      trail.segments.find((s) => date >= s.start && date <= s.end) ??
+      trail.segments[trail.segments.length - 1];
+    return {
+      date,
+      state: date < today ? 'past' : date === today ? 'today' : 'future',
+      focus: segment?.focus ?? 'balanced',
+      kind: segment?.kind ?? 'phase',
+      milestone: milestoneByDate.get(date) ?? null,
+      xPct: 0,
+      row: 0,
+    };
+  });
+}
+
+/**
+ * Lay stones out as a winding S: row 0 left-to-right, row 1
+ * right-to-left, and so on. xPct is the stone center.
+ */
+export function layoutTrailStones(stones: TrailStone[], perRow: number): TrailStone[] {
+  return stones.map((stone, i) => {
+    const row = Math.floor(i / perRow);
+    const colInRow = i % perRow;
+    const col = row % 2 === 0 ? colInRow : perRow - 1 - colInRow;
+    const xPct = perRow === 1 ? 50 : 7 + (col / (perRow - 1)) * 86;
+    return { ...stone, row, xPct };
+  });
+}
+
+/** Home zoom: a window of stones around today. */
+export function zoomTrailStones(stones: TrailStone[], count = 12): TrailStone[] {
+  if (stones.length <= count) return stones;
+  const todayIdx = Math.max(0, stones.findIndex((s) => s.state === 'today'));
+  const start = Math.min(
+    Math.max(0, todayIdx - 2),
+    stones.length - count,
+  );
+  return stones.slice(start, start + count);
+}

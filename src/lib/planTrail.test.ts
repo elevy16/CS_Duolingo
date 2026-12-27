@@ -81,3 +81,40 @@ describe('plan trail scaling (screenshot regression)', () => {
     expect(trail.milestones.map((m) => m.label)).toEqual(['Today', 'Finish by', 'MFT']);
   });
 });
+
+import { buildTrailStones, layoutTrailStones, zoomTrailStones } from './planTrail';
+
+describe('snake stepping stones', () => {
+  it('one stone per day, past/today/future, gap stones broken', () => {
+    const trail = buildPlanTrail({
+      ...base, phases: [], plannedChunks: 85, remainingChunks: 465,
+      interviewDate: '2027-01-04', projectionFinish: '2027-04-01',
+    });
+    const stones = buildTrailStones(trail, '2026-12-28');
+    expect(stones[0].date).toBe('2026-12-26');
+    expect(stones[stones.length - 1].date).toBe('2027-01-14');
+    expect(stones.find((s) => s.date === '2026-12-26')?.state).toBe('past');
+    expect(stones.find((s) => s.date === '2026-12-28')?.state).toBe('today');
+    expect(stones.find((s) => s.date === '2027-01-04')?.milestone).toBe('interview');
+    expect(stones.filter((s) => s.kind === 'gap').length).toBeGreaterThan(0);
+    expect(stones.find((s) => s.date === '2027-01-14')?.kind).toBe('gap');
+  });
+
+  it('layout winds in an S, alternating direction per row', () => {
+    const trail = buildPlanTrail(base);
+    const laid = layoutTrailStones(buildTrailStones(trail, base.today), 7);
+    expect(laid[0].xPct).toBeLessThan(laid[6].xPct);
+    expect(laid[7].row).toBe(1);
+    expect(laid[7].xPct).toBeGreaterThan(laid[13].xPct);
+    expect(laid[14].row).toBe(2);
+    expect(laid[14].xPct).toBeLessThan(laid[15].xPct);
+  });
+
+  it('home zoom keeps today in a small window', () => {
+    const trail = buildPlanTrail(base);
+    const stones = buildTrailStones(trail, '2027-01-04');
+    const zoom = zoomTrailStones(stones, 12);
+    expect(zoom).toHaveLength(12);
+    expect(zoom.some((s) => s.state === 'today')).toBe(true);
+  });
+});
