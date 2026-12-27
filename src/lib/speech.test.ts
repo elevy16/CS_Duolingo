@@ -68,6 +68,47 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
     );
   });
 
+  it('fixes "O of N" heard as all of N and "O of one" heard as out of one', () => {
+    expect(correctCsTranscript('lookup is all of N')).toBe('lookup is O(n)');
+    expect(correctCsTranscript('search is out of N')).toBe('search is O(n)');
+    expect(correctCsTranscript('it grows all of N')).toBe('it grows O(n)');
+    expect(correctCsTranscript("that's all of N")).toBe("that's O(n)");
+    expect(correctCsTranscript('all of N')).toBe('O(n)');
+    expect(correctCsTranscript('it runs in all of N time')).toBe(
+      'it runs in O(n) time',
+    );
+    expect(correctCsTranscript('sorting is all of N log N')).toBe(
+      'sorting is O(n log n)',
+    );
+    expect(correctCsTranscript('nested loops are out of N squared')).toBe(
+      'nested loops are O(n^2)',
+    );
+    expect(correctCsTranscript('binary search is out of login')).toBe(
+      'binary search is O(log n)',
+    );
+    expect(correctCsTranscript('sorting is big all of N')).toBe(
+      'sorting is Big O(n)',
+    );
+    expect(correctCsTranscript('hash map lookup is out of one')).toBe(
+      'hash map lookup is O(1)',
+    );
+    expect(correctCsTranscript('lookup is all of one')).toBe('lookup is O(1)');
+    expect(correctCsTranscript('it stays out of one')).toBe('it stays O(1)');
+    expect(correctCsTranscript("that's out of one")).toBe("that's O(1)");
+    expect(correctCsTranscript('out of one')).toBe('O(1)');
+    expect(correctCsTranscript('Out of one is constant time')).toBe(
+      'O(1) is constant time',
+    );
+    expect(correctCsTranscript('it runs in out of one time')).toBe(
+      'it runs in O(1) time',
+    );
+    expect(correctCsTranscript('lookup is big out of one')).toBe(
+      'lookup is Big O(1)',
+    );
+    expect(correctCsTranscript('lookup is O of N')).toBe('lookup is O(n)');
+    expect(correctCsTranscript('lookup is oh of N')).toBe('lookup is O(n)');
+  });
+
   it('fixes squashed and split data-structure names, keeping plurals', () => {
     expect(correctCsTranscript('a hashmap stores a value')).toBe(
       'a hash map stores a value',
@@ -165,6 +206,17 @@ describe('correctCsTranscript: CS vocabulary garbles', () => {
       'the login page asks for a password',
       'log in to your account first',
       'we are all one team here',
+      'all of them are here already',
+      'all of the elements were checked',
+      'it visits all of n elements one by one',
+      'choose one out of n elements at random',
+      'made out of one piece of wood',
+      'one out of one hundred people passed',
+      'all of one hundred students passed',
+      'it is out of one of the boxes',
+      'we ran out of one time slot',
+      'the items are out of order',
+      'all of one team wore the same color',
     ];
     for (const sentence of ordinary) {
       expect(correctCsTranscript(sentence)).toBe(sentence);
