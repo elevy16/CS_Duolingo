@@ -1135,7 +1135,7 @@ export default function App() {
   if (view.name === 'glossary') {
     return (
       <>
-        <Glossary progress={progress} flags={flagHandlers} onExit={() => setView({ name: 'home' })} />
+        <Glossary progress={progress} onExit={() => setView({ name: 'home' })} />
         {browseChrome('more')}
       </>
     );

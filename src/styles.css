@@ -685,7 +685,18 @@ body { background: #dbe4f0; }
   text-align: left; padding: 12px 14px; border: 2px solid var(--border);
   border-radius: 14px; background: var(--surface); color: var(--ink);
 }
-.glossary-entry .lesson-text, .trap-entry .lesson-text { margin: 6px 0; }
+.glossary-entry { padding: 0; overflow: hidden; }
+.glossary-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 48px; padding: 10px 14px; box-sizing: border-box;
+  border: none; background: none; color: var(--ink); font: inherit;
+  text-align: left; cursor: pointer; line-height: 1.35;
+}
+.glossary-row:focus-visible { outline: 3px solid var(--accent, #12805c); outline-offset: -3px; }
+.glossary-chevron { flex: none; color: var(--muted); font-size: 15px; }
+.glossary-entry .lesson-text { margin: 0 14px 10px; }
+.glossary-entry .study-tools { margin: 0 14px 12px; }
+.trap-entry .lesson-text { margin: 6px 0; }
 .traps-section { margin: 14px 0; }
 
 /* --- Hamburger menu + MFT Curriculum progress map --- */

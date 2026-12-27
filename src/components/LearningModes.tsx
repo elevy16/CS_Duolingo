@@ -814,18 +814,19 @@ export function FakeStudent({
 export function Glossary({
   progress,
   onExit,
-  flags,
 }: {
   progress: Progress;
   onExit: () => void;
-  flags?: FlagHandlers;
 }) {
   const [query, setQuery] = useState('');
+  // One expanded term at a time: compact rows, and a single ask box
+  // only inside the open term. No per-term flag, that was overkill here.
+  const [expanded, setExpanded] = useState<string | null>(null);
   const all = useMemo(() => glossaryEntries(progress, topics, units), [progress]);
   const entries = searchGlossary(all, query);
   const groups = new Map<string, typeof entries>();
   for (const entry of entries) {
-    const key = `Level ${entry.level}: ${entry.levelTitle} · ${entry.topicTitle}`;
+    const key = `Stage ${entry.level}: ${entry.levelTitle} · ${entry.topicTitle}`;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
 
@@ -856,36 +857,37 @@ export function Glossary({
         <section key={group}>
           <h3>{group}</h3>
           <div className="chunk-list">
-            {groupEntries.map((entry) => (
-              <div key={`${entry.topicId}-${entry.term}`} className="glossary-entry">
-                <strong>{entry.term}</strong>
-                <p className="lesson-text">{entry.definition}</p>
-                <StudyTools
-                  topicTitle={entry.topicTitle}
-                  chunkTitle="Glossary"
-                  prompt={`What does "${entry.term}" mean?`}
-                  context={`Term: ${entry.term}. Definition: ${entry.definition}`}
-                  placeholder="Ask about this term…"
-                  flag={
-                    flags
-                      ? {
-                          flagged: flags.isCardFlagged(entry.topicId, entry.term),
-                          flaggedLabel: 'Still learning · review tomorrow',
-                          onToggle: () => {
-                            const topic = topicById.get(entry.topicId);
-                            if (topic) {
-                              flags.onToggleCard(topic, {
-                                front: entry.term,
-                                back: entry.definition,
-                              });
-                            }
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              </div>
-            ))}
+            {groupEntries.map((entry) => {
+              const key = `${entry.topicId}-${entry.term}`;
+              const open = expanded === key;
+              return (
+                <div key={key} className="glossary-entry">
+                  <button
+                    type="button"
+                    className="glossary-row"
+                    aria-expanded={open}
+                    onClick={() => setExpanded(open ? null : key)}
+                  >
+                    <strong>{entry.term}</strong>
+                    <span className="glossary-chevron" aria-hidden="true">
+                      {open ? '▾' : '▸'}
+                    </span>
+                  </button>
+                  {open && (
+                    <>
+                      <p className="lesson-text">{entry.definition}</p>
+                      <StudyTools
+                        topicTitle={entry.topicTitle}
+                        chunkTitle="Glossary"
+                        prompt={`What does "${entry.term}" mean?`}
+                        context={`Term: ${entry.term}. Definition: ${entry.definition}`}
+                        placeholder="Ask about this term…"
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       ))}

@@ -50,13 +50,31 @@ describe('ask and flag everywhere', () => {
     expect(app).toContain('Still learning');
   });
 
-  it('mock feedback, boss, fake student, and glossary carry the tools', () => {
+  it('mock feedback, boss, and fake student carry the tools', () => {
     const modes = source('LearningModes.tsx');
     expect(modes).toContain('placeholder="Ask about this problem…"');
-    expect(modes).toContain('placeholder="Ask about this term…"');
     expect(modes).toContain("source: 'mock'");
     expect(modes).toContain("source: 'boss'");
     expect(modes).toContain("'fake-student'");
-    expect(modes).toContain('isCardFlagged');
+    expect(modes).toContain('isFlagged');
+  });
+
+  it('glossary is compact rows, one expanded ask, no per-term flag', () => {
+    const modes = source('LearningModes.tsx');
+    const glossary = modes.slice(
+      modes.indexOf('export function Glossary'),
+      modes.indexOf('Your traps'),
+    );
+    // Stage naming, matching the rest of the app.
+    expect(glossary).toContain('Stage ${entry.level}');
+    expect(glossary).not.toContain('Level ${entry.level}');
+    // Tap to expand, one open term at a time, so only one ask box shows.
+    expect(glossary).toContain('aria-expanded={open}');
+    expect(glossary).toContain('setExpanded(open ? null : key)');
+    expect(glossary.match(/Ask about this term/g)).toHaveLength(1);
+    // No come-back flag on glossary terms.
+    expect(glossary).not.toContain('isCardFlagged');
+    expect(glossary).not.toContain('onToggleCard');
+    expect(glossary).not.toContain('flag=');
   });
 });
