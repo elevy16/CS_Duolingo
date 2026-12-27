@@ -25,7 +25,7 @@ describe('curriculum data', () => {
 describe('home screen', () => {
   it('renders the quest, the path, and every level', () => {
     const html = renderToString(<App />);
-    expect(html).toContain('CS Duolingo');
+    expect(html).not.toContain('<h1>CS Duolingo</h1>');
     expect(html).toContain('Today&#x27;s quest');
     expect(html).toContain('Hash Maps &amp; Sets');
     for (const stage of PATH_STAGES.mft) expect(html).toContain(stage.title);

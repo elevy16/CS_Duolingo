@@ -1428,7 +1428,6 @@ export default function App() {
       </div>
 
       <header className="app-header">
-        <h1>CS Duolingo</h1>
         <div className="header-controls">
           <div className="path-toggle" role="tablist" aria-label="Learning path">
             {(

@@ -1857,8 +1857,9 @@ body { background: #dbe4f0; }
    bar; review is a segmented ring beside it that lights as due work
    clears and glows when done. Top shrinks so the path is on screen. */
 .home-page .app-header { margin-bottom: 2px; }
-.home-page .app-header h1 { font-size: 24px; margin: 6px 0; }
-.home-page .path-toggle { padding: 3px; }
+.home-page .app-header .header-controls { flex: 1 1 100%; margin-left: 0; }
+.home-page .path-toggle { padding: 3px; width: 100%; }
+.home-page .path-toggle .path-tab { flex: 1; }
 .home-page .path-tab { padding: 7px 14px; font-size: 14px; }
 .home-quest-header { padding: 2px 0 10px; gap: 4px; }
 .home-quest-header .dashboard-top {
