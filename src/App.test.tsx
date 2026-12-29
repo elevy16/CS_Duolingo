@@ -155,9 +155,9 @@ describe('topic tags and two paths', () => {
     expect(html).toContain('Interview Path');
     expect(html).toContain('MFT Path');
     expect(html).not.toContain('>All<');
-    // Audience notation chips are visible on path nodes.
-    expect(html).toContain('MFT only');
-    expect(html).toContain('>Both<');
+    // The path stays quiet: audience is shown on the topic page instead.
+    expect(html).not.toContain('MFT only');
+    expect(html).not.toContain('>Both<');
     expect(audienceLabel('interview')).toBe('Interview only');
     expect(audienceLabel('mft')).toBe('MFT only');
     expect(audienceLabel('both')).toBe('Both');
@@ -356,7 +356,8 @@ describe('round 3: banners, deck entry, continue button', () => {
     expect(html).toContain('>Review<');
     expect(html).not.toContain('>Mixed<');
     expect(html).not.toContain('>Mock<');
-    expect(html).toContain('journey-strip');
+    // The countdown strip waits until there is a date to count to.
+    expect(html).not.toContain('journey-strip');
     expect(html).toContain('bottom-nav');
     // Quest is Learn only; no Review bar inside it.
     expect(html).toContain('>Learn<');
@@ -393,7 +394,7 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
     expect(styles).toContain('background: #dbe4f0');
   });
 
-  it('interview-only topics have full chunks and are labeled on the path', () => {
+  it('interview-only topics have full chunks', () => {
     for (const id of ['two-pointers-sliding-window', 'dynamic-programming', 'binary-search-patterns', 'prefix-sums', 'intervals', 'heap-top-k', 'graph-traversal-patterns', 'bit-basics', 'logic-estimation', 'system-design-basics', 'ets-test-craft']) {
       const topic = topics.find((t) => t.id === id)!;
       expect(topic.unit).toBeTruthy();
@@ -406,7 +407,6 @@ describe('round 4: palette, interview-only topics, transfer, freezes', () => {
       expect(topic.cards.length).toBeGreaterThanOrEqual(5);
     }
     const html = renderToString(<App />).replace(/<!-- -->/g, '');
-    expect(html).toContain('MFT only');
     expect(html).not.toContain('Cover the whole ETS test');
     expect(html).not.toContain('Learn the topics interviews actually ask');
     expect(html).not.toContain('Chips mark every topic');
@@ -440,7 +440,8 @@ describe('desktop layout fixes', () => {
     expect(html).toContain('>Review<');
     expect(html).not.toContain('>Mixed<');
     expect(html).not.toContain('>Mock<');
-    expect(html).toContain('journey-strip');
+    // The countdown strip waits until there is a date to count to.
+    expect(html).not.toContain('journey-strip');
     // No confidence ranking anywhere on the home screen.
     expect(html.toLowerCase()).not.toContain('confident');
     // Long labels that overflowed narrow phone columns are gone.
@@ -501,16 +502,10 @@ describe('audit dec26: path, nav, grouping, copy', () => {
     import.meta.glob('./App.tsx', { query: '?raw', import: 'default', eager: true }),
   )[0] as string;
 
-  it('home path connector is a measured S-curve, not a straight line', () => {
+  it('home path is nodes only, with no connector lines', () => {
     expect(styles).not.toContain('.path::before');
-    expect(appSource).toContain('PathTrail');
-    expect(appSource).toContain('data-trail-anchor');
-    expect(appSource).toContain('path-connector');
-    // Same dotted language as the plan saga, green only behind done nodes.
-    expect(styles).toMatch(/\.path-link \{[^}]*stroke-dasharray: 0\.1 11;/);
-    expect(styles).toContain('.path-link.done');
-    // Anchors on topic discs, connection badges, and checkpoint badges.
-    expect(appSource.match(/data-trail-anchor/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(appSource).not.toContain('path-connector');
+    expect(appSource).toContain('className="path"');
   });
 
   it('jump arrow, update banner, sheet, and nav stack without overlap', () => {

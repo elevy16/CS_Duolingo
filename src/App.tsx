@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { topics, topicById } from './data/curriculum';
 import { audienceLabel, mftCurriculum, PATH_STAGES, topicTags, topicsForPath, type PathMode, type PathStage } from './data/tags';
 import type { Card, Chunk, ChunkKind, FlaggedQuestion, PlanFocus, PlanPhase, Progress, Topic } from './lib/types';
@@ -65,6 +65,7 @@ import { buildPlanTrail, buildSagaLayout, trailLinkPath } from './lib/planTrail'
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { connectionsAfterTopic, nextStep } from './lib/nextStep';
 import { personalizePlan } from './lib/tutor';
+import { Icon, type IconName } from './components/Icon';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
 import type { DeckResult } from './lib/progress';
@@ -128,6 +129,27 @@ const CHUNK_KIND_LABELS: Record<ChunkKind, string> = {
   interview: 'Interview',
 };
 
+const CHUNK_KIND_ICONS: Record<ChunkKind, IconName> = {
+  learn: 'book',
+  matching: 'match',
+  flashcards: 'cards',
+  spot: 'search',
+  practice: 'check',
+  teachback: 'mic',
+  interview: 'chat',
+};
+
+/** A path node wears its ETS category, so the trail is scannable. */
+const CATEGORY_ICONS: Record<string, IconName> = {
+  'Discrete Structures': 'sigma',
+  Programming: 'code',
+  'Algorithms & Complexity': 'branch',
+  Systems: 'chip',
+  'Software Engineering': 'blocks',
+  'Information Management': 'database',
+  Other: 'globe',
+};
+
 /**
  * The stage a topic sits in: the current path first, then the other
  * path (a topic opened from a reference page may not be on the path
@@ -144,73 +166,6 @@ function findStage(
   return null;
 }
 
-/**
- * One stage of the home path, with a proper S-curve connector: an SVG
- * dotted curve through the measured centers of the topic discs and the
- * connection/checkpoint badges, using the same Bézier smoothing as the
- * plan saga map. Anchors opt in with data-trail-anchor; a segment
- * turns green only when the node it leaves is actually done.
- */
-function PathTrail({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [trail, setTrail] = useState<{
-    width: number;
-    height: number;
-    points: { xPct: number; y: number; done: boolean }[];
-  } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const box = el.getBoundingClientRect();
-      const points = [...el.querySelectorAll('[data-trail-anchor]')].map((anchor) => {
-        const rect = anchor.getBoundingClientRect();
-        return {
-          xPct: rect.left - box.left + rect.width / 2,
-          y: rect.top - box.top + rect.height / 2,
-          done: anchor.getAttribute('data-trail-done') === 'true',
-        };
-      });
-      const next = { width: box.width, height: box.height, points };
-      setTrail((prev) =>
-        prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
-      );
-    };
-    measure();
-    const observer =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(el);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-  return (
-    <div className="path" ref={ref}>
-      {trail && trail.points.length > 1 && (
-        <svg
-          className="path-connector"
-          viewBox={`0 0 ${trail.width} ${trail.height}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          {trail.points.slice(1).map((point, i) => (
-            <path
-              key={i}
-              d={trailLinkPath(trail.points, i)}
-              fill="none"
-              className={`path-link${trail.points[i].done ? ' done' : ''}`}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-        </svg>
-      )}
-      {children}
-    </div>
-  );
-}
-
 function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Progress; color: string }) {
   // Segments use butt caps and a wide gap so each chunk is visibly separate
   // and countable (e.g. Hash Maps' 11 chunks), not one smooth ring.
@@ -218,11 +173,11 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
   // Decay: done segments fade as review comes due; review re-lights.
   const { glow } = glowForTopic(progress.topics[topic.id]);
   const n = topic.chunks.length;
-  const r = 34;
+  const r = 37;
   const circumference = 2 * Math.PI * r;
   const segment = circumference / n;
   return (
-    <svg viewBox="0 0 84 84" className="ring" aria-hidden="true">
+    <svg viewBox="0 0 84 84" className={`ring${chunksDoneCount(progress, topic) === 0 ? ' untouched' : ''}${chunksDoneCount(progress, topic) === n ? ' finished' : ''}`} aria-hidden="true">
       {topic.chunks.map((chunk, i) => (
         <circle
           key={chunk.id}
@@ -239,10 +194,10 @@ function SegmentedRing({ topic, progress, color }: { topic: Topic; progress: Pro
           strokeLinecap="butt"
         />
       ))}
-      <circle cx="42" cy="42" r="26" fill={color} />
-      <text x="42" y="48" textAnchor="middle" fill="#fff" fontSize="15" fontWeight="700">
-        {chunksDoneCount(progress, topic)}/{n}
-      </text>
+      <circle cx="42" cy="46" r="30" className="disc-face" fill={color} />
+      <circle cx="42" cy="46" r="30" className="disc-shade" />
+      <circle cx="42" cy="40" r="30" className="disc-face" fill={color} />
+      <Icon name={CATEGORY_ICONS[topicTags[topic.id]?.ets ?? 'Other']} size={28} x={28} y={26} />
     </svg>
   );
 }
@@ -395,7 +350,9 @@ export default function App() {
       setImportError(err instanceof Error ? err.message : 'That file could not be read.');
     }
   };
-  useEffect(() => window.scrollTo({ top: 0 }), [view]);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view]);
 
   const reviews = useMemo(() => dueReviews(progress, topics), [progress]);
   const pathTopics = useMemo(() => topicsForPath(topics, pathMode), [pathMode]);
@@ -597,7 +554,7 @@ export default function App() {
       dueStillLearning.length + dueFlagged.length + dueCodingReviews(progress).length;
     const openErrors = progress.errors.filter((e) => !e.resolved).length;
     const tile = (t: {
-      icon: string;
+      icon: IconName;
       label: string;
       sub: string;
       badge?: number;
@@ -605,7 +562,7 @@ export default function App() {
       onClick: () => void;
     }) => (
       <button key={t.label} className="nav-tile" disabled={t.disabled} onClick={t.onClick}>
-        <span className="nav-tile-icon" aria-hidden="true">{t.icon}</span>
+        <span className="nav-tile-icon" aria-hidden="true"><Icon name={t.icon} size={24} /></span>
         <span>{t.label}</span>
         <span className="nav-tile-sub">{t.sub}</span>
         {t.badge !== undefined && t.badge > 0 && <span className="nav-badge">{t.badge}</span>}
@@ -672,14 +629,14 @@ export default function App() {
                   <h3 className="nav-group-heading">Due now</h3>
                   <div className="nav-grid">
                     {tile({
-                      icon: '🃏', label: 'Deck',
+                      icon: 'cards', label: 'Deck',
                       sub: dueStillLearning.length > 0 ? `${dueStillLearning.length} due` : 'Flashcards',
                       badge: dueStillLearning.length,
                       disabled: banked === 0 && stillLearningCount === 0,
                       onClick: () => goFromMenu({ name: 'deck' }),
                     })}
                     {tile({
-                      icon: '🔖', label: 'Flagged',
+                      icon: 'bookmark', label: 'Flagged',
                       sub: dueFlagged.length > 0
                         ? `${dueFlagged.length} due`
                         : flaggedCount > 0 ? 'Back tomorrow' : 'None flagged',
@@ -688,7 +645,7 @@ export default function App() {
                       onClick: () => goFromMenu({ name: 'flagged' }),
                     })}
                     {tile({
-                      icon: '↩️', label: 'Retest',
+                      icon: 'redo', label: 'Retest',
                       sub: openErrors > 0 ? `${openErrors} open` : 'No open errors',
                       badge: openErrors,
                       disabled: openErrors === 0,
@@ -698,11 +655,11 @@ export default function App() {
                   <h3 className="nav-group-heading">Perform</h3>
                   <div className="nav-grid">
                     {tile({
-                      icon: '🎙', label: 'Mock', sub: 'Say it out loud',
+                      icon: 'mic', label: 'Mock', sub: 'Say it out loud',
                       onClick: () => goFromMenu({ name: 'mock' }),
                     })}
                     {tile({
-                      icon: '⌨️', label: 'Coding',
+                      icon: 'keyboard', label: 'Coding',
                       sub: dueCodingReviews(progress).length > 0
                         ? `${dueCodingReviews(progress).length} due`
                         : 'Patterns',
@@ -710,20 +667,20 @@ export default function App() {
                       onClick: () => goFromMenu({ name: 'coding' }),
                     })}
                     {tile({
-                      icon: '🧑‍🏫', label: 'Teach', sub: 'Explain a topic',
+                      icon: 'teach', label: 'Teach', sub: 'Explain a topic',
                       onClick: () => goFromMenu({ name: 'fake-student' }),
                     })}
                   </div>
                   <h3 className="nav-group-heading">Test yourself</h3>
                   <div className="nav-grid">
                     {tile({
-                      icon: '🔀', label: 'Mixed',
+                      icon: 'shuffle', label: 'Mixed',
                       sub: mixed ? '5 topics' : 'Bank a topic first',
                       disabled: !mixed,
                       onClick: () => goFromMenu({ name: 'mixed' }),
                     })}
                     {tile({
-                      icon: '👑', label: 'Boss',
+                      icon: 'crown', label: 'Boss',
                       sub: bossLocked
                         ? `${learnedTopics(progress, topics).length}/4 banked`
                         : 'Learned topics only',
@@ -731,7 +688,7 @@ export default function App() {
                       onClick: () => goFromMenu({ name: 'boss' }),
                     })}
                     {tile({
-                      icon: '📝', label: 'Simulation', sub: '66 questions · 2 hours',
+                      icon: 'exam', label: 'Simulation', sub: '66 questions · 2 hours',
                       onClick: () => goFromMenu({ name: 'simulation' }),
                     })}
                   </div>
@@ -741,19 +698,19 @@ export default function App() {
                   <h3 className="nav-group-heading">Reference</h3>
                   <div className="nav-grid">
                     {tile({
-                      icon: '🗺', label: 'MFT map', sub: 'Coverage by category',
+                      icon: 'map', label: 'MFT map', sub: 'Coverage by category',
                       onClick: () => goFromMenu({ name: 'mft-curriculum' }),
                     })}
                     {tile({
-                      icon: '⏱', label: '2-minute', sub: 'Every topic, short',
+                      icon: 'timer', label: '2-minute', sub: 'Every topic, short',
                       onClick: () => goFromMenu({ name: 'two-minute' }),
                     })}
                     {tile({
-                      icon: '📖', label: 'Glossary', sub: 'Key terms',
+                      icon: 'book', label: 'Glossary', sub: 'Key terms',
                       onClick: () => goFromMenu({ name: 'glossary' }),
                     })}
                     {tile({
-                      icon: '🪤', label: 'Traps', sub: 'Error patterns',
+                      icon: 'alert', label: 'Traps', sub: 'Error patterns',
                       onClick: () => goFromMenu({ name: 'traps' }),
                     })}
                   </div>
@@ -763,14 +720,14 @@ export default function App() {
                       className="nav-row"
                       onClick={() => { setNavSheet(null); exportProgressFile(); }}
                     >
-                      <span className="nav-row-icon" aria-hidden="true">⬇️</span>
+                      <span className="nav-row-icon" aria-hidden="true"><Icon name="down" /></span>
                       <span className="nav-row-copy">
                         <span>Export</span>
                         <span className="nav-tile-sub">Save a progress file</span>
                       </span>
                     </button>
                     <button className="nav-row" onClick={() => importInputRef.current?.click()}>
-                      <span className="nav-row-icon" aria-hidden="true">⬆️</span>
+                      <span className="nav-row-icon" aria-hidden="true"><Icon name="up" /></span>
                       <span className="nav-row-copy">
                         <span>Import</span>
                         <span className="nav-tile-sub">Replace from a file</span>
@@ -783,14 +740,14 @@ export default function App() {
                       className="nav-row"
                       onClick={() => { setNavSheet(null); requestUpdateCheck(); }}
                     >
-                      <span className="nav-row-icon" aria-hidden="true">🔄</span>
+                      <span className="nav-row-icon" aria-hidden="true"><Icon name="redo" /></span>
                       <span className="nav-row-copy">
                         <span>Updates</span>
                         <span className="nav-tile-sub">Check for a new version</span>
                       </span>
                     </button>
                     <p className="nav-row nav-row-static">
-                      <span className="nav-row-icon" aria-hidden="true">ℹ️</span>
+                      <span className="nav-row-icon" aria-hidden="true"><Icon name="info" /></span>
                       <span className="nav-row-copy">
                         <span>Version</span>
                         <span className="nav-tile-sub">{formatBuildStamp(__BUILD_ID__)}</span>
@@ -816,7 +773,7 @@ export default function App() {
               }
             }}
           >
-            <span className="bottom-nav-icon" aria-hidden="true">🛤</span>
+            <span className="bottom-nav-icon" aria-hidden="true"><Icon name="path" size={24} /></span>
             <span>Path</span>
           </button>
           <button
@@ -831,7 +788,7 @@ export default function App() {
               }
             }}
           >
-            <span className="bottom-nav-icon" aria-hidden="true">🗓</span>
+            <span className="bottom-nav-icon" aria-hidden="true"><Icon name="calendar" size={24} /></span>
             <span>Plan</span>
           </button>
           <button
@@ -839,7 +796,7 @@ export default function App() {
             aria-expanded={navSheet === 'practice'}
             onClick={() => setNavSheet(navSheet === 'practice' ? null : 'practice')}
           >
-            <span className="bottom-nav-icon" aria-hidden="true">🎯</span>
+            <span className="bottom-nav-icon" aria-hidden="true"><Icon name="target" size={24} /></span>
             <span>Practice</span>
             {dueCount > 0 && <span className="nav-badge">{dueCount}</span>}
           </button>
@@ -848,7 +805,7 @@ export default function App() {
             aria-expanded={navSheet === 'more'}
             onClick={() => setNavSheet(navSheet === 'more' ? null : 'more')}
           >
-            <span className="bottom-nav-icon" aria-hidden="true">•••</span>
+            <span className="bottom-nav-icon" aria-hidden="true"><Icon name="more" size={24} /></span>
             <span>More</span>
           </button>
         </nav>
@@ -1010,27 +967,26 @@ export default function App() {
         <Confetti burst={confettiBurst} />
         {questPopup}
         <button className="link-button" onClick={() => setView({ name: 'home' })}>← Path</button>
-        {stageInfo && (
-          <div className="topic-stage-banner" style={{ background: stageInfo.stage.color }}>
-            <span>
-              {stageInfo.mode === 'mft' ? 'MFT Path' : 'Interview Path'} · Stage{' '}
-              {stageInfo.index + 1}
-            </span>
-            <strong>{stageInfo.stage.title}</strong>
-          </div>
-        )}
-        <h2 className="topic-title">{topic.title}</h2>
-        <p className="tag-row">
-          <span className="tag-chip">{topicTags[topic.id]?.ets}</span>
-          <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'}`}>
-            {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+        <header className="topic-hero topic-stage-banner">
+          {stageInfo && (
+            <p className="topic-hero-kicker">
+              {stageInfo.mode === 'mft' ? 'MFT Path' : 'Interview Path'} · Stage {stageInfo.index + 1}
+            </p>
+          )}
+          <h2 className="topic-title">{topic.title}</h2>
+          <p className="topic-hero-meta">
+            {topicTags[topic.id]?.ets} · {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
+          </p>
+          <span className="unit-bar" aria-hidden="true">
+            <span style={{ width: `${(topic.chunks.filter((c) => done[c.id]).length / topic.chunks.length) * 100}%` }} />
           </span>
-        </p>
+        </header>
         {celebration && <p className="banner celebration">{celebration}</p>}
         <p className="topic-why">{shortWhy(topic.id, topic.why)}</p>
         {(() => { const nxt = topic.chunks.find((c) => !done[c.id]); return nxt ? (
           <button className="primary topic-next" onClick={() => setView({ name: 'chunk', topicId: topic.id, chunkId: nxt.id })}>
-            Next chunk: {nxt.title}
+            <span className="next-kicker">Next chunk:</span>
+            <span>{nxt.title}</span>
           </button>) : (
           <p className="banner celebration">Every chunk done. Reread any of them below, or let reviews bring them back.</p>
         ); })()}
@@ -1064,8 +1020,10 @@ export default function App() {
                 setView({ name: 'chunk', topicId: topic.id, chunkId: chunk.id });
               }}
             >
-              <span className="chunk-check">{done[chunk.id] ? '✓' : '○'}</span>
-              <span>{chunk.title}</span>
+              <span className="chunk-check">
+                <Icon name={done[chunk.id] ? 'check' : CHUNK_KIND_ICONS[chunk.kind]} size={20} />
+              </span>
+              <span className="chunk-title">{chunk.title}</span>
               {chunk.id === justFinishedChunkId && (
                 <span className="xp-pop" aria-label="10 XP earned">+10 XP</span>
               )}
@@ -1317,12 +1275,10 @@ export default function App() {
     >
       <span
         className="topic-node-disc"
-        data-trail-anchor=""
-        data-trail-done={progress.topics[topic.id]?.bankedOn ? 'true' : 'false'}
       >
         {next?.kind === 'topic' && next.topicId === topic.id && (
-          <span className="topic-pin" aria-hidden="true">
-            <LandmarkIcon kind="pin" />
+          <span className="start-bubble" aria-hidden="true">
+            {chunksDoneCount(progress, topic) > 0 ? 'Continue' : 'Start'}
           </span>
         )}
         <SegmentedRing topic={topic} progress={progress} color={color} />
@@ -1330,14 +1286,13 @@ export default function App() {
           <span className="topic-check" aria-hidden="true">✓</span>
         )}
       </span>
-      {/* Label sits beside the disc, toward the center of the trail,
-          so the dotted line never runs through the text. The check
-          badge is the one status indicator; no BANKED word. */}
-      <span className={`topic-meta ${offset > 0 ? 'meta-left' : 'meta-right'}`}>
+      <span className="topic-meta">
         <span className="topic-label">{topic.short}</span>
-        <span className={`tag-chip audience-${topicTags[topic.id]?.audience ?? 'both'} topic-audience`}>
-          {audienceLabel(topicTags[topic.id]?.audience ?? 'both')}
-        </span>
+        {(next?.kind === 'topic' && next.topicId === topic.id) && (
+          <span className="topic-count">
+            {chunksDoneCount(progress, topic)} of {topic.chunks.length}
+          </span>
+        )}
       </span>
     </button>
     );
@@ -1368,7 +1323,7 @@ export default function App() {
         aria-label={passed ? `Checkpoint passed, ${best} best` : unlocked ? 'Checkpoint, up next' : 'Checkpoint, locked'}
         onClick={() => setView({ name: 'checkpoint', mode: pathMode, stageId: stage.id })}
       >
-        <span className="checkpoint-badge trail-disc" data-trail-anchor="" data-trail-done={passed ? 'true' : 'false'}>
+        <span className="checkpoint-badge trail-disc">
           {isNext && (
             <span className="topic-pin" aria-hidden="true"><LandmarkIcon kind="pin" /></span>
           )}
@@ -1399,7 +1354,7 @@ export default function App() {
         aria-label={`Connection: ${connection.title}${doneConnection ? ', done' : isNext ? ', up next' : unlocked ? '' : ', locked'}`}
         onClick={() => { setCelebration(''); setView({ name: 'connection', connectionId: connection.id }); }}
       >
-        <span className="connection-badge trail-disc" aria-hidden="true" data-trail-anchor="" data-trail-done={doneConnection ? 'true' : 'false'}>
+        <span className="connection-badge trail-disc" aria-hidden="true">
           {isNext && (
             <span className="topic-pin" aria-hidden="true"><LandmarkIcon kind="pin" /></span>
           )}
@@ -1421,10 +1376,10 @@ export default function App() {
       <Confetti burst={confettiBurst} />
       {questPopup}
       <div className="top-dash" aria-label="Streak, freezes, hearts, and XP">
-        <span title="Day streak">🔥 {streak(progress)}</span>
-        <span title="Streak freezes held">❄️ {progress.streakFreezes}</span>
-        <span title="Hearts">♥ {hearts}</span>
-        <span title="Experience points">⭐ {progress.xp} XP</span>
+        <span className="stat-streak" title="Day streak"><Icon name="flame" size={20} />{streak(progress)}</span>
+        <span className="stat-freeze" title="Streak freezes held"><Icon name="snow" size={20} />{progress.streakFreezes}</span>
+        <span className="stat-hearts" title="Hearts"><Icon name="heart" size={20} />{hearts}</span>
+        <span className="stat-xp" title="Experience points"><Icon name="bolt" size={20} />{progress.xp} XP</span>
       </div>
 
       <header className="app-header">
@@ -1523,7 +1478,9 @@ export default function App() {
               <span className="review-ring-sub">{reviewSub}</span>
             </button>
           </div>
-          <PlanTrailView progress={progress} compact onOpenPlan={() => setView({ name: 'plan' })} />
+          {(progress.mftDate || progress.interviewDate) && (
+            <PlanTrailView progress={progress} compact onOpenPlan={() => setView({ name: 'plan' })} />
+          )}
         </section>
 
         <div className="path-column">
@@ -1533,10 +1490,17 @@ export default function App() {
               .filter((t): t is Topic => Boolean(t));
             return (
               <section key={stage.id} className="unit">
-                <div className="unit-banner" style={{ background: stage.color }}>
-                  <h3>Stage {stageIndex + 1} · {stage.title}</h3>
+                <div className="unit-banner">
+                  <span className="unit-kicker">Stage {stageIndex + 1}</span>
+                  <h3>{stage.title}</h3>
+                  <span className="unit-count">
+                    {stageTopics.filter((t) => progress.topics[t.id]?.bankedOn).length}/{stageTopics.length}
+                  </span>
+                  <span className="unit-bar" aria-hidden="true">
+                    <span style={{ width: `${(stageTopics.filter((t) => progress.topics[t.id]?.bankedOn).length / stageTopics.length) * 100}%` }} />
+                  </span>
                 </div>
-                <PathTrail>
+                <div className="path">
                   {stageTopics.flatMap((topic, i) => [
                     topicNode(topic, i, stage.color),
                     ...connectionsAfterTopic(topic.id, pathTopicIds, allConnectionChunks)
@@ -1544,7 +1508,7 @@ export default function App() {
                         connectionNode(connection, Math.round((trailOffset(i) + trailOffset(i + 1)) / 2))),
                   ])}
                   {checkpointNode(stage, trailOffset(stageTopics.length))}
-                </PathTrail>
+                </div>
               </section>
             );
           })}
