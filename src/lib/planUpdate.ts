@@ -33,6 +33,7 @@ export function planUpdate(progress: Progress, topics: Topic[], today: string): 
     : `Yesterday was ${chunks(-difference)} short of plan`;
 
   const parts: string[] = [];
+  let behind = difference < 0;
   if (plan.personalized) {
     const { bankBeforeToday: bank } = planBank({
       phases: plan.phases,
@@ -41,12 +42,14 @@ export function planUpdate(progress: Progress, topics: Topic[], today: string): 
       doneDates,
       today,
     });
+    behind = bank < 0;
     parts.push(bank === 0 ? 'You are right on your plan.' : `Overall you are ${chunks(Math.abs(bank))} ${bank > 0 ? 'ahead' : 'behind'}.`);
   }
   const goal = plan.todayTarget.questLearnTarget;
   const written = questChunks(progress, today).chunks;
   parts.push(goal > written ? `Today’s goal goes up to ${goal}.`
     : goal < written ? `Today’s goal drops to ${goal}.`
+    : behind && plan.mftDate ? `Your goal stays at ${goal} because your plan still has spare room.`
     : `Today’s goal: ${goal}.`);
   if (plan.pace) parts.push(`That keeps you on track for ${formatMftDate(plan.pace.finishBy)}.`);
   return { title, detail: parts.join(' ') };
