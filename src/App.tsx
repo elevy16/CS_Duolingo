@@ -66,6 +66,7 @@ import { questCompletionSummary, questJustCompleted, questStatus } from './lib/q
 import { connectionsAfterTopic, nextStep } from './lib/nextStep';
 import { personalizePlan } from './lib/tutor';
 import { Icon, type IconName } from './components/Icon';
+import { SummitClimb } from './components/SummitClimb';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
 import type { DeckResult } from './lib/progress';
@@ -3034,16 +3035,20 @@ function YourPlan({
   return (
     <main className="page plan-page">
       <button className="link-button" onClick={onExit}>← Path</button>
-      <h2>Plan</h2>
+      <h2>Your climb</h2>
       {celebration && <p className="banner celebration">{celebration}</p>}
 
       <section className="plan-card" aria-label="Plan summary">
-        <PlanTrailView progress={progress} />
+        <SummitClimb plan={plan} progress={progress} today={todayISO()} />
         {planFallsShort && !proposal && (
           <button className="primary plan-fix-button" onClick={fixMyPlan}>
             Fix my plan
           </button>
         )}
+        <details className="plan-details">
+          <summary>Day by day</summary>
+          <PlanTrailView progress={progress} />
+        </details>
         <details className="plan-details">
           <summary>How the math works</summary>
         <ul className="plan-summary-lines">
@@ -3084,7 +3089,7 @@ function YourPlan({
         <h3>Dates</h3>
         <div className="plan-date-row">
           <div className="plan-date-copy">
-            <strong>🏆 MFT</strong>
+            <strong className="plan-date-name"><Icon name="crown" size={18} /> MFT</strong>
             <p className="hint">
               {plan.mftDate
                 ? `${formatMftDate(plan.mftDate)}${plan.daysLeft !== null && plan.daysLeft > 0 ? ` · ${plan.daysLeft} days left` : plan.daysLeft === 0 ? ' · today' : ' · date passed'}`
@@ -3118,7 +3123,7 @@ function YourPlan({
         </div>
         <div className="plan-date-row plan-date-row-second">
           <div className="plan-date-copy">
-            <strong>💼 Interview</strong>
+            <strong className="plan-date-name"><Icon name="chat" size={18} /> Interview</strong>
             <p className="hint">
               {progress.interviewDate
                 ? `${formatMftDate(progress.interviewDate)} · ${Math.max(0, diffDaysISO(todayISO(), progress.interviewDate))} days left`

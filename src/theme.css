@@ -229,3 +229,53 @@ h2 { letter-spacing: -0.015em; }
 }
 
 .mic:not(.listening) { background: var(--brand); }
+
+/* ---- Plan page: the summit climb ---- */
+.plan-page .plan-card { border-width: 1.5px; box-shadow: none; }
+.plan-date-name { display: inline-flex; align-items: center; gap: 8px; }
+.summit { --sky: #e9efff; --far: #d3dcf7; --rock: #b9c3ea; --trail: #6f7bb5; --label: #1c2033; }
+@media (prefers-color-scheme: dark) {
+  .summit { --sky: #161a33; --far: #202546; --rock: #2c325a; --trail: #8b92c4; --label: #f1f2f8; }
+}
+.summit-head h3 { margin: 0; font-size: 22px; letter-spacing: -0.015em; }
+.summit-head p { margin: 4px 0 12px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.summit-scene { display: block; width: 100%; background: var(--sky); border-radius: 18px; }
+.summit-scene text { font-size: 12px; font-weight: 800; fill: var(--label); }
+.summit-stars circle { fill: var(--trail); opacity: 0.6; }
+.summit-far { fill: var(--far); }
+.summit-mountain { fill: var(--rock); }
+.summit-snow { fill: #fff; }
+.summit-trail, .summit-climbed { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.summit-trail { stroke: var(--trail); stroke-width: 3.500; stroke-dasharray: 1 9; }
+.summit-climbed { stroke: #22c55e; stroke-width: 6; }
+.summit-camp circle { fill: var(--sky); stroke: var(--brand); stroke-width: 2.500; }
+.summit-scene .summit-camp text { font-size: 11px; }
+.summit-flag { stroke-width: 2.200; stroke-linejoin: round; }
+.summit-goal .summit-flag, .summit-goal circle { fill: #f43f5e; stroke: #f43f5e; }
+.summit-interview .summit-flag, .summit-interview circle { fill: #f5b301; stroke: #f5b301; }
+.summit-you-dot { fill: var(--brand); stroke: #fff; stroke-width: 3.500; }
+.summit-you-halo { fill: var(--brand); opacity: 0.25; animation: summit-halo 1.8s ease-in-out infinite; }
+@keyframes summit-halo { 50% { transform: scale(1.3); opacity: 0.12; } }
+@media (prefers-reduced-motion: reduce) { .summit-you-halo { animation: none; } }
+.summit-note { margin: 10px 2px 0; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.summit-week > p { margin: 16px 0 8px; font-weight: 800; }
+.summit-week ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+.summit-day { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.summit-day span {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--soft); color: var(--muted); font-weight: 800; font-size: 13px;
+}
+.summit-day.done span { background: var(--accent); color: #fff; }
+.summit-day.today span { background: var(--brand); color: #fff; box-shadow: 0 3px 0 var(--brand-shadow); }
+.summit-day small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.summit-camps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+.summit-camps li { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
+.summit-camps li.current { outline: 2px solid var(--brand); }
+.summit-camps li > span {
+  width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid var(--brand); font-weight: 800; font-size: 13px;
+}
+.summit-camps strong { display: block; line-height: 1.35; }
+.summit-camps small { color: var(--muted); }
+/* Labels stay readable where they cross the trail. */
+.summit-scene text { paint-order: stroke; stroke: var(--sky); stroke-width: 4; stroke-linejoin: round; }

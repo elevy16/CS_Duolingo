@@ -1,15 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#1b3a5c"/>
-  <g fill="none" stroke-width="46" stroke-linecap="round">
-    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(-90 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(-50 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(-10 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(30 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(70 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(110 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(150 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#ffffff" stroke-dasharray="82 860" transform="rotate(190 256 256)"/>
-    <circle cx="256" cy="256" r="150" stroke="#bbf7d0" stroke-dasharray="82 860" transform="rotate(230 256 256)"/>
-  </g>
-  <circle cx="256" cy="256" r="66" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#5b4ee6"/>
+  <path d="M256 164 432 400H80z" fill="#ffffff"/>
+  <path d="M256 164 324 255 290 239 258 268 226 238 188 255z" fill="#d9d5fb"/>
+  <path d="M256 168V86" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/>
+  <path d="M265 88h82l-24 29 24 29h-82z" fill="#ffc53d"/>
+  <path d="M142 400C214 376 318 372 296 338S230 306 256 280" fill="none" stroke="#22c55e" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="256" cy="280" r="23" fill="#22c55e" stroke="#ffffff" stroke-width="9"/>
 </svg>
