@@ -13,7 +13,7 @@ describe('curriculum data', () => {
     expect(units).toHaveLength(6);
     expect(topics).toHaveLength(52);
     expect(topics.reduce((n, t) => n + t.chunks.length, 0)).toBe(483);
-    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(433);
+    expect(topics.reduce((n, t) => n + t.questions.length, 0)).toBe(457);
     expect(topics.reduce((n, t) => n + t.cards.length, 0)).toBe(264);
     for (const topic of topics) {
       expect(topic.chunks.length).toBeGreaterThanOrEqual(9);
