@@ -66,6 +66,10 @@ export function questChunks(progress: Progress, today: string): { chunks: number
   return { chunks: phase ? phase.chunksPerDay : (progress.studyChunksPerDay ?? 5), phase };
 }
 
+function count(n: number): string {
+  return `${n} ${n === 1 ? 'chunk' : 'chunks'}`;
+}
+
 function shortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, {
@@ -103,9 +107,8 @@ export function questStatus(
     }
   }
 
-  // Today's target is the planned phase count. Only a heavy day
-  // takes on extra chunks from earlier days, spread over the heavy
-  // days left; extra chunks never lower the target.
+  // Today's target is today's share of what was left this morning
+  // (fitPlanToTest), so it holds still while she works.
   const appliedPhases =
     !progress.planCreatedOn || today >= progress.planCreatedOn ? progress.planPhases : [];
   const bank = planBank({
@@ -231,7 +234,7 @@ export interface QuestCompletionSummary {
   /** Chunks still to cover against the written plan. Internal count. */
   shortfall: number;
   tomorrow: string;
-  /** Tomorrow's planned Learn target; extra chunks never lower it. */
+  /** Tomorrow's Learn target, fitted to what is left. */
   tomorrowTarget: number;
   tomorrowRestDay: boolean;
   /** Heavy days ahead. */
@@ -248,8 +251,8 @@ export interface QuestCompletionSummary {
 }
 
 /**
- * What finishing bought, in counts. Tomorrow's target stays as
- * planned, and extra chunks pull the projected finish earlier.
+ * What finishing bought, in counts. Tomorrow's target is refitted to
+ * what is left, so extra chunks make it smaller.
  */
 export function questCompletionSummary(
   progress: Progress,
@@ -313,14 +316,14 @@ export function questCompletionSummary(
       ? 'Every chunk is done.'
       : tomorrowRestDay
         ? `${status.chunksToday} chunks today. Tomorrow is a rest day.`
-        : `${status.chunksToday} chunks today. Tomorrow: ${tomorrowTarget} chunks.`;
+        : `${status.chunksToday} chunks today. Tomorrow: ${count(tomorrowTarget)}.`;
 
   const planLine =
     remainingChunks === 0
       ? 'Every chunk is done.'
       : tomorrowRestDay
         ? `Tomorrow is a rest day. Finish by ${shortDate(projectedFinish)}.`
-        : `Tomorrow: ${tomorrowTarget} chunks. Finish by ${shortDate(projectedFinish)}.`;
+        : `Tomorrow: ${count(tomorrowTarget)}. Finish by ${shortDate(projectedFinish)}.`;
 
   return {
     chunksToday: status.chunksToday,

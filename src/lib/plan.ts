@@ -136,8 +136,15 @@ export function planAnalytics(
     ),
     today,
   });
+  const doneToday = topics.reduce(
+    (n, t) =>
+      n +
+      Object.values(progress.topics[t.id]?.chunksDone ?? {}).filter((d) => d === today).length,
+    0,
+  );
   const pace = finishPace({
     remainingChunks,
+    remainingAtDayStart: remainingChunks + doneToday,
     phases: personalized ? phases : [],
     defaultChunksPerDay: effort,
     today,
@@ -145,12 +152,6 @@ export function planAnalytics(
     interviewDate: progress.interviewDate ?? null,
     bankBeforeToday: bank.bankBeforeToday,
   });
-  const doneToday = topics.reduce(
-    (n, t) =>
-      n +
-      Object.values(progress.topics[t.id]?.chunksDone ?? {}).filter((d) => d === today).length,
-    0,
-  );
   const todayTarget = {
     chunksPerDay: todayChunks,
     questLearnTarget: questLearnTarget({

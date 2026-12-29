@@ -1,5 +1,5 @@
 import { planAnalytics, formatMftDate } from './plan';
-import { addDaysISO, planBank } from './planPhases';
+import { addDaysISO, planBank, questLearnTarget } from './planPhases';
 import { questChunks } from './quest';
 import type { Progress, Topic } from './types';
 
@@ -16,7 +16,14 @@ export function planUpdate(progress: Progress, topics: Topic[], today: string): 
   if (!doneDates.some((d) => d < today)) return null;
   const plan = planAnalytics(progress, topics, today);
   if (plan.remainingChunks === 0) return null;
-  const planned = questChunks(progress, yesterday).chunks;
+  // Yesterday's goal was fitted to what was left when yesterday began.
+  const planned = questChunks(progress, yesterday).chunks <= 0 ? 0 : questLearnTarget({
+    remainingChunks: plan.remainingChunks + doneDates.filter((d) => d >= yesterday).length,
+    phases: !progress.planCreatedOn || yesterday >= progress.planCreatedOn ? progress.planPhases : [],
+    defaultChunksPerDay: progress.studyChunksPerDay ?? 5,
+    today: yesterday,
+    mftDate: progress.mftDate,
+  }).target;
   const difference = doneDates.filter((d) => d === yesterday).length - planned;
   if (difference === 0) return null;
 
@@ -36,12 +43,11 @@ export function planUpdate(progress: Progress, topics: Topic[], today: string): 
     });
     parts.push(bank === 0 ? 'You are right on your plan.' : `Overall you are ${chunks(Math.abs(bank))} ${bank > 0 ? 'ahead' : 'behind'}.`);
   }
-  if (plan.pace) {
-    parts.push(`Finishing by ${formatMftDate(plan.pace.finishBy)} now takes about ${plan.pace.requiredPerDay} a day.`);
-  }
   const goal = plan.todayTarget.questLearnTarget;
-  parts.push(plan.pace && plan.pace.requiredPerDay > goal
-    ? `Today’s goal is set to ${goal}, below that pace.`
+  const written = questChunks(progress, today).chunks;
+  parts.push(goal > written ? `Today’s goal goes up to ${goal}.`
+    : goal < written ? `Today’s goal drops to ${goal}.`
     : `Today’s goal: ${goal}.`);
+  if (plan.pace) parts.push(`That keeps you on track for ${formatMftDate(plan.pace.finishBy)}.`);
   return { title, detail: parts.join(' ') };
 }

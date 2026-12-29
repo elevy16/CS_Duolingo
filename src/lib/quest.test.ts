@@ -35,7 +35,7 @@ const phases = [
 ];
 
 describe('plan-based quest', () => {
-  it('one main bar: target is the planned count; default 5; Review hidden when nothing due', () => {
+  it('one main bar: target is today\'s share; default 5 with no date; Review hidden when nothing due', () => {
     const p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
     const light = questStatus(p, topics, '2026-12-26');
     expect(light.parts.map((part) => part.label)).toEqual(['Learn']);
@@ -47,19 +47,19 @@ describe('plan-based quest', () => {
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let intense = setMftDate(emptyProgress(), '2027-01-14');
     intense = setPlanPhases(intense, phases, '', '2026-12-25');
-    expect(questStatus(intense, many, '2027-01-01').parts[0].target).toBe(32);
-    expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(5);
+    expect(questStatus(intense, many, '2027-01-01').parts[0].target).toBe(55);
+    expect(questStatus(intense, many, '2026-12-25').parts[0].target).toBe(9);
   });
 
-  it('light target stays planned; pace line is neutral plan math', () => {
+  it('light day stays lighter; pace line is neutral plan math', () => {
     // Many chunks, near test date: pace needs far more than the floor.
     const many = Array.from({ length: 200 }, (_, i) => makeTopic(`t${i}`));
     let p = setMftDate(emptyProgress(), '2027-01-14');
     p = setPlanPhases(p, phases, '', '2026-12-25');
     const light = questStatus(p, many, '2026-12-25');
-    // Whatever the finish-everything math says, the light day still asks 5.
-    expect(light.parts[0].target).toBe(5);
-    expect(light.pace?.todayShare).toBe(5);
+    // The plan falls short, so the light day is scaled from 5 to 9.
+    expect(light.parts[0].target).toBe(9);
+    expect(light.pace?.todayShare).toBe(9);
     expect(light.pace?.plannedToday).toBe(5);
     expect(light.pace?.plannedChunks).toBe(342);
     expect(light.paceState).toBe('plan');
@@ -76,7 +76,7 @@ describe('plan-based quest', () => {
     expect(questStatus(emptyProgress(), topics, '2026-12-25').paceLine).toBeNull();
   });
 
-  it('planned target completes; extra banks slack, tomorrow unchanged', () => {
+  it('planned target completes; extra banks slack, tomorrow adjusts', () => {
     let p = setPlanPhases(emptyProgress(), phases, '', '2026-12-25');
     const before = p;
     expect(questStatus(p, topics, '2026-12-25').complete).toBe(false);
@@ -118,11 +118,11 @@ describe('plan-based quest', () => {
     expect(questStatus(p, topics, '2026-12-26').complete).toBe(true);
     const summary = questCompletionSummary(p, topics, '2026-12-26');
     expect(summary.shortfall).toBe(5);
-    expect(summary.tomorrowTarget).toBe(5); // light tomorrow, no spike
+    expect(summary.tomorrowTarget).toBe(1); // only 7 left, so tomorrow shrinks
     expect(summary.heavyDaysAhead).toBe(14);
     expect(summary.catchUpPerHeavyDay).toBe(1);
-    expect(summary.recalcLine).toBe('5 chunks today. Tomorrow: 5 chunks.');
-    expect(summary.planLine).toContain('Tomorrow: 5 chunks');
+    expect(summary.recalcLine).toBe('5 chunks today. Tomorrow: 1 chunk.');
+    expect(summary.planLine).toContain('Tomorrow: 1 chunk');
     expect(summary.recalcLine).not.toMatch(/behind/i);
     // XP bonus pays once; popup dismissal sticks for the day.
     const rewarded = claimQuestReward(p, true, '2026-12-26');

@@ -1,5 +1,5 @@
 import { formatMftDate, type PlanAnalytics } from '../lib/plan';
-import { diffDaysISO } from '../lib/planPhases';
+import { diffDaysISO, fitPlanToTest } from '../lib/planPhases';
 import { chunksPlannedOn, placeCamps, pointAt, shareBy, TRAIL, weekOf, type Point } from '../lib/summit';
 import type { Progress } from '../lib/types';
 
@@ -23,7 +23,17 @@ export function SummitClimb({ plan, progress, today }: { plan: PlanAnalytics; pr
   for (const topic of Object.values(progress.topics)) {
     for (const date of Object.values(topic.chunksDone ?? {})) doneByDay[date] = (doneByDay[date] ?? 0) + 1;
   }
-  const schedule = { today, phases: plan.phases, defaultChunksPerDay: plan.effort };
+  // Upcoming days show the same fitted numbers the daily quest will ask for.
+  const schedule = {
+    today,
+    ...fitPlanToTest({
+      remainingChunks: plan.remainingChunks + (doneByDay[today] ?? 0),
+      phases: plan.phases,
+      defaultChunksPerDay: plan.effort,
+      today,
+      mftDate: plan.mftDate,
+    }),
+  };
   const math = {
     ...schedule,
     doneChunks: plan.doneChunks,
@@ -33,7 +43,7 @@ export function SummitClimb({ plan, progress, today }: { plan: PlanAnalytics; pr
   const here = pointAt(plan.totalChunks ? plan.doneChunks / plan.totalChunks : 0);
   const percent = Math.round((plan.doneChunks / Math.max(1, plan.totalChunks)) * 100);
   const interview = progress.interviewDate && progress.interviewDate >= today ? progress.interviewDate : null;
-  const camps = plan.phases.filter((p) => p.end >= today);
+  const camps = schedule.phases.filter((p) => p.end >= today);
   const interviewPoint = interview ? pointAt(shareBy(interview, math)).point : null;
   const badges = placeCamps(
     camps.flatMap((phase, i) => {
@@ -60,7 +70,7 @@ export function SummitClimb({ plan, progress, today }: { plan: PlanAnalytics; pr
         <h3>{headline}</h3>
         <p>
           {plan.doneChunks} of {plan.totalChunks} chunks · {percent}% climbed
-          {plan.pace && <> · {plan.pace.onPace ? 'on pace' : 'behind pace'}</>}
+          {plan.pace && <> · {plan.pace.onPace ? 'on pace' : 'goals raised to finish on time'}</>}
         </p>
       </header>
 

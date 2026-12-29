@@ -591,10 +591,46 @@ export function planBank(input: {
 }
 
 /**
- * Today's Learn target: the planned phase count, kept as written.
- * Extra chunks do not lower it, and a light day never spikes. Only
- * a heavy day takes on extra chunks, spread evenly over the heavy
- * days left.
+ * The written plan re-fitted to what is left: every study day from
+ * today to the finish-by date is scaled by the same amount, so light
+ * and heavy days keep their proportion. Extra work makes later days
+ * smaller, missed work makes them bigger. Without a test date there
+ * is nothing to fit to, so the plan stays as written.
+ */
+export function fitPlanToTest(input: {
+  /** Chunks not yet done when today started. */
+  remainingChunks: number;
+  phases?: PlanPhase[];
+  defaultChunksPerDay: number;
+  today: string;
+  mftDate?: string | null;
+  bufferDays?: number;
+}): { phases: PlanPhase[]; defaultChunksPerDay: number } {
+  const phases = input.phases ?? [];
+  const defaultChunks = cleanDefaultChunks(input.defaultChunksPerDay);
+  const written = { phases, defaultChunksPerDay: defaultChunks };
+  const { today, mftDate, remainingChunks } = input;
+  if (!isISODate(mftDate) || mftDate <= today || remainingChunks <= 0) return written;
+  const finishBy = addDaysISO(mftDate, -(input.bufferDays ?? BUFFER_TARGET_DAYS));
+  // Inside the spare days, spread what is left up to the test itself.
+  const lastDay = finishBy >= today ? finishBy : addDaysISO(mftDate, -1);
+  let planned = 0;
+  for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
+    planned += phaseForDate(phases, day)?.chunksPerDay ?? defaultChunks;
+  }
+  if (planned <= 0) return written;
+  const fit = (chunks: number) =>
+    chunks <= 0 ? 0 : Math.min(MAX_CHUNKS_PER_DAY, Math.ceil((chunks * remainingChunks) / planned));
+  return {
+    phases: phases.map((phase) => ({ ...phase, chunksPerDay: fit(phase.chunksPerDay) })),
+    defaultChunksPerDay: fit(defaultChunks),
+  };
+}
+
+/**
+ * Today's Learn target: today's share of what is left (see
+ * fitPlanToTest). Callers pass the count from the start of the day, so
+ * the finish line does not move while she is working.
  */
 export function questLearnTarget(input: {
   remainingChunks: number;
@@ -607,45 +643,36 @@ export function questLearnTarget(input: {
 }): QuestLearnTarget {
   const { remainingChunks, phases, today } = input;
   const defaultChunks = cleanDefaultChunks(input.defaultChunksPerDay);
-  const chunksOn = (day: string) => {
-    const phase = phaseForDate(phases, day);
-    return phase ? phase.chunksPerDay : defaultChunks;
-  };
+  const chunksOn = (day: string) => phaseForDate(phases, day)?.chunksPerDay ?? defaultChunks;
   const plannedToday = chunksOn(today);
   if (remainingChunks <= 0 || plannedToday <= 0) {
     return { target: 0, share: 0, plannedToday, plannedChunks: 0, catchUpToday: 0, heavyDays: 0 };
   }
-  if (!phases || phases.length === 0) {
-    const target = Math.min(defaultChunks, remainingChunks);
-    return { target, share: target, plannedToday, plannedChunks: 0, catchUpToday: 0, heavyDays: 0 };
-  }
-  const bufferDays = input.bufferDays ?? BUFFER_TARGET_DAYS;
-  const horizon = isISODate(input.mftDate)
-    ? addDaysISO(input.mftDate, -bufferDays)
-    : phases[phases.length - 1].end;
-  const lastDay = horizon >= today ? horizon : today;
+  const fitted = fitPlanToTest(input);
+  const goal = phaseForDate(fitted.phases, today)?.chunksPerDay ?? fitted.defaultChunksPerDay;
+  const target = Math.max(1, Math.min(goal, remainingChunks));
   let plannedChunks = 0;
   let maxChunks = 0;
-  for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
-    plannedChunks += chunksOn(day);
-    maxChunks = Math.max(maxChunks, chunksOn(day));
-  }
   let heavyDays = 0;
-  for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
-    if (maxChunks > 0 && chunksOn(day) === maxChunks) heavyDays += 1;
+  if (phases && phases.length > 0) {
+    const horizon = isISODate(input.mftDate)
+      ? addDaysISO(input.mftDate, -(input.bufferDays ?? BUFFER_TARGET_DAYS))
+      : phases[phases.length - 1].end;
+    const lastDay = horizon >= today ? horizon : today;
+    for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
+      plannedChunks += chunksOn(day);
+      maxChunks = Math.max(maxChunks, chunksOn(day));
+    }
+    for (let day = today; day <= lastDay; day = addDaysISO(day, 1)) {
+      if (maxChunks > 0 && chunksOn(day) === maxChunks) heavyDays += 1;
+    }
   }
-  const bank = input.bankBeforeToday ?? 0;
-  const catchUpToday =
-    bank < 0 && plannedToday === maxChunks && heavyDays > 0
-      ? Math.ceil(-bank / heavyDays)
-      : 0;
-  const target = Math.min(plannedToday + catchUpToday, remainingChunks);
   return {
-    target: Math.max(1, target),
-    share: Math.max(1, target),
+    target,
+    share: target,
     plannedToday,
     plannedChunks,
-    catchUpToday,
+    catchUpToday: Math.max(0, target - plannedToday),
     heavyDays,
   };
 }

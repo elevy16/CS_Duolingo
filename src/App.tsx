@@ -60,7 +60,7 @@ import {
 import { checkpointQuestions } from './lib/sampling';
 import { bufferLabel, countdownLabel, formatMftDate, interviewCountdownLabel, planAnalytics, shouldShowMftSetup } from './lib/plan';
 import { buildSimulation, questionId, simulationQuotas } from './lib/simulation';
-import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal } from './lib/planPhases';
+import { diffDaysISO, fixAppliedPlan, planProposalMath, sanitizePlanPhases, type PlanProposal, fitPlanToTest } from './lib/planPhases';
 import { buildPlanTrail, buildSagaLayout, trailLinkPath } from './lib/planTrail';
 import { questCompletionSummary, questJustCompleted, questStatus } from './lib/quest';
 import { connectionsAfterTopic, nextStep } from './lib/nextStep';
@@ -2695,10 +2695,17 @@ function PlanTrailView({
       history[date] = (history[date] ?? 0) + 1;
     }
   }
-  const trail = buildPlanTrail({
-    today,
+  const fitted = fitPlanToTest({
+    remainingChunks: plan.remainingChunks + (history[today] ?? 0),
     phases: plan.phases,
     defaultChunksPerDay: plan.effort,
+    today,
+    mftDate: plan.mftDate,
+  });
+  const trail = buildPlanTrail({
+    today,
+    phases: fitted.phases,
+    defaultChunksPerDay: fitted.defaultChunksPerDay,
     projectionFinish: plan.projection.finishDate,
     mftDate: plan.mftDate,
     interviewDate: progress.interviewDate ?? null,
@@ -2706,7 +2713,8 @@ function PlanTrailView({
     doneChunks: plan.doneChunks,
     totalChunks: plan.totalChunks,
     remainingChunks: plan.remainingChunks,
-    plannedChunks: plan.pace?.plannedChunks ?? null,
+    // Days are fitted to the test, so there is no gap left to draw.
+    plannedChunks: plan.mftDate ? null : plan.pace?.plannedChunks ?? null,
     history,
   });
   const milestoneKind: Record<string, LandmarkKind> = {
@@ -3075,6 +3083,7 @@ function YourPlan({
         </details>
         <details className="plan-details">
           <summary>How the math works</summary>
+          <p className="hint">With a test date set, each morning&apos;s goal is what is left spread over the days left, so it shrinks when you do extra and grows when you miss some.</p>
         <ul className="plan-summary-lines">
           <li>
             <strong>The pace:</strong>{' '}
@@ -3182,6 +3191,7 @@ function YourPlan({
       </section>
 
       <section className="plan-card" id="personalize-plan" aria-label="Personalize with AI">
+        <p className="hint">These set how heavy each stretch is. Your daily goal is adjusted each morning to what is left.</p>
         <h3>Phases</h3>
         {plan.personalized && !proposal && !editing ? (
           <>
