@@ -1463,6 +1463,7 @@ export function migrateProgress(parsed: unknown): Progress {
   migrated.planExplanation =
     typeof raw.planExplanation === 'string' ? raw.planExplanation.slice(0, 600) : '';
   migrated.planCreatedOn = isISODate(raw.planCreatedOn) ? raw.planCreatedOn : undefined;
+  migrated.planNoticeSeenOn = isISODate(raw.planNoticeSeenOn) ? raw.planNoticeSeenOn : undefined;
   migrated.questByDay = {};
   if (raw.questByDay && typeof raw.questByDay === 'object') {
     for (const [day, value] of Object.entries(raw.questByDay)) {

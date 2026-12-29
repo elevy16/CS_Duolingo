@@ -68,6 +68,7 @@ import { personalizePlan } from './lib/tutor';
 import { Icon, type IconName } from './components/Icon';
 import { SummitClimb } from './components/SummitClimb';
 import { Explanation } from './components/Explanation';
+import { planUpdate } from './lib/planUpdate';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
 import type { DeckResult } from './lib/progress';
@@ -1373,6 +1374,7 @@ export default function App() {
   const pathTopicIds = PATH_STAGES[pathMode].flatMap((stage) => stage.topicIds);
   const trailOffset = (i: number) => [0, 44, 64, 44, 0, -44, -64][i % 7];
 
+  const update = planUpdate(progress, topics, todayISO());
   return (
     <main className="page home-page">
       <Confetti burst={confettiBurst} />
@@ -1416,6 +1418,22 @@ export default function App() {
         />
       )}
 
+      {update && (
+        <aside className="plan-note" aria-label="Plan update">
+          <div>
+            <strong>{update.title}</strong>
+            <p>{update.detail}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss plan update"
+            onClick={() => setProgress((p) => ({ ...p, planNoticeSeenOn: todayISO() }))}
+          >
+            ×
+          </button>
+        </aside>
+      )}
+
       <div className="home-layout">
         <section className="quest-card dashboard home-quest-header" aria-label="Today">
           <div className="dashboard-top">
@@ -1449,7 +1467,12 @@ export default function App() {
                 </div>
               ))}
             </div>
-            {quest.complete && <p className="quest-complete">Quest complete ✓</p>}
+            {quest.complete && (
+              <p className="quest-complete">
+                Quest complete ✓
+                {quest.parts[0].done > quest.parts[0].target && ` · ${quest.parts[0].done - quest.parts[0].target} extra`}
+              </p>
+            )}
             {quest.restDay && <p className="quest-phase">Rest day. Nothing owed.</p>}
            </div>
             <button

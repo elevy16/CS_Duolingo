@@ -286,6 +286,8 @@ export interface Progress {
   planExplanation?: string;
   /** ISO day the personalized plan was applied. */
   planCreatedOn?: string;
+  /** Day the morning plan note was last closed. */
+  planNoticeSeenOn?: string;
   /** Per-day Review quest counter not derivable from chunks. */
   questByDay?: Record<string, QuestActivity>;
   /** ISO days the plan-based quest was completed. */

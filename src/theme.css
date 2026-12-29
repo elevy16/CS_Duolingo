@@ -299,3 +299,9 @@ h2 { letter-spacing: -0.015em; }
 .worked-example { margin-top: 20px; padding: 14px 16px; border: 1.5px solid var(--brand); border-radius: 18px; }
 .worked-example > h3 { margin: 0 0 4px; }
 .worked-example .explain-table { margin: 8px 0; }
+
+/* Morning plan note: one quiet line, easy to close. */
+.plan-note { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 12px 14px; border-radius: 16px; background: var(--soft); border-left: 4px solid var(--brand); }
+.plan-note div { flex: 1; }
+.plan-note p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+.plan-note button { width: 32px; height: 32px; flex: none; padding: 0; border: none; background: none; color: var(--muted); font-size: 22px; box-shadow: none; }
