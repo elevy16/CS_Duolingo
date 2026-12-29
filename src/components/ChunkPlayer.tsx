@@ -9,6 +9,7 @@ import { AnswerBox } from './AnswerBox';
 import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
 import { VoiceFlashcard } from './VoiceFlashcard';
+import { Explanation } from './Explanation';
 import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
 import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
@@ -627,6 +628,12 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
       {chunk.diagram && !hasDiagramMarker(chunk.body) && (
         <Diagram kind={chunk.diagram as DiagramKind} />
       )}
+      {chunk.workedExample && (
+        <section className="worked-example">
+          <h3>Worked example</h3>
+          <LessonText text={chunk.workedExample} />
+        </section>
+      )}
       <hr />
       <h4>Quick check</h4>
       <FreeTextCheck
@@ -870,10 +877,7 @@ function MultipleChoice({
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="lesson-text">
-            {correct ? 'Right. ' : 'Not quite. '}
-            <InlineCodeText text={explanation} />
-          </p>
+          <Explanation text={explanation} lead={correct ? 'Right.' : 'Not quite.'} />
           {reviewOnWrong && !correct && <p className="hint">Review tomorrow.</p>}
           <button className="primary" onClick={() => onDone(correct)}>
             Continue

@@ -55,6 +55,25 @@ export function LessonText({
   let paragraph: string[] = [];
   let code: string[] | null = null;
   let key = 0;
+  let rows: string[][] = [];
+  const flushTable = () => {
+    if (rows.length === 0) return;
+    const [head, ...body] = rows;
+    rows = [];
+    const k = key++;
+    blocks.push(
+      <table key={k} className="explain-table">
+        <thead>
+          <tr>{head.map((cell, c) => <th key={c}>{renderInline(cell, `h${k}-${c}`)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {body.map((row, r) => (
+            <tr key={r}>{row.map((cell, c) => <td key={c}>{renderInline(cell, `t${k}-${r}-${c}`)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>,
+    );
+  };
 
   const flushParagraph = () => {
     if (paragraph.length === 0) return;
@@ -84,6 +103,12 @@ export function LessonText({
       }
       continue;
     }
+    if (trimmed.startsWith('|')) {
+      flushParagraph();
+      rows.push(trimmed.split('|').slice(1, -1).map((cell) => cell.trim()));
+      continue;
+    }
+    flushTable();
     if (trimmed.startsWith('```')) {
       flushParagraph();
       code = [];
@@ -117,6 +142,7 @@ export function LessonText({
     );
   }
   flushParagraph();
+  flushTable();
   return <>{blocks}</>;
 }
 

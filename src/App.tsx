@@ -67,6 +67,7 @@ import { connectionsAfterTopic, nextStep } from './lib/nextStep';
 import { personalizePlan } from './lib/tutor';
 import { Icon, type IconName } from './components/Icon';
 import { SummitClimb } from './components/SummitClimb';
+import { Explanation } from './components/Explanation';
 import { VoiceFlashcard } from './components/VoiceFlashcard';
 import { outcomeKnown, type CardOutcome } from './lib/flashcardVoice';
 import type { DeckResult } from './lib/progress';
@@ -1822,7 +1823,7 @@ function Checkpoint({
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="lesson-text"><InlineCodeText text={question.explanation} /></p>
+          <Explanation text={question.explanation} />
           <button
             className="primary"
             onClick={() => {
@@ -1938,7 +1939,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
       </div>
       {picked !== null && (
         <div className="reveal">
-          {!timedMinutes && <p className="lesson-text"><InlineCodeText text={question.explanation} /></p>}
+          {!timedMinutes && <Explanation text={question.explanation} />}
           {timedMinutes && <p className="hint">Explanations come after the simulation, like the real test.</p>}
           <button className="primary" onClick={() => {
             if (index + 1 >= items.length || (timedMinutes && secondsLeft === 0)) finish(score, answers);
@@ -2027,7 +2028,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
       </div>
       {picked !== null && (
         <div className="reveal">
-          <p className="lesson-text"><InlineCodeText text={error.explanation} /></p>
+          <Explanation text={error.explanation} />
           <button className="primary" onClick={() => { setPicked(null); if (index + 1 >= errors.length) onExit(); else setIndex(index + 1); }}>
             {index + 1 >= errors.length ? 'Done' : 'Next mistake'}
           </button>
@@ -2102,7 +2103,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
             </>
           ) : (
             <div className="reveal">
-              <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+              <Explanation text={entry.explanation} />
               <div className="button-row">
                 <button className="primary" onClick={() => setRecallCorrect(true)}>I had it</button>
                 <button className="secondary" onClick={() => setRecallCorrect(false)}>Still shaky</button>
@@ -2134,7 +2135,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
                 : 'Not quite, so it stays flagged and comes back tomorrow. No heart lost.'}
           </p>
           {!isRecall && (
-            <p className="lesson-text"><InlineCodeText text={entry.explanation} /></p>
+            <Explanation text={entry.explanation} />
           )}
           <button
             className="primary"
@@ -2255,7 +2256,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags, nav }: {
                     question: pattern.prompt,
                     choices: [],
                     correct: '',
-                    explanation: `${pattern.walkthrough} ${pattern.complexity}`,
+                    explanation: `${pattern.walkthrough}\n**Cost:** ${pattern.complexity}`,
                     kind: 'recall',
                     source: 'coding',
                   }),
@@ -2275,7 +2276,7 @@ function CodingPatterns({ progress, onExit, onDone, onGrade, flags, nav }: {
         <div className="reveal">
           <h4>Model solution</h4>
           <pre className="code-block">{pattern.model}</pre>
-          <p className="lesson-text"><InlineCodeText text={pattern.walkthrough} /></p>
+          <Explanation text={pattern.walkthrough} />
           <p className="lesson-text"><InlineCodeText text={pattern.complexity} /></p>
           <p className="hint">Same idea? Same edge cases?</p>
           {isReview ? (

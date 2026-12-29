@@ -107,8 +107,8 @@ describe('extra practice questions', () => {
       expect(parts[0].trim().length, topicId).toBeGreaterThan(0);
       expect(parts[1].trim().length, topicId).toBeGreaterThan(0);
       expect(parts[2].trim(), topicId).toMatch(/\?$/);
-      expect(question.explanation, topicId).toContain('In plain English, line by line');
-      expect(question.explanation.split(/\s+/).length, topicId).toBeGreaterThan(60);
+      expect(question.explanation, topicId).toContain('**What it does:**');
+      expect(question.explanation, topicId).toContain('**Watch out:**');
     }
   });
 

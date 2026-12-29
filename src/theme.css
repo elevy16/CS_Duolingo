@@ -287,3 +287,15 @@ h2 { letter-spacing: -0.015em; }
   border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
   font: inherit; font-size: 16px;
 }
+
+/* Explanations in parts: summary, step table, watch-out. */
+.explanation { display: grid; gap: 12px; text-align: left; }
+.explanation p { margin: 0; }
+.explain-lead { font-weight: 800; }
+.explain-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45; }
+.explain-table th, .explain-table td { padding: 7px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: break-word; }
+.explain-table th { font-size: 12px; font-weight: 800; color: var(--muted); }
+.explain-table tbody tr:last-child td { border-bottom: none; }
+.worked-example { margin-top: 20px; padding: 14px 16px; border: 1.5px solid var(--brand); border-radius: 18px; }
+.worked-example > h3 { margin: 0 0 4px; }
+.worked-example .explain-table { margin: 8px 0; }

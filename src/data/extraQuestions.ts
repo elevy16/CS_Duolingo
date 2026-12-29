@@ -37,7 +37,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "4",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `seen = set()` creates an empty set, the `for` line takes each value from the list one at a time and calls it `x`, and `seen.add(x)` inserts that value into the set. Finally `print(len(seen))` prints how many distinct values the set holds. This is the deduplication idiom: a set stores each distinct value only once, so adding 4 three times and 7 twice still leaves just {4, 7}. The size is 2, not 5, which counts the addition attempts instead of the distinct values kept.",
+      explanation: "**What it does:** collects the different values in a list. A set keeps only one copy of each.\n| Add | `seen` holds |\n| 4 | {4} |\n| 4 | {4} (already there) |\n| 7 | {4, 7} |\n| 4 | {4, 7} |\n| 7 | {4, 7}, so size **2** |\n**Watch out:** 5 is the number of adds, not the number of different values.",
     },
     {
       q: "A hash table lookup is usually described as average-case O(1). What is the worst case when every key hashes to the same bucket and chaining is used?",
@@ -70,7 +70,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "13",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `prices = {\"a\": 2}` creates a map storing 2 under the key \"a\". The next line reads the value under \"a\", multiplies it by 3, and stores the result, 6, back under the same key, replacing the old value. Then `prices[\"b\"] = 5` adds a second entry, and the last line prints the two stored values added together. This is the map update idiom, where assigning to an existing key overwrites it. The printed sum is 6 + 5 = 11, not 7, which would wrongly reuse the original 2.",
+      explanation: "**What it does:** changes one value in a map, adds another, then sums them.\n| Line | `a` | `b` |\n| start | 2 | none |\n| multiply `a` by 3 | 6 | none |\n| set `b` | 6 | 5 |\n| print the sum | 6 + 5 = **11** |  |\n**Watch out:** 7 comes from using the old value of `a`. Assigning to a key overwrites it.",
     },
   ],
   "linked-list": [
@@ -94,7 +94,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "4",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `total = 0` starts a running sum at zero, and `cur = head` makes `cur` point at the first node. The `while` line repeats the indented lines as long as `cur` is not null: add the current node's value into `total`, then move `cur` to the next node. When `cur` becomes null the walk is finished and the total prints. This is the linked-list traversal idiom, following `next` pointers one node at a time. The values added are 4, 9, and 1, giving 14; stopping after the second node would give the tempting 13.",
+      explanation: "**What it does:** adds up every value in a linked list.\n| Step | `cur` is at | `total` |\n| start | first node (4) | 0 |\n| pass 1 | adds 4, moves on | 4 |\n| pass 2 | adds 9, moves on | 13 |\n| pass 3 | adds 1, reaches null | **14** |\n**Watch out:** 13 is what you get if you stop one node early.",
     },
     {
       q: "A singly linked list is accessed only through its head reference, with no tail pointer. Which operation is O(1)?",
@@ -129,7 +129,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Top is 2, and the stack holds 3 items",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `push 5` puts 5 on the empty stack, `push 8` puts 8 on top of it, `pop` removes and discards that top item, 8, and `push 2` puts 2 on top of what remains. A stack is last-in, first-out, so the pop always takes the most recently pushed item, never the oldest one. At the end the stack holds 5 with 2 on top of it, which is 2 items. Answering 3 items wrongly counts the popped 8 as if it were still there.",
+      explanation: "**What it does:** pushes and pops a stack, then counts what is left.\n| Operation | Stack (bottom to top) |\n| push 5 | 5 |\n| push 8 | 5 8 |\n| pop | 5 |\n| push 2 | 5 2: **top 2, 2 items** |\n**Watch out:** The popped 8 is gone, so do not count it.",
     },
     {
       q: "Trace this queue, starting empty.\n\n```\nenqueue 3\nenqueue 5\ndequeue\nenqueue 7\n```\n\nWhat is at the front, and in what order will the remaining items leave?",
@@ -140,7 +140,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Front is 5, and the items leave in the order 7, then 5",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `enqueue 3` adds 3 to the back of the empty queue, `enqueue 5` adds 5 behind it, `dequeue` removes the item at the front, which is 3 because it arrived first, and `enqueue 7` adds 7 behind the remaining 5. A queue is first-in, first-out, the opposite discipline from a stack. So 5 is now at the front and leaves before 7. The tempting stack-style answer, where 7 leaves first because it arrived last, reverses the order a queue guarantees.",
+      explanation: "**What it does:** shows a queue: first in, first out, like a line at a store.\n| Operation | Queue (front to back) |\n| enqueue 3 | 3 |\n| enqueue 5 | 3 5 |\n| dequeue | 5 |\n| enqueue 7 | 5 7: **5 leaves first, then 7** |\n**Watch out:** A stack would give the newest item first. A queue gives the oldest.",
     },
     {
       q: "A postfix expression is evaluated with a stack: push each number, and for an operator pop two values, apply it, and push the result. What is the value of `3 4 + 5 *`?",
@@ -414,7 +414,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "32, and the loop runs O(n) times",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `i = 1` and `count = 0` set the starting value and the iteration counter. The `while i < 64` line repeats the indented lines while `i` is still below 64: double `i`, then add one to `count`. The last line prints how many doublings happened. This is the repeated-doubling idiom, the signature of logarithmic time. The value of `i` runs through 2, 4, 8, 16, 32, and 64, which is 6 doublings, so 6 prints and the loop runs O(log n) times for a limit of n, not O(n) times.",
+      explanation: "**What it does:** doubles `i` until it reaches 64 and counts the doublings.\n| Pass | `i` after | `count` |\n| 1 | 2 | 1 |\n| 2 | 4 | 2 |\n| 3 | 8 | 3 |\n| 4 | 16 | 4 |\n| 5 | 32 | 5 |\n| 6 | 64 (loop stops) | **6** |\n**Watch out:** Doubling means O(log n). It would be O(n) only if `i` went up by 1.",
     },
     {
       q: "Trace the running time of this code.\n\n```\nfor i in range(n):\n    for j in range(i):\n        print(i, j)\n```\n\nHow many times does `print` run, and what is the Big O?",
@@ -425,7 +425,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "2n times in total, which is O(n) because each loop contributes a factor of n",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: the outer `for i in range(n)` line lets `i` take the values 0 through n - 1, one pass at a time. Inside each pass, `for j in range(i)` lets `j` run from 0 up to but not including the current `i`, so the inner body runs exactly `i` times, and `print(i, j)` is that inner body. This is the triangular nested-loop idiom. The print counts are 0 + 1 + 2 + ... + (n - 1), which sum to n(n - 1) / 2. That is about half of n squared, and Big O drops the constant factor, giving O(n squared) rather than O(n).",
+      explanation: "**What it does:** is a loop inside a loop where the inner one grows as `i` grows.\n| `i` | Times the inner line runs |\n| 0 | 0 |\n| 1 | 1 |\n| 2 | 2 |\n| ... | ... |\n| n - 1 | n - 1 |\n| total | **n(n - 1) / 2** |\n**Watch out:** That is about half of n squared. Big O drops the half, so it is still O(n squared).",
     },
     {
       q: "An algorithm performs exactly 3n squared + 100n + 7 basic operations on an input of size n. What is its Big O?",
@@ -471,7 +471,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "36",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `def f(n)` defines a function taking one number. The `if n <= 1` line is the base case, returning 1 and stopping the recursion. Otherwise the last line returns `n` times the result of calling `f` again on `n - 2`, two less than the current input. This is recursion with a step of two, like a factorial over every other number. So f(6) = 6 * f(4) = 6 * 4 * f(2) = 6 * 4 * 2 * f(0), and f(0) returns 1, giving 48. The tempting 720 is the full factorial, which would require stepping down by one.",
+      explanation: "**What it does:** multiplies every second number going down from `n`.\n| Call | Returns |\n| `f(6)` | 6 × f(4) = **48** |\n| `f(4)` | 4 × f(2) = 8 |\n| `f(2)` | 2 × f(0) = 2 |\n| `f(0)` | 1 (base case) |\n**Watch out:** 720 is 6 factorial, which steps down by 1. This steps down by 2.",
     },
     {
       q: "Trace this function.\n\n```\ndef g(n):\n    if n < 2:\n        return n\n    return g(n - 1) + g(n - 2)\n```\n\nHow many calls to `g` are made in total when computing `g(4)`, including the first call?",
@@ -482,7 +482,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "15",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `def g(n)` defines the function, and `if n < 2: return n` is the base case, handing back 0 or 1 directly. The last line is the recursive case: it calls `g` twice, once on `n - 1` and once on `n - 2`, and adds the two results. This is the naive Fibonacci recursion idiom, where overlapping subproblems are recomputed instead of remembered. Counting calls, g(0) and g(1) take 1 call each, g(2) takes 3, g(3) takes 5, and g(4) takes 1 + 5 + 3 = 9 calls in total, not the 5 distinct inputs.",
+      explanation: "**What it does:** is Fibonacci recursion: each call makes two smaller calls.\n| Call | Total calls it causes (including itself) |\n| `g(0)` or `g(1)` | 1 |\n| `g(2)` | 1 + g(1) + g(0) = 3 |\n| `g(3)` | 1 + g(2) + g(1) = 5 |\n| `g(4)` | 1 + g(3) + g(2) = **9** |\n**Watch out:** The same inputs get computed again and again, and every repeat counts as a call.",
     },
     {
       q: "Trace this function.\n\n```\ndef p(n):\n    if n == 0:\n        return\n    print(n)\n    p(n - 1)\n    print(n)\n```\n\nWhat does `p(2)` print, in order?",
@@ -493,7 +493,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "2, 1, 2",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `def p(n)` defines the function, and `if n == 0: return` is the base case that stops the recursion without printing. For larger n, the function first prints `n`, then calls `p(n - 1)` to handle the smaller problem, and then prints `n` a second time after that call returns. This print-before-and-after idiom produces output on both the way down and the way back up the call stack. So p(2) prints 2, the inner call prints 1 and then 1 again, and finally the outer call prints 2, giving 2, 1, 1, 2 rather than just 2, 1.",
+      explanation: "**What it does:** prints `n` before AND after the recursive call.\n| What happens | Printed so far |\n| `p(2)` prints 2 | 2 |\n| `p(1)` prints 1 | 2, 1 |\n| `p(0)` returns | 2, 1 |\n| back in `p(1)`, prints 1 | 2, 1, 1 |\n| back in `p(2)`, prints 2 | **2, 1, 1, 2** |\n**Watch out:** Lines after the recursive call still run, on the way back.",
     },
     {
       q: "Trace this tail-recursive helper, which carries an accumulator named `acc`.\n\n```\ndef sumTo(n, acc):\n    if n == 0:\n        return acc\n    return sumTo(n - 1, acc + n)\n```\n\nWhat is `sumTo(4, 0)`, and what is special about the recursive call?",
@@ -504,7 +504,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "10, and the recursive call is the last thing the function does",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `def sumTo(n, acc)` defines a helper taking a countdown value and an accumulator holding the sum so far. The line `if n == 0: return acc` is the base case, handing back the finished sum. Otherwise the last line calls `sumTo(n - 1, acc + n)`, folding the current `n` into the accumulator before recursing. This is the accumulator, or tail-recursion, idiom: the recursive call is the very last thing the function does, with no arithmetic waiting after it returns. Tracing sumTo(4, 0) gives accumulators 4, 7, 9, and finally 10, so the answer is 10 with nothing left to add on the way back up.",
+      explanation: "**What it does:** sums 4 + 3 + 2 + 1, carrying the running total in `acc`.\n| Call | `n` | `acc` |\n| 1 | 4 | 0 |\n| 2 | 3 | 4 |\n| 3 | 2 | 7 |\n| 4 | 1 | 9 |\n| 5 | 0 | returns **10** |\n**Watch out:** The recursive call is the last thing done (tail recursion), so nothing is left to add on the way back.",
     },
     {
       q: "A recursive algorithm satisfies T(n) = T(n - 1) + O(n), doing linear work and then recursing on a problem one smaller. What is its running time?",
@@ -793,7 +793,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "17",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `a = 17` stores 17 in `a`. The line `b = a // 5` uses integer division, asking how many whole times 5 fits into 17, which is 3, and stores that in `b`. The line `c = a % 5` stores the remainder of that division, which is 2. The last line prints `b * 10 + c`, combining the two stored values. Together `//` and `%` are the quotient-and-remainder idiom. The printed value is 3 * 10 + 2 = 32, not 17, which would just be the original number handed back unchanged.",
+      explanation: "**What it does:** splits 17 into how many 5s fit and what is left over.\n| Line | Result |\n| `b = a // 5` | 3 (whole times 5 fits) |\n| `c = a % 5` | 2 (remainder) |\n| `b * 10 + c` | 30 + 2 = **32** |\n**Watch out:** `//` drops the fraction, and `%` keeps only the leftover.",
     },
     {
       q: "Trace this code, where `and` short-circuits, meaning the right side is evaluated only if the left side is true.\n\n```\nx = 0\nif x != 0 and 10 / x > 1:\n    print(\"big\")\nelse:\n    print(\"safe\")\n```\n\nWhat prints, and why is there no division-by-zero error?",
@@ -804,7 +804,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "\"safe\" prints, because the division result is compared after the error is caught",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `x = 0` stores zero in `x`. The `if` line tests two things joined by `and`: first whether `x != 0`, and only if that is true, whether `10 / x > 1`. Because `x` is 0, the first test is false, and short-circuit evaluation means the second test, the one containing the dangerous division, is never evaluated at all. So the condition is false, the `else` branch runs, and \"safe\" prints. There is no division-by-zero error precisely because the guard test runs first; evaluating both sides always would crash.",
+      explanation: "**What it does:** checks `x` is not zero before dividing by it.\n| Check | Result |\n| `x != 0` | False |\n| `10 / x > 1` | skipped, never runs |\n| runs `else` | prints **\"safe\"** |\n**Watch out:** With `and`, if the left side is False the right side is not evaluated (short-circuit).",
     },
     {
       q: "Trace this code.\n\n```\ntotal = 0\nfor i in [1, 2, 3, 4, 5, 6]:\n    if i % 2 == 0:\n        continue\n    if i == 5:\n        break\n    total = total + i\nprint(total)\n```\n\nWhat prints?",
@@ -815,7 +815,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "4",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `total = 0` starts a running sum, and the `for` line feeds the values 1 through 6 into `i` one at a time. Inside, `if i % 2 == 0: continue` skips the rest of the loop body for even values, and `if i == 5: break` abandons the loop entirely when `i` reaches 5. Only values surviving both tests reach `total = total + i`. This is the filter-and-stop loop idiom. The value 1 is added, 2 is skipped, 3 is added, 4 is skipped, and 5 breaks the loop before being added, so the total prints as 4, not 9.",
+      explanation: "**What it does:** adds numbers, but skips evens and quits at 5.\n| `i` | What happens | `total` |\n| 1 | added | 1 |\n| 2 | even, `continue` | 1 |\n| 3 | added | 4 |\n| 4 | even, `continue` | 4 |\n| 5 | `break`, loop ends | **4** |\n**Watch out:** `continue` skips one round. `break` ends the whole loop.",
     },
     {
       q: "Trace this code.\n\n```\ndef add_item(lst):\n    lst.append(9)\n\ndata = [1, 2]\nadd_item(data)\nprint(data)\n```\n\nWhat prints?",
@@ -826,7 +826,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "An error, because lst is a local variable",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `def add_item(lst)` defines a function whose parameter `lst` will refer to whatever list is passed in, and its body appends 9 to that list. Below the definition, `data = [1, 2]` creates a list, `add_item(data)` calls the function with that list, and `print(data)` shows the list afterward. This is the shared-reference idiom: the parameter and `data` point at the same list object, so appending through `lst` changes what `data` sees. The printout is [1, 2, 9], not [1, 2], which would require the function to have received its own private copy.",
+      explanation: "**What it does:** changes a list from inside a function.\n| Step | The list |\n| `data = [1, 2]` | [1, 2] |\n| `add_item(data)`: `lst` is the same list | gets 9 |\n| `print(data)` | **[1, 2, 9]** |\n**Watch out:** The function gets the same list, not a copy.",
     },
     {
       q: "In most programming languages, subtraction associates to the left. What is the value of the expression `10 - 4 - 3`?",
@@ -848,7 +848,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "3 and 6",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `i = 0` and `count = 0` initialize the loop variable and an iteration counter. The `while i < 5` line repeats the indented lines while `i` stays below 5: add 2 to `i`, then add 1 to `count`. The last line prints both values once the condition finally fails. This is the counting-loop idiom, where the counter records how many times the body ran. The body runs starting from i = 0, then 2, then 4, leaving i = 6 after three runs, so it prints 3 and 6. The tempting 5 and 5 assumes `i` climbs by one and stops exactly at the limit.",
+      explanation: "**What it does:** counts up by 2 while `i` is under 5.\n| Pass | `i` | `count` |\n| start | 0 | 0 |\n| 1 | 2 | 1 |\n| 2 | 4 | 2 |\n| 3 | **6** | **3** |\n**Watch out:** `i` can jump past the limit. The check only happens between passes.",
     },
   ],
   "strings": [
@@ -861,7 +861,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "\"cde\"",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `s = \"abcdef\"` stores the six-letter string, with indexes 0 through 5 pointing at a, b, c, d, e, and f. The line `print(s[1:4])` prints a slice of that string, starting at index 1 and stopping just before index 4. This is the half-open slice idiom: the start index is included, the end index is excluded, and the length is end minus start. The slice therefore contains the characters at indexes 1, 2, and 3, which are b, c, and d, so \"bcd\" prints. Including index 4 as well would give the tempting four-letter \"bcde\".",
+      explanation: "**What it does:** takes a slice of a string.\n| Index | 0 | 1 | 2 | 3 | 4 | 5 |\n| Letter | a | **b** | **c** | **d** | e | f |\n**Watch out:** `s[1:4]` includes index 1 but stops before 4, giving **bcd**.",
     },
     {
       q: "Trace this loop in a language with immutable strings, where `text` has length n and each `+` builds a brand-new string.\n\n```\nresult = \"\"\nfor ch in text:\n    result = result + ch\n```\n\nWhat is the total cost of building the result this way, and what fixes it?",
@@ -872,7 +872,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "O(1), because immutable strings are stored by reference and shared; copying the result at the end fixes it",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `result = \"\"` starts with an empty string, the `for ch in text` line takes each character of the length-n text one at a time, and `result = result + ch` builds a brand-new string by copying everything accumulated so far plus the new character, because immutable strings cannot grow in place. This repeated-concatenation pattern copies 1, then 2, then 3 characters, and so on up to n, for a total of about n squared over 2 copied characters. So the cost is O(n squared), not O(n): each append looks like one character of work but secretly recopies the whole prefix. Collecting the pieces in a list and joining them once is the standard fix, bringing the total back to O(n).",
+      explanation: "**What it does:** builds a string one letter at a time, copying the whole thing each time.\n| Pass | Characters copied |\n| 1 | 1 |\n| 2 | 2 |\n| 3 | 3 |\n| ... | ... |\n| n | n |\n| total | about n²/2, so **O(n squared)** |\n**Watch out:** Each `+` looks like one step but recopies everything. Collect the pieces and join once for O(n).",
     },
     {
       q: "Trace this code.\n\n```\ncount = 0\nfor ch in \"education\":\n    if ch in \"aeiou\":\n        count = count + 1\nprint(count)\n```\n\nWhat prints?",
@@ -883,7 +883,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "3",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `count = 0` starts a counter at zero, and the `for ch in \"education\"` line takes each character of the word one at a time, calling it `ch`. The indented `if ch in \"aeiou\"` line tests whether that character is a vowel, and only then does `count = count + 1` raise the counter. The last line prints the final count. This is the counting-with-a-condition idiom, the same shape as frequency counting. The vowels in \"education\" are e, u, a, i, and o, five in all, so 5 prints; the consonants d, c, t, and n add nothing.",
+      explanation: "**What it does:** counts the vowels in \"education\".\n| Vowel found | `count` |\n| e | 1 |\n| u | 2 |\n| a | 3 |\n| i | 4 |\n| o | **5** |\n**Watch out:** The other letters (d, c, t, n) do not change `count`.",
     },
   ],
   "pseudocode": [
@@ -896,7 +896,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "a = 5 and b = 3",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `a ← 2` stores 2 in `a` and `b ← 3` stores 3 in `b`, since the arrow means assignment. Next `a ← a * b` replaces `a` with 2 * 3 = 6. Then `b ← a - b` uses the new `a`, computing 6 - 3 = 3 and storing it in `b`. Finally `a ← a + b` computes 6 + 3 = 9. This is the sequential-update idiom: every line reads the most recently stored values, not the original ones. The result is a = 9 and b = 3; using the original a = 2 in later lines gives the tempting wrong values.",
+      explanation: "**What it does:** updates `a` and `b` one line at a time. `←` means \"store into\".\n| Line | `a` | `b` |\n| start | 2 | 3 |\n| `a ← a * b` | 6 | 3 |\n| `b ← a - b` | 6 | 3 |\n| `a ← a + b` | **9** | **3** |\n**Watch out:** Each line uses the newest values, not the starting ones.",
     },
     {
       q: "Trace this pseudocode.\n\n```\ns ← 1\nfor i from 2 to 4:\n    s ← s * i\n```\n\nWhat is `s` at the end?",
@@ -907,7 +907,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "6",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `s ← 1` starts a running value at 1, which is the right identity for multiplication. The line `for i from 2 to 4` runs the indented line with `i` equal to 2, then 3, then 4. Each run executes `s ← s * i`, multiplying the running value by the current `i` and storing it back. This is the accumulator idiom, building a product one factor at a time, essentially computing a factorial. The value goes 1, then 2, then 6, then 24, so `s` ends at 24. Adding the numbers instead of multiplying them would give the tempting 9.",
+      explanation: "**What it does:** multiplies 2, 3 and 4 into `s`.\n| `i` | `s ← s * i` |\n| start | 1 |\n| 2 | 2 |\n| 3 | 6 |\n| 4 | **24** |\n**Watch out:** 9 comes from adding instead of multiplying.",
     },
     {
       q: "Trace this pseudocode.\n\n```\ncount ← 0\nfor i from 1 to 3:\n    for j from 1 to i:\n        count ← count + 1\n```\n\nWhat is `count` at the end?",
@@ -918,7 +918,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "6",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `count ← 0` starts a counter at zero. The outer line `for i from 1 to 3` runs its body with `i` equal to 1, then 2, then 3. Inside each outer pass, `for j from 1 to i` runs the innermost line `count ← count + 1` exactly `i` times, once per value of `j`. This is the triangular nested-loop idiom, where the inner trip count depends on the outer variable. The increments total 1 + 2 + 3 = 6, so `count` ends at 6, not the 9 that two independent loops of length 3 would produce.",
+      explanation: "**What it does:** counts how often the inner line runs.\n| `i` | `j` goes | `count` |\n| 1 | 1 | 1 |\n| 2 | 1 to 2 | 3 |\n| 3 | 1 to 3 | **6** |\n**Watch out:** The inner loop stops at `i`, so it is not 3 × 3 = 9.",
     },
     {
       q: "Trace this pseudocode.\n\n```\nx ← 2\nsteps ← 0\nwhile x < 20:\n    x ← x * 2 + 1\n    steps ← steps + 1\n```\n\nWhat are `x` and `steps` at the end?",
@@ -929,7 +929,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "x = 23 and steps = 4",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `x ← 2` sets the starting value and `steps ← 0` sets an iteration counter. The line `while x < 20` repeats the two indented lines while `x` is below 20: replace `x` with `x * 2 + 1`, then add one to `steps`. This is the iterate-until-threshold idiom, where the value overshoots the limit on the final pass. Starting from 2, the updates give 5, then 11, then 23, and the loop stops because 23 is not less than 20. Three updates ran, so x = 23 and steps = 3; expecting `x` to land exactly on 20 is the tempting mistake.",
+      explanation: "**What it does:** grows `x` until it is no longer under 20.\n| Pass | `x` | `steps` |\n| start | 2 | 0 |\n| 1 | 5 | 1 |\n| 2 | 11 | 2 |\n| 3 | **23** | **3** |\n**Watch out:** `x` can overshoot 20. It does not have to land on it.",
     },
     {
       q: "Trace this pseudocode, where A is the array [5, 2, 8, 2] indexed from 1.\n\n```\nbest ← A[1]\nhits ← 0\nfor i from 1 to 4:\n    if A[i] > best:\n        best ← A[i]\n    if A[i] = 2:\n        hits ← hits + 1\n```\n\nWhat are `best` and `hits` at the end?",
@@ -940,7 +940,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "best = 2 and hits = 4",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `best ← A[1]` starts the champion at the first element, 5, and `hits ← 0` starts a counter. The `for i from 1 to 4` line visits each array position, and inside it two separate tests run: if the current element beats `best`, it becomes the new `best`, and if the current element equals 2, `hits` goes up by one. This combines the running-maximum idiom with a counting idiom in one pass. The 8 replaces 5 as `best`, and both 2s are counted, so best = 8 and hits = 2. Note the single equals sign inside the `if` tests equality; it does not assign.",
+      explanation: "**What it does:** finds the biggest value and counts the 2s, in one loop.\n| `i` | `A[i]` | `best` | `hits` |\n| start |  | 5 | 0 |\n| 1 | 5 | 5 | 0 |\n| 2 | 2 | 5 | 1 |\n| 3 | 8 | 8 | 1 |\n| 4 | 2 | **8** | **2** |\n**Watch out:** Inside `if`, a single `=` here asks \"is it equal?\". `←` is what stores.",
     },
     {
       q: "Trace this pseudocode, where A is the array [4, 7, 1] indexed from 1.\n\n```\ntemp ← A[1]\nA[1] ← A[3]\nA[3] ← temp\n```\n\nWhat is the array A at the end?",
@@ -951,7 +951,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "[1, 7, 4]",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `temp ← A[1]` saves a copy of the first element, 4, in a temporary variable. Then `A[1] ← A[3]` overwrites the first position with the last element, 1, which is safe only because the 4 was saved. Finally `A[3] ← temp` writes the saved 4 into the last position. This is the swap-with-a-temporary idiom, the standard way to exchange two values without losing either. The array ends as [1, 7, 4], with the middle element untouched. Skipping the temporary would duplicate the 1 and lose the 4, giving [1, 7, 1].",
+      explanation: "**What it does:** swaps the first and last items using `temp`.\n| Line | Array | `temp` |\n| start | [4, 7, 1] |  |\n| `temp ← A[1]` | [4, 7, 1] | 4 |\n| `A[1] ← A[3]` | [1, 7, 1] | 4 |\n| `A[3] ← temp` | **[1, 7, 4]** | 4 |\n**Watch out:** Without `temp`, the 4 would be lost.",
     },
   ],
   "oop-pillars": [
@@ -999,7 +999,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Exactly 5",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `shapes = [Circle(radius 1), Square(side 2)]` builds a list holding one circle and one square. Then `total = 0` starts a running sum, the `for s in shapes` line takes each shape in turn, and `total = total + s.area()` adds that shape's own area into the sum. This is the polymorphic dispatch idiom: the same `area()` call runs the circle formula for the circle and the square formula for the square. The circle contributes about 3.14 and the square contributes 4, so the total is about 7.14, not 3.14, which counts only the first shape.",
+      explanation: "**What it does:** adds up the areas of different shapes with the same `area()` call.\n| Shape | Area used | `total` |\n| circle, radius 1 | about 3.14 | 3.14 |\n| square, side 2 | 4 | **7.14** |\n**Watch out:** Each object runs its own version of `area` (polymorphism).",
     },
     {
       q: "Code that saves records depends only on a Storage interface with a `save` method, and both a file-based class and a database class implement that interface. What does this design make easy?",
@@ -1021,7 +1021,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "It compiles without complaint but fails at runtime when the object is checked against the declared type",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `Animal a = new Dog()` declares a variable whose declared type is Animal and stores a Dog object in it, which is allowed because a Dog is a kind of Animal. The second line, `a.bark()`, tries to call the bark method through that variable. In a statically typed language the compiler checks method calls against the declared type, and Animal declares `speak` but no `bark`, so the call is rejected at compile time. This is the declared-type-versus-runtime-type distinction: dispatch of an overridden method uses the object's real type, but which methods may be called at all is decided by the variable's declared type. The tempting answer, that it runs because the object really is a Dog, confuses those two rules.",
+      explanation: "**What it does:** puts a `Dog` in a variable declared as `Animal`, then calls `bark`.\n| What the compiler looks at | Result |\n| declared type of `a` | Animal |\n| does Animal have `bark`? | no |\n| so | **compile-time error** |\n**Watch out:** The declared type decides what you may call. The real object decides which version runs.",
     },
   ],
   "memory": [
@@ -1034,7 +1034,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "An error, because b is a copy",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `a = [1, 2]` creates a list and makes `a` refer to it. The line `b = a` copies that reference, so `b` now refers to the very same list rather than to a copy of it. Then `b.append(3)` adds 3 to the shared list, and `print(a)` displays the list through the other name. This is the aliasing idiom: two variables, one object. So [1, 2, 3] prints, even though the append was written using `b`. Expecting [1, 2] assumes assignment copies the list, which would need an explicit copy operation.",
+      explanation: "**What it does:** gives one list two names.\n| Line | `a` | `b` |\n| `a = [1, 2]` | [1, 2] |  |\n| `b = a` | [1, 2] | same list |\n| `b.append(3)` | **[1, 2, 3]** | same list |\n**Watch out:** `b = a` does not copy the list.",
     },
     {
       q: "A program frees a block of memory but keeps a pointer to it and later reads through that pointer. What is this bug called, and why is it dangerous?",
@@ -1069,7 +1069,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "One row per order, four rows in total",
       ],
       answer: 2,
-      explanation: "In plain English, line by line: `SELECT customer, SUM(amount)` says the result shows each customer next to the total of their amounts. The line `FROM Orders` names the source table, and `GROUP BY customer` gathers each customer's rows into one group so the sum is computed per customer: 30 for A and 12 for B. Finally `HAVING SUM(amount) > 15` filters those finished groups, keeping only totals above 15. This is the group-then-filter idiom, where HAVING tests aggregates that WHERE cannot see. Only customer A with 30 survives; keeping both customers forgets the HAVING filter.",
+      explanation: "**What it does:** totals orders per customer, then keeps only big totals.\n| Customer | Sum | Sum > 15? |\n| A | 10 + 20 = 30 | **kept** |\n| B | 5 + 7 = 12 | removed |\n**Watch out:** `GROUP BY` makes the groups, and `HAVING` filters the groups.",
     },
     {
       q: "The table `Customers(id, name)` has 3 rows, and `Orders(id, customer_id)` has 4 rows, of which 3 match a customer and 1 has a customer_id matching nobody. How many rows does a LEFT JOIN of Customers to Orders on the matching id return, assuming every customer has at least one order?",
@@ -1102,7 +1102,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Every row is changed permanently the moment the statement runs, committed or not",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `UPDATE Accounts` names the table whose rows will change, and `SET balance = 0` says the balance column of each affected row becomes 0. The crucial point is what is missing: with no WHERE clause, there is no filter, so every row in the table is affected, not just the first one. This is the unfiltered-update idiom, a classic accidental mass update. Because the statement runs inside an uncommitted transaction, however, its changes are not yet permanent, and rolling the transaction back undoes them entirely. So every row is set to 0 for now, but a rollback restores the original balances; claiming the change is permanent the moment the statement runs ignores the transaction.",
+      explanation: "**What it does:** sets every balance to 0, because there is no `WHERE`.\n| Moment | Balances |\n| after `UPDATE` | all 0, not committed yet |\n| if you roll back | original values return |\n| if you commit | 0 for good |\n**Watch out:** No `WHERE` means every row. Not committed means it can still be undone.",
     },
     {
       q: "In what order does a database logically evaluate the clauses of a query containing FROM, WHERE, GROUP BY, HAVING, SELECT, and ORDER BY?",
@@ -1124,7 +1124,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Ana with 1 and Ben with 1, one row per customer",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `SELECT c.name, COUNT(o.id)` asks for each name and a count of matching order ids, `FROM Customers c` starts from every customer, and `LEFT JOIN Orders o ON o.customer_id = c.id` attaches matching orders while keeping customers who have none. Then `GROUP BY c.name` collapses the joined rows into one group per customer for counting. This is the left-join counting idiom: Ben survives the join with a null order id, and COUNT of that column ignores nulls, so Ben correctly gets 0 rather than disappearing or counting 1.",
+      explanation: "**What it does:** counts each customer's orders, keeping customers with none.\n| Customer | Joined order ids | `COUNT(o.id)` |\n| Ana | 10, 11 | **2** |\n| Ben | NULL | **0** |\n**Watch out:** `LEFT JOIN` keeps Ben, and `COUNT` of a column ignores NULL.",
     },
     {
       q: "The table Employees(id, name, manager_id) has rows (1, Ana, null), (2, Ben, 1), and (3, Cid, 1). A self-join matches each employee row to the row of their manager. How many employee-manager pairs does it produce?",
@@ -1216,7 +1216,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "\"start\" twice and \"hello\" once, because only the parent continues after fork",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `print(\"start\")` runs once in the original process, then `fork()` duplicates that process so a parent and a child both exist, each about to execute the next line. Finally `print(\"hello\")` runs in both processes, so it appears twice. This is the fork idiom: the child does not restart the program, it continues from the fork point with a copy of the parent's state, which is why \"start\" prints only once.",
+      explanation: "**What it does:** splits one process into two with `fork()`.\n| Line | Who runs it | Times printed |\n| `print(\"start\")` | original only | **1** |\n| `fork()` | makes a child |  |\n| `print(\"hello\")` | parent and child | **2** |\n**Watch out:** The child continues from the `fork` line. It does not restart the program.",
     },
     {
       q: "Threads of one process share the heap and global variables. Which of these does each thread keep separately?",
@@ -1863,7 +1863,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "The assertion fails and \"passed\" is never printed",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `def add(a, b):` defines a function taking two inputs, and `return a - b` hands back their difference, which is a bug because the name promises addition. The `assert` line calls add(2, 3), gets -1, and checks it against 5, and a failed assert stops the program with an error. So the `print` line is never reached and \"passed\" does not appear. This is the unit-test idiom: one small check that fails loudly the moment behavior drifts from the specification.",
+      explanation: "**What it does:** is a small test that catches a bug.\n| Line | Result |\n| `add(2, 3)` | returns 2 - 3 = -1 |\n| `assert -1 == 5` | fails, program stops |\n| `print(\"passed\")` | **never runs** |\n**Watch out:** `add` subtracts by mistake, and that is what the test catches.",
     },
     {
       q: "A stock-price display, a chart, and an alert service must all update whenever a price changes, without the price object knowing who they are. Which design pattern fits this diagram of one source and many listeners?",
@@ -1907,7 +1907,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "3, one for each decision plus one",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `def grade(score, bonus):` defines the function, `result = \"fail\"` sets the default outcome, and the first `if` upgrades it to \"pass\" when the score reaches 60. The second `if` appends a plus when a bonus applies, and `return result` hands back the final string. Cyclomatic complexity counts decision points plus one, and this is the branching idiom it measures: two independent ifs give three independent paths through the code, so the complexity is 3, not 2.",
+      explanation: "**What it does:** has two separate `if`s. Cyclomatic complexity is decisions + 1.\n| Decision | Count |\n| `if score >= 60` | 1 |\n| `if bonus` | 1 |\n| plus 1 | **3** |\n**Watch out:** Count the decision points, then add one. It is not just the number of `if`s.",
     },
     {
       q: "Before final delivery, the customer runs the system against the agreed requirements to decide whether to accept it. What is this stage called?",
@@ -1964,7 +1964,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "0",
       ],
       answer: 0,
-      explanation: "In plain English, line by line: `x = 1` creates an outer variable holding 1. The definition `def f(): return x` makes a function whose body refers to that outer `x`, since `f` defines no `x` of its own. Then `def g()` defines a second function that creates its own local `x = 2` and returns whatever `f()` gives, and the last line prints the result of calling `g()`. This is lexical scoping: a function looks up free variables where it was defined, not where it was called. So `f` finds the outer 1 and 1 prints; the local 2 inside `g` would only win under dynamic scoping.",
+      explanation: "**What it does:** asks which `x` the function `f` sees.\n| Step | What happens |\n| `g()` makes its own `x = 2` | local to `g` |\n| `g` calls `f()` | `f` has no `x` of its own |\n| `f` looks where it was DEFINED | finds `x = 1` |\n| print | **1** |\n**Watch out:** Lexical scoping: where a function is written matters, not who calls it.",
     },
     {
       q: "In a language with lexical closures, a closure is created inside a function and returned to the caller. What does the closure retain access to after the enclosing function has returned?",
@@ -2269,7 +2269,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "Exactly 2001, because the initial zero is counted as an increment",
       ],
       answer: 1,
-      explanation: "In plain English, line by line: `counter = 0` creates the shared total, `lock = Lock()` creates the guard, and the comment says both threads run the loop below. Each pass enters `with lock:`, which lets only one thread inside at a time, then `counter = counter + 1` reads, adds, and writes back safely before the lock is released. Finally `print(counter)` shows the total. This is the mutual-exclusion idiom: without the lock the read-add-write steps could interleave and lose updates, but with it all 2000 increments land.",
+      explanation: "**What it does:** has two threads each add 1 to a shared counter 1000 times, with a lock.\n| Who | Adds |\n| thread 1 | 1000 |\n| thread 2 | 1000 |\n| total | **2000** |\n**Watch out:** The lock lets one thread in at a time, so no update is lost.",
     },
   ],
   "distributed-systems": [
@@ -2553,7 +2553,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "3 iterations, because 13 is 1101 and each pass clears the lowest set bit",
       ],
       answer: 3,
-      explanation: "In plain English, line by line: `count = 0` starts the counter, and `while n != 0` repeats the indented lines until no set bits remain. Inside, `n = n & (n - 1)` replaces `n` with itself ANDed with one less than itself, which clears exactly the lowest set bit, and `count = count + 1` records that one bit was removed. This is the clear-the-lowest-set-bit idiom, the standard bit-counting trick. Since 13 is 1101 in binary, with three set bits, the loop runs 3 times: 13 becomes 12, then 8, then 0. It does not run 13 times, because `n` drops by more than one whenever the lowest set bit is not the units bit.",
+      explanation: "**What it does:** counts the 1 bits in `n`. Each pass erases the lowest 1.\n| Pass | `n` before (binary) | `n` after | `count` |\n| 1 | 13 (1101) | 12 (1100) | 1 |\n| 2 | 12 (1100) | 8 (1000) | 2 |\n| 3 | 8 (1000) | 0 | **3** |\n**Watch out:** It runs once per 1 bit, not 13 times.",
     },
     {
       q: "In two’s complement arithmetic, how is the negation of an integer x computed from its bit pattern, and what is -x when x is 6 in 8 bits?",

@@ -4,8 +4,8 @@ import { codingPatterns } from './coding';
 
 /**
  * Pseudocode must teach what the code means, not just state the answer.
- * Every fenced code question's explanation translates the code in plain
- * English line by line and names the idiom; lessons that introduce code
+ * Every fenced code question's explanation says what the code does, traces
+ * it in a table and names the trap; lessons that introduce code
  * translate it right after the block, before any question uses it.
  */
 describe('code questions teach the code', () => {
@@ -13,14 +13,12 @@ describe('code questions teach the code', () => {
     t.questions.filter((q) => q.q.includes('```')).map((q) => ({ topic: t, q })),
   );
 
-  it('every fenced code question explains line by line in plain English', () => {
+  it('every fenced code question explains in short parts with a step table', () => {
     expect(fenced.length).toBeGreaterThanOrEqual(35);
     for (const { topic, q } of fenced) {
-      expect(q.explanation, `${topic.id}: ${q.q.slice(0, 40)}`).toContain(
-        'In plain English, line by line',
-      );
-      // A real translation, not a one-line restatement of the answer.
-      expect(q.explanation.split(/\s+/).length, topic.id).toBeGreaterThan(60);
+      const where = `${topic.id}: ${q.q.slice(0, 40)}`;
+      // Short parts, not one paragraph: what it does, a table, the trap.
+      expect(q.explanation, where).toMatch(/^\*\*What it does:\*\* .+\n\| .+\|\n[\s\S]+\n\*\*Watch out:\*\* /);
     }
   });
 
@@ -75,7 +73,7 @@ describe('code questions teach the code', () => {
   it('every coding pattern model has a plain-English walkthrough', () => {
     for (const pattern of codingPatterns) {
       expect(pattern.walkthrough, pattern.id).toContain('In plain English');
-      expect(pattern.walkthrough.split(/\s+/).length, pattern.id).toBeGreaterThan(40);
+      expect(pattern.walkthrough, pattern.id).toContain('| Code | What it means |');
     }
     const anagram = codingPatterns.find((p) => p.id === 'valid-anagram')!;
     expect(anagram.walkthrough).toContain('get-with-default');

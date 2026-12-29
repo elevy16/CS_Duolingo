@@ -1,6 +1,7 @@
 import raw from './curriculum.json';
 import { extraQuestions } from './extraQuestions';
 import { tracingQuestions } from './tracingQuestions';
+import { workedExamples } from './workedExamples';
 import type { Chunk, Topic, Unit } from '../lib/types';
 
 /**
@@ -23,10 +24,18 @@ export function orderChunks(chunks: Chunk[]): Chunk[] {
   return [...before, ...matching, ...flashcards, ...after];
 }
 
+/** The last lesson of a topic carries its worked example, if it has one. */
+function withExample(topicId: string, chunks: Chunk[]): Chunk[] {
+  const example = workedExamples[topicId];
+  if (!example) return chunks;
+  const last = chunks.map((c) => c.kind).lastIndexOf('learn');
+  return chunks.map((c, i) => (i === last ? { ...c, workedExample: example } : c));
+}
+
 export const units = raw.units as Unit[];
 export const topics = (raw.topics as Topic[]).map((topic) => ({
   ...topic,
-  chunks: orderChunks(topic.chunks),
+  chunks: withExample(topic.id, orderChunks(topic.chunks)),
   // The expanded ETS-style bank rides along everywhere topic.questions
   // is read: practice (dealt five at a time), checkpoints, mixed,
   // boss, and the weighted simulation preferring unseen questions.

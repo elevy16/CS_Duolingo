@@ -19,6 +19,8 @@ export interface Chunk {
   kind: ChunkKind;
   title: string;
   body: string | null;
+  /** How to trace (and build) this topic's code, shown under the lesson. */
+  workedExample?: string;
   /** Guessable predict-first prompt shown before the lesson, when present. */
   predict?: string;
   /** Diagram kind rendered inside this chunk, when present. */
