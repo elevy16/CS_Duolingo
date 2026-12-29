@@ -73,4 +73,13 @@ describe('dictation restart across questions', () => {
     expect(answerBox).toContain('textareaRef.current?.blur()');
     expect(answerBox).toContain("window.matchMedia?.('(pointer: fine)').matches");
   });
+
+  it('finishing releases the microphone so the next card can hear', () => {
+    const hook = source('useDictation.ts');
+    const finish = hook.slice(
+      hook.indexOf('function finishListening'),
+      hook.indexOf('function handleResult'),
+    );
+    expect(finish).toContain('retireCurrent(true)');
+  });
 });

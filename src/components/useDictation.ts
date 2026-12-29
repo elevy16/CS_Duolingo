@@ -189,7 +189,8 @@ export function useDictation({
     detach(recognition);
     if (abort && recognition) {
       try {
-        recognition.abort?.() ?? recognition.stop();
+        if (recognition.abort) recognition.abort();
+        else recognition.stop();
       } catch {
         // Already stopped.
       }
@@ -226,7 +227,10 @@ export function useDictation({
     // handlers makes late events no-ops as well.
     stoppingRef.current = true;
     clearTimers();
-    retireCurrent(false);
+    // Abort, not just stop: the words are already finalized, and iPhone
+    // can leave a merely stopped recognizer holding the microphone, so
+    // the next card's recognizer starts but hears nothing.
+    retireCurrent(true);
     listeningRef.current = false;
     setListening(false);
     setStarting(false);
