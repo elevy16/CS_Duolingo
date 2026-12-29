@@ -108,6 +108,8 @@ const MAX_QUICK_RESTARTS = 6;
 const START_WATCHDOG_MS = 3500;
 /** One automatic fresh-instance retry before giving up with a note. */
 const MAX_START_ATTEMPTS = 2;
+/** Started, but not one word back in this long: the recognizer is deaf. */
+const SILENCE_MS = 7000;
 
 export interface Dictation {
   listening: boolean;
@@ -118,6 +120,8 @@ export interface Dictation {
   /** Italic live words not yet finalized. */
   interimText: string;
   micNote: string;
+  /** The mic stayed silent through a restart; offer another way to answer. */
+  deaf: boolean;
   toggleMic: () => void;
   /** Stop dictation now, finalizing interim words. Safe when idle. */
   stop: () => void;
@@ -150,6 +154,10 @@ export function useDictation({
   const [interimText, setInterimText] = useState('');
   const [micNote, setMicNote] = useState('');
 
+  const [deaf, setDeaf] = useState(false);
+
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heardRef = useRef(false);
   const recognitionRef = useRef<RecognitionLike | null>(null);
   const sessionRef = useRef<DictationSession>(startDictationSession(initial));
   const wantListeningRef = useRef(false);
@@ -169,8 +177,10 @@ export function useDictation({
   function clearTimers() {
     if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
     if (watchdogTimerRef.current) clearTimeout(watchdogTimerRef.current);
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
     restartTimerRef.current = null;
     watchdogTimerRef.current = null;
+    silenceTimerRef.current = null;
   }
 
   function detach(recognition: RecognitionLike | null) {
@@ -243,6 +253,9 @@ export function useDictation({
   function handleResult(event: RecognitionEventLike) {
     if (stoppingRef.current) return; // Already finalized on tap-to-stop.
     quickRestartsRef.current = 0;
+    heardRef.current = true;
+    setDeaf(false);
+    setMicNote('');
     const segments: SpeechResultSegment[] = [];
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
@@ -394,6 +407,29 @@ export function useDictation({
     }
   }
 
+  /**
+   * iPhone sometimes starts a recognizer that never returns a word and
+   * never errors. Swap in a fresh one once; if that is silent too, say so.
+   */
+  function watchForSilence(restarted: boolean) {
+    silenceTimerRef.current = setTimeout(() => {
+      if (heardRef.current || !wantListeningRef.current || stoppingRef.current) return;
+      if (restarted) {
+        setDeaf(true);
+        setMicNote('The mic is on but no words are coming through.');
+        return;
+      }
+      clearTimers();
+      retireCurrent(true);
+      setStarting(true);
+      restartTimerRef.current = setTimeout(() => {
+        if (!wantListeningRef.current || stoppingRef.current) return;
+        launch(0);
+        watchForSilence(true);
+      }, 400);
+    }, SILENCE_MS);
+  }
+
   function stop() {
     if (!listeningRef.current) return;
     // Finalize the italic interim words right now, then stop
@@ -439,7 +475,10 @@ export function useDictation({
     setListening(true);
     setStarting(true);
     callbacksRef.current.onListeningChange?.(true);
+    heardRef.current = false;
+    setDeaf(false);
     launch(0);
+    watchForSilence(false);
   }
 
   function reset(text = '') {
@@ -460,6 +499,7 @@ export function useDictation({
     setCommittedText(text);
     setInterimText('');
     setMicNote('');
+    setDeaf(false);
   }
 
   return {
@@ -468,6 +508,7 @@ export function useDictation({
     committedText,
     interimText,
     micNote,
+    deaf,
     toggleMic,
     stop,
     reset,

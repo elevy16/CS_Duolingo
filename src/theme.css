@@ -279,3 +279,11 @@ h2 { letter-spacing: -0.015em; }
 .summit-camps small { color: var(--muted); }
 /* Labels stay readable where they cross the trail. */
 .summit-scene text { paint-order: stroke; stroke: var(--sky); stroke-width: 4; stroke-linejoin: round; }
+
+/* Flashcard answer by keyboard, for when the mic will not cooperate. */
+.flashcard-typed { display: grid; gap: 10px; margin-top: 12px; }
+.flashcard-typed textarea {
+  width: 100%; box-sizing: border-box; padding: 12px; border-radius: 14px; resize: vertical;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 16px;
+}

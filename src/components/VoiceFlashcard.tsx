@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Card } from '../lib/types';
 import { gradeAnswer, type AiGrade } from '../lib/tutor';
 import {
@@ -37,6 +37,8 @@ export function VoiceFlashcard({
   const [grade, setGrade] = useState<AiGrade | null>(null);
   const [fallback, setFallback] = useState(false);
   const [note, setNote] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState('');
 
   const dictation = useDictation({
     onStop: (finalText) => {
@@ -49,6 +51,15 @@ export function VoiceFlashcard({
       void gradeSaid(said);
     },
   });
+
+  // A silent mic is switched off, so the keyboard's mic can use it.
+  useEffect(() => {
+    if (!dictation.deaf) return;
+    dictation.reset();
+    setTyping(true);
+    setNote('The mic was on but no words came through.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dictation.deaf]);
 
   async function gradeSaid(said: string) {
     setGrading(true);
@@ -127,6 +138,31 @@ export function VoiceFlashcard({
             )}
           </div>
         </>
+      ) : typing ? (
+        <form
+          className="flashcard-typed"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const said = typed.trim();
+            if (said.length < 3 || grading) return;
+            dictation.reset();
+            void gradeSaid(said);
+          }}
+        >
+          <textarea
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            rows={3}
+            aria-label={`What ${card.front} means`}
+            placeholder="Type it, or tap the mic on your keyboard and talk"
+          />
+          <button type="submit" className="primary" disabled={grading || typed.trim().length < 3}>
+            Check my answer
+          </button>
+          <button type="button" className="secondary" onClick={() => { setTyping(false); setNote(''); }}>
+            Use the app mic
+          </button>
+        </form>
       ) : (
         <div className="button-row">
           <button
@@ -142,6 +178,11 @@ export function VoiceFlashcard({
                 ? '🔴 Listening… tap to stop'
                 : '🎤 Say what it means'}
           </button>
+          {!dictation.listening && (
+            <button type="button" className="secondary" disabled={grading} onClick={() => setTyping(true)}>
+              Type instead
+            </button>
+          )}
         </div>
       )}
     </div>
