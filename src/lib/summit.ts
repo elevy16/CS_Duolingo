@@ -61,3 +61,28 @@ export function weekOf(today: string): string[] {
   const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
   return Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - weekday));
 }
+
+export interface Camp {
+  /** Phase numbers standing at this spot, in order. */
+  numbers: number[];
+  point: Point;
+}
+
+/**
+ * Short phases can start almost at the same altitude. Camps that would
+ * touch share one badge, and a badge that would sit on a flag drops
+ * just below it.
+ */
+export function placeCamps(camps: { number: number; point: Point }[], flags: Point[]): Camp[] {
+  const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 30;
+  const groups: Camp[] = [];
+  for (const camp of camps) {
+    const last = groups[groups.length - 1];
+    if (last && near(last.point, camp.point)) last.numbers.push(camp.number);
+    else groups.push({ numbers: [camp.number], point: camp.point });
+  }
+  return groups.map((group) => {
+    const flag = flags.find((f) => near(f, group.point));
+    return flag ? { ...group, point: [flag[0], flag[1] + 20] as Point } : group;
+  });
+}

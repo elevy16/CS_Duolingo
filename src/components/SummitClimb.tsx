@@ -1,6 +1,6 @@
 import { formatMftDate, type PlanAnalytics } from '../lib/plan';
 import { diffDaysISO } from '../lib/planPhases';
-import { chunksPlannedOn, pointAt, shareBy, TRAIL, weekOf, type Point } from '../lib/summit';
+import { chunksPlannedOn, placeCamps, pointAt, shareBy, TRAIL, weekOf, type Point } from '../lib/summit';
 import type { Progress } from '../lib/types';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -34,6 +34,18 @@ export function SummitClimb({ plan, progress, today }: { plan: PlanAnalytics; pr
   const percent = Math.round((plan.doneChunks / Math.max(1, plan.totalChunks)) * 100);
   const interview = progress.interviewDate && progress.interviewDate >= today ? progress.interviewDate : null;
   const camps = plan.phases.filter((p) => p.end >= today);
+  const interviewPoint = interview ? pointAt(shareBy(interview, math)).point : null;
+  const badges = placeCamps(
+    camps.flatMap((phase, i) => {
+      if (phase.start <= today) return [];
+      const share = shareBy(phase.start, math);
+      const { point } = pointAt(share);
+      // A camp you are practically standing on would hide under your dot.
+      const underYou = Math.hypot(point[0] - here.point[0], point[1] - here.point[1]) < 24;
+      return share >= 0.97 || underYou ? [] : [{ number: i + 1, point }];
+    }),
+    interviewPoint ? [interviewPoint] : [],
+  );
   const summitLabel = plan.mftDate ? `MFT · ${formatMftDate(plan.mftDate)}` : 'Your summit';
   const headline = plan.daysLeft !== null && plan.daysLeft > 0
     ? `${plan.daysLeft} days to the summit`
@@ -64,19 +76,20 @@ export function SummitClimb({ plan, progress, today }: { plan: PlanAnalytics; pr
         <path className="summit-snow" d="M160 56 196 127 178 116 164 132 147 115 124 127z" />
         <path className="summit-trail" d={line(TRAIL)} />
         <path className="summit-climbed" d={line(here.passed)} />
-        {camps.map((phase, i) => {
-          const share = phase.start <= today ? null : shareBy(phase.start, math);
-          if (share === null || share >= 0.97) return null;
-          const [x, y] = pointAt(share).point;
+        {badges.map((camp) => {
+          const label = camp.numbers.length > 1
+            ? `${camp.numbers[0]}–${camp.numbers[camp.numbers.length - 1]}`
+            : `${camp.numbers[0]}`;
+          const width = camp.numbers.length > 1 ? 34 : 20;
           return (
-            <g key={phase.start} className="summit-camp" transform={`translate(${x} ${y})`}>
-              <circle r="10" />
-              <text y="4" textAnchor="middle">{i + 1}</text>
+            <g key={label} className="summit-camp" transform={`translate(${camp.point[0]} ${camp.point[1]})`}>
+              <rect x={-width / 2} y="-10" width={width} height="20" rx="10" />
+              <text y="4" textAnchor="middle">{label}</text>
             </g>
           );
         })}
-        {interview && (
-          <Marker className="summit-interview" at={pointAt(shareBy(interview, math)).point}
+        {interview && interviewPoint && (
+          <Marker className="summit-interview" at={interviewPoint}
             label={`Interview · ${formatMftDate(interview)}`} />
         )}
         <Marker className="summit-goal" at={TRAIL[TRAIL.length - 1]} label={summitLabel} />

@@ -248,7 +248,7 @@ h2 { letter-spacing: -0.015em; }
 .summit-trail, .summit-climbed { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .summit-trail { stroke: var(--trail); stroke-width: 3.500; stroke-dasharray: 1 9; }
 .summit-climbed { stroke: #22c55e; stroke-width: 6; }
-.summit-camp circle { fill: var(--sky); stroke: var(--brand); stroke-width: 2.500; }
+.summit-camp rect { fill: var(--sky); stroke: var(--brand); stroke-width: 2.500; }
 .summit-scene .summit-camp text { font-size: 11px; }
 .summit-flag { stroke-width: 2.200; stroke-linejoin: round; }
 .summit-goal .summit-flag, .summit-goal circle { fill: #f43f5e; stroke: #f43f5e; }
