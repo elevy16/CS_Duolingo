@@ -21,6 +21,8 @@ export interface Chunk {
   body: string | null;
   /** How to trace (and build) this topic's code, shown under the lesson. */
   workedExample?: string;
+  /** Tap-through build task shown inside the worked example. */
+  build?: import('../data/buildSteps').Build;
   /** Guessable predict-first prompt shown before the lesson, when present. */
   predict?: string;
   /** Diagram kind rendered inside this chunk, when present. */

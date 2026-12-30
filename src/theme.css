@@ -305,3 +305,19 @@ h2 { letter-spacing: -0.015em; }
 .plan-note div { flex: 1; }
 .plan-note p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
 .plan-note button { width: 32px; height: 32px; flex: none; padding: 0; border: none; background: none; color: var(--muted); font-size: 22px; box-shadow: none; }
+
+/* Tap-through build walkthroughs. */
+.stepper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 10px 0; }
+.stepper p { margin: 0; }
+.stepper-say { min-height: 3em; font-weight: 700; line-height: 1.5; }
+.stepper-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 42px; }
+.stepper-label { width: 70px; flex: none; font-size: 12px; font-weight: 800; color: var(--muted); }
+.stepper-box { min-width: 38px; padding: 8px; border-radius: 10px; text-align: center; font-weight: 800; background: var(--soft); border: 2px solid var(--border); }
+.stepper-box.marked { background: var(--brand); border-color: var(--brand); color: #fff; }
+.stepper-empty { font-size: 13px; color: var(--muted); }
+.stepper-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.stepper-controls button { margin: 0; }
+.stepper p.stepper-count { font-size: 12px; text-align: center; color: var(--muted); }
+.stepper .stepper-code { margin: 0; padding: 12px 8px; font-size: 12px; line-height: 1.7; white-space: pre; }
+.stepper-code span { display: block; padding: 0 4px; border-radius: 6px; white-space: pre; }
+.stepper-code span.lit { background: var(--brand); color: #fff; }

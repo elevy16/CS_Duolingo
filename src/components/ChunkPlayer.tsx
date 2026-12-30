@@ -10,6 +10,7 @@ import { TutorPanel } from './TutorPanel';
 import { GradeFeedback } from './GradeFeedback';
 import { VoiceFlashcard } from './VoiceFlashcard';
 import { Explanation } from './Explanation';
+import { BuildStepper } from './BuildStepper';
 import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
 import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
@@ -631,7 +632,11 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
       {chunk.workedExample && (
         <section className="worked-example">
           <h3>Worked example</h3>
-          <LessonText text={chunk.workedExample} />
+          <LessonText
+            key={chunk.id}
+            text={chunk.workedExample}
+            diagram={chunk.build && <BuildStepper build={chunk.build} />}
+          />
         </section>
       )}
       <hr />

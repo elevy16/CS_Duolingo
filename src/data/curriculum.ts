@@ -2,6 +2,7 @@ import raw from './curriculum.json';
 import { extraQuestions } from './extraQuestions';
 import { tracingQuestions } from './tracingQuestions';
 import { workedExamples } from './workedExamples';
+import { builds } from './buildSteps';
 import type { Chunk, Topic, Unit } from '../lib/types';
 
 /**
@@ -29,7 +30,7 @@ function withExample(topicId: string, chunks: Chunk[]): Chunk[] {
   const example = workedExamples[topicId];
   if (!example) return chunks;
   const last = chunks.map((c) => c.kind).lastIndexOf('learn');
-  return chunks.map((c, i) => (i === last ? { ...c, workedExample: example } : c));
+  return chunks.map((c, i) => (i === last ? { ...c, workedExample: example, build: builds[topicId] } : c));
 }
 
 export const units = raw.units as Unit[];
