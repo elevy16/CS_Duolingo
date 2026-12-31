@@ -12,6 +12,7 @@ import { VoiceFlashcard } from './VoiceFlashcard';
 import { Explanation } from './Explanation';
 import { BuildStepper } from './BuildStepper';
 import { CodeLadder } from './CodeLadder';
+import { TallyTrace } from './TallyTrace';
 import { ladders } from '../data/ladders';
 import { lineNotes } from '../data/codeWords';
 import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
@@ -638,6 +639,7 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
           <LessonText
             key={chunk.id}
             text={chunk.workedExample}
+            trace={topic.id === 'hash-map' && <TallyTrace />}
             diagram={chunk.build && (ladders[topic.id]
               ? <CodeLadder build={chunk.build} notes={lineNotes[topic.id]} ladder={ladders[topic.id]} />
               : <BuildStepper build={chunk.build} notes={lineNotes[topic.id]} />)}

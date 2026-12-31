@@ -18,6 +18,8 @@ interface Example {
   head: string[];
   rows: string[][];
   tip: string;
+  /** A tap-through trace replaces the symbol list and table. */
+  live?: boolean;
 }
 
 export const examples: Record<string, Example> = {
@@ -40,6 +42,7 @@ export const examples: Record<string, Example> = {
     tip: '16 took 4 halvings, and 2 to the power 4 is 16. That is what log n means.',
   },
   'hash-map': {
+    live: true,
     symbols: [['`{}`', 'an empty map'], ['`m[key] = v`', 'save v under key, replacing any old value'], ['`m.get(key, 0)`', 'the value, or 0 if the key is missing'], ['`set()`', 'a collection that keeps one copy of each value'], ['`len(x)`', 'how many items']],
     code: 'seen = {}\nfor c in "noon":\n    seen[c] = seen.get(c, 0) + 1',
     head: ['`c`', '`seen`'], rows: [['n', 'n:1'], ['o', 'n:1, o:1'], ['o', 'n:1, o:2'], ['n', 'n:2, o:2']],
@@ -156,14 +159,16 @@ export const examples: Record<string, Example> = {
 };
 
 function render(e: Example, build?: Build): string {
-  const parts = [
-    '### Words and symbols',
-    table(['You will see', 'It means'], e.symbols),
-    '### Trace it',
-    fence(e.code),
-    table(e.head, e.rows),
-    `**Tip:** ${e.tip}`,
-  ];
+  const parts = e.live
+    ? ['### Trace it', '[[trace]]']
+    : [
+        '### Words and symbols',
+        table(['You will see', 'It means'], e.symbols),
+        '### Trace it',
+        fence(e.code),
+        table(e.head, e.rows),
+        `**Tip:** ${e.tip}`,
+      ];
   if (build) {
     parts.push(
       '### Build it (interviews)',

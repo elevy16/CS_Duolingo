@@ -45,10 +45,13 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 export function LessonText({
   text,
   diagram,
+  trace,
 }: {
   text: string;
   /** Rendered where a lone [[diagram]] line appears; appended by caller if absent. */
   diagram?: ReactNode;
+  /** Rendered where a lone [[trace]] line appears. */
+  trace?: ReactNode;
 }) {
   const blocks: ReactNode[] = [];
   const lines = text.split('\n');
@@ -117,6 +120,11 @@ export function LessonText({
     if (trimmed === '[[diagram]]') {
       flushParagraph();
       if (diagram) blocks.push(<div key={key++}>{diagram}</div>);
+      continue;
+    }
+    if (trimmed === '[[trace]]') {
+      flushParagraph();
+      if (trace) blocks.push(<div key={key++}>{trace}</div>);
       continue;
     }
     if (trimmed.startsWith('### ')) {
