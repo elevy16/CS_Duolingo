@@ -28,7 +28,7 @@ export function TallyTrace() {
   return (
     <div className="stepper">
       <p className="stepper-say" aria-live="polite">
-        {!c ? 'This counts the letters in "noon". First, get a blank tally sheet. Tap Next.'
+        {!c ? 'This counts the letters in "noon". {} makes an empty map: a blank tally sheet that will hold each letter and its count. Tap Next.'
           : old ? `"${c}" is already on the sheet with ${old}, so it becomes ${old + 1}.`
           : `"${c}" is not on the sheet yet, so it starts at 0, then add 1.`}
       </p>

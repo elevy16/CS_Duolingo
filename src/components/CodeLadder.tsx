@@ -40,7 +40,7 @@ function Guess({ build }: { build: Build }) {
       ))}
       {next ? (
         <>
-          <p aria-live="polite">{wrong === null ? 'Which line runs next? Tap it.' : 'Not that one. Think about what has to happen now.'}</p>
+          <p aria-live="polite">{wrong === null ? 'Tap the line that does the next step. (A for line only hands you the next letter.)' : 'Not that one. Think about what has to happen now.'}</p>
           <pre className="code-block stepper-code">
             {build.code.split('\n').map((line, i) => (
               <button type="button" key={i} className={i === wrong ? 'picked' : undefined}
