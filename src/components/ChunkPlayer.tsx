@@ -20,6 +20,10 @@ import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../
 import { quickCheck } from '../data/quickChecks';
 import { LessonText, hasDiagramMarker } from './LessonText';
 import { InlineCodeText, QuestionText } from './QuestionText';
+import { StepTrace } from './StepTrace';
+import { CodeHelp } from './CodeHelp';
+import { traces } from '../data/traces';
+import { examples } from '../data/workedExamples';
 import { ComeBackFlag } from './ComeBackFlag';
 import { StudyTools } from './StudyTools';
 import type { Card } from '../lib/types';
@@ -639,7 +643,8 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
           <LessonText
             key={chunk.id}
             text={chunk.workedExample}
-            trace={topic.id === 'hash-map' && <TallyTrace />}
+            trace={topic.id === 'hash-map' ? <TallyTrace />
+            : traces[topic.id] && <StepTrace code={examples[topic.id].code} steps={traces[topic.id]} />}
             diagram={chunk.build && (ladders[topic.id]
               ? <CodeLadder build={chunk.build} notes={lineNotes[topic.id]} ladder={ladders[topic.id]} />
               : <BuildStepper build={chunk.build} notes={lineNotes[topic.id]} />)}
@@ -890,6 +895,7 @@ function MultipleChoice({
       {picked !== null && (
         <div className="reveal">
           <Explanation text={explanation} lead={correct ? 'Right.' : 'Not quite.'} />
+          <CodeHelp text={question} />
           {reviewOnWrong && !correct && <p className="hint">Review tomorrow.</p>}
           <button className="primary" onClick={() => onDone(correct)}>
             Continue

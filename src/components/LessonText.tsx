@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { CodeLines } from './CodeLines';
+import { codeNotes } from '../data/codeNotes';
 
 /**
  * Safe markdown-lite renderer for learn-chunk bodies.
@@ -95,10 +97,14 @@ export function LessonText({
     const trimmed = line.trim();
     if (code !== null) {
       if (trimmed.startsWith('```')) {
+        const source = code.join('\n').trimEnd();
+        const notes = codeNotes[source];
         blocks.push(
-          <pre key={key++} className="code-block lesson-code">
-            {code.join('\n')}
-          </pre>,
+          notes ? (
+            <div key={key++} className="stepper"><CodeLines code={source} notes={notes} /></div>
+          ) : (
+            <pre key={key++} className="code-block lesson-code">{source}</pre>
+          ),
         );
         code = null;
       } else {

@@ -75,6 +75,7 @@ import type { DeckResult } from './lib/progress';
 import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
 import { InlineCodeText, QuestionText } from './components/QuestionText';
+import { CodeHelp } from './components/CodeHelp';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
@@ -1847,6 +1848,7 @@ function Checkpoint({
       {picked !== null && (
         <div className="reveal">
           <Explanation text={question.explanation} />
+          <CodeHelp text={question.q} />
           <button
             className="primary"
             onClick={() => {
@@ -1963,6 +1965,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
       {picked !== null && (
         <div className="reveal">
           {!timedMinutes && <Explanation text={question.explanation} />}
+          {!timedMinutes && <CodeHelp text={question.q} />}
           {timedMinutes && <p className="hint">Explanations come after the simulation, like the real test.</p>}
           <button className="primary" onClick={() => {
             if (index + 1 >= items.length || (timedMinutes && secondsLeft === 0)) finish(score, answers);
@@ -2052,6 +2055,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
       {picked !== null && (
         <div className="reveal">
           <Explanation text={error.explanation} />
+          <CodeHelp text={error.question} />
           <button className="primary" onClick={() => { setPicked(null); if (index + 1 >= errors.length) onExit(); else setIndex(index + 1); }}>
             {index + 1 >= errors.length ? 'Done' : 'Next mistake'}
           </button>
@@ -2127,6 +2131,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
           ) : (
             <div className="reveal">
               <Explanation text={entry.explanation} />
+              <CodeHelp text={entry.question} />
               <div className="button-row">
                 <button className="primary" onClick={() => setRecallCorrect(true)}>I had it</button>
                 <button className="secondary" onClick={() => setRecallCorrect(false)}>Still shaky</button>
@@ -2158,7 +2163,10 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
                 : 'Not quite, so it stays flagged and comes back tomorrow. No heart lost.'}
           </p>
           {!isRecall && (
-            <Explanation text={entry.explanation} />
+            <>
+              <Explanation text={entry.explanation} />
+              <CodeHelp text={entry.question} />
+            </>
           )}
           <button
             className="primary"
