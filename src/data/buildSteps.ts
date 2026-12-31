@@ -9,6 +9,8 @@ export interface BuildStep {
   at: string;
   /** Rows of boxes: a label and its items, separated by spaces. [x] is highlighted. */
   rows: [string, string][];
+  /** Written-out working, one line each. A leading > marks the new one. */
+  work?: string[];
 }
 
 export interface Build {
@@ -30,6 +32,8 @@ export function litLines(code: string, at: string): number[] {
 }
 
 const s = (say: string, at: string, ...rows: [string, string][]): BuildStep => ({ say, at, rows });
+
+const w = (say: string, at: string, ...work: string[]): BuildStep => ({ say, at, rows: [], work });
 
 export const builds: Record<string, Build> = {
   'stacks-queues': {
@@ -115,20 +119,28 @@ export const builds: Record<string, Build> = {
   },
   'recursion': {
     task: 'Add up a list using recursion (a function that calls itself).',
+    intro: '`nums[0]` is the first number. `nums[1:]` is everything after it. For [4, 2, 3] those are 4, and [2, 3].',
     code: `def total(nums):
     if not nums:
         return 0
     rest = total(nums[1:])
     return nums[0] + rest`,
-    use: 'You call `total([4, 2, 3])` once. It calls itself for the smaller lists.',
+    use: 'The idea: a total is the first number plus the total of the rest.',
     steps: [
-      s('total([4,2,3]) needs the sum of the rest first, so it waits.', 'rest = total', ['waiting', '4'], ['list now', '2 3']),
-      s('total([2,3]) also waits.', 'rest = total', ['waiting', '4 2'], ['list now', '3']),
-      s('total([3]) waits too.', 'rest = total', ['waiting', '4 2 3'], ['list now', '']),
-      s('The empty list is easy: 0. This stops the calling.', 'return 0', ['waiting', '4 2 3'], ['answer', '0']),
-      s('Now finish the waiting calls, newest first: 3 + 0.', 'return nums[0]', ['waiting', '4 2'], ['answer', '3']),
-      s('2 + 3.', 'return nums[0]', ['waiting', '4'], ['answer', '5']),
-      s('4 + 5. Done.', 'return nums[0]', ['waiting', ''], ['answer', '9']),
+      w('Total of [4,2,3] is 4 plus the total of [2,3]. We do not know that yet, so write ? and wait.', 'rest = total',
+        '>total([4,2,3]) = 4 + ?'),
+      w('To find that ?, ask the same question about [2,3].', 'rest = total',
+        'total([4,2,3]) = 4 + ?', '>total([2,3])   = 2 + ?'),
+      w('And again for [3]. The rest after 3 is an empty list.', 'rest = total',
+        'total([4,2,3]) = 4 + ?', 'total([2,3])   = 2 + ?', '>total([3])     = 3 + ?'),
+      w('An empty list adds up to 0. No more asking: this is the first real answer.', 'return 0',
+        'total([4,2,3]) = 4 + ?', 'total([2,3])   = 2 + ?', 'total([3])     = 3 + ?', '>total([])      = 0'),
+      w('Now go back up. That 0 fills the ? for [3].', 'return nums[0]',
+        'total([4,2,3]) = 4 + ?', 'total([2,3])   = 2 + ?', '>total([3])     = 3 + 0 = 3'),
+      w('That 3 fills the ? for [2,3].', 'return nums[0]',
+        'total([4,2,3]) = 4 + ?', '>total([2,3])   = 2 + 3 = 5'),
+      w('That 5 fills the first ?. Done: the answer is 9.', 'return nums[0]',
+        '>total([4,2,3]) = 4 + 5 = 9'),
     ],
     mistake: 'Forgetting the empty-list case. Then the calls never stop.',
   },

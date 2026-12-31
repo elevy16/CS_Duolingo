@@ -28,6 +28,13 @@ export function BuildStepper({ build, notes }: { build: Build; notes: string[] }
           {!items && <span className="stepper-empty">empty</span>}
         </div>
       ))}
+      {step.work && (
+        <pre className="code-block stepper-code">
+          {step.work.map((line) => (
+            <span key={line} className={line.startsWith('>') ? 'lit' : undefined}>{line.replace('>', '')}</span>
+          ))}
+        </pre>
+      )}
       <CodeLines code={build.code} notes={notes} lit={lit} />
       <div className="stepper-controls">
         <button type="button" className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
