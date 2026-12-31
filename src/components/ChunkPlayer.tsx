@@ -422,39 +422,27 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
 
   if (phase === 'done') {
     const sorted = [...results].sort((a, b) => a.pieceIndex - b.pieceIndex);
-    const modelAnswers = sorted.filter((r) => r.modelAnswer);
     return (
       <div>
-        <h4>The pieces together</h4>
+        <h4>Perfect answers</h4>
         {sorted.map((result) => (
           <div key={result.pieceIndex} className="reveal">
             <p className="lesson-text">
-              {result.status === 'skipped' ? '✓ ' : result.status === 'moved-on' ? '→ ' : '✓ '}
               <strong>{result.question}</strong>
             </p>
-            {result.status === 'skipped' ? (
-              <p className="hint">Already covered in your earlier answer.</p>
-            ) : (
-              <>
-                <p className="lesson-text">{result.answer}</p>
-                {result.fix && <p className="hint">Sharpen: {result.fix}</p>}
-                {result.status === 'moved-on' && (
-                  <p className="hint">Review tomorrow.</p>
-                )}
-              </>
+            <p className="lesson-text">
+              {result.modelAnswer ||
+                keyPointsForConcepts(topic, pieces[result.pieceIndex].concepts, 3).join(' ')}
+            </p>
+            {result.status === 'moved-on' && <p className="hint">Review tomorrow.</p>}
+            {result.answer && (
+              <details className="my-answer">
+                <summary>What I said</summary>
+                <p className="hint">{result.answer}</p>
+              </details>
             )}
           </div>
         ))}
-        {modelAnswers.length > 0 && (
-          <details className="model-answer">
-            <summary>Short answers to compare</summary>
-            {modelAnswers.map((result) => (
-              <p key={result.pieceIndex} className="lesson-text">
-                <strong>{result.question}</strong> {result.modelAnswer}
-              </p>
-            ))}
-          </details>
-        )}
         {flags && (
           <ComeBackFlag
             flagged={flags.isFlagged(topic.id, topic.teachBackPrompt)}

@@ -12,12 +12,14 @@ export function StepTrace({ code, steps }: { code: string; steps: TraceStep[] })
     <div className="stepper">
       <CodeLines code={code} notes={codeNotes[code] ?? []} lit={line} />
       <p className="stepper-say" aria-live="polite">{say}</p>
-      {boxes.map(([label, value]) => (
-        <div className="stepper-row" key={label}>
-          <span className="stepper-label">{label}</span>
-          <b>{value}</b>
-        </div>
-      ))}
+      <dl className="trace-state">
+        {boxes.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       <div className="stepper-controls">
         <button type="button" className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
         <button type="button" className="primary" onClick={() => setAt(last ? 0 : at + 1)}>

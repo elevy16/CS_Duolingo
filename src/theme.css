@@ -344,3 +344,8 @@ h2 { letter-spacing: -0.015em; }
 .ladder-choices button.wrong { border-color: #d64545; }
 .ladder-editor { width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 16px; line-height: 1.5; padding: 10px; border-radius: 12px; white-space: pre; overflow-x: auto; }
 .tutor-review { white-space: pre-wrap; padding: 12px; border: 2px solid var(--brand); border-radius: 14px; line-height: 1.6; }
+.my-answer summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+.trace-state { margin: 0; padding: 6px 12px; min-height: 58px; display: grid; align-content: center; gap: 2px; border-radius: 12px; background: var(--soft); }
+.trace-state div { display: flex; gap: 10px; align-items: baseline; }
+.trace-state dt { min-width: 76px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.trace-state dd { margin: 0; font-weight: 800; }
