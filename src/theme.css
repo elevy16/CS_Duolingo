@@ -318,6 +318,28 @@ h2 { letter-spacing: -0.015em; }
 .stepper-controls { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .stepper-controls button { margin: 0; }
 .stepper p.stepper-count { font-size: 12px; text-align: center; color: var(--muted); }
-.stepper .stepper-code { margin: 0; padding: 12px 8px; font-size: 12px; line-height: 1.7; white-space: pre; }
+.stepper .stepper-code { margin: 0; padding: 10px 6px; font-size: 11.5px; line-height: 1.7; white-space: pre; }
 .stepper-code span { display: block; padding: 0 4px; border-radius: 6px; white-space: pre; }
-.stepper-code span.lit { background: var(--brand); color: #fff; }
+.stepper-code button { display: block; width: 100%; margin: 0; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; white-space: pre; box-shadow: none; min-height: 0; }
+.stepper-code button.picked { outline: 2px solid var(--brand); outline-offset: -2px; }
+.stepper-code button.lit { background: var(--brand); color: #fff; }
+.code-hint { font-size: 12px; color: var(--muted); }
+.code-help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; border: 2px solid var(--brand); border-radius: 14px; }
+.code-help code { font-size: 12px; overflow-wrap: anywhere; }
+.code-help .code-block { margin: 0; padding: 8px; font-size: 12px; white-space: pre-wrap; }
+.code-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.code-chips button { width: auto; margin: 0; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--border); background: var(--soft); color: inherit; font-weight: 800; box-shadow: none; }
+.code-chips button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.code-word { display: grid; gap: 8px; }
+
+/* Code ladder. */
+.ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ladder-rungs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ladder-rungs button { margin: 0; padding: 8px 2px; font-size: 12px; font-weight: 800; border-radius: 10px; border: 2px solid var(--border); background: var(--soft); color: inherit; box-shadow: none; }
+.ladder-rungs button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ladder-choices { display: grid; gap: 6px; }
+.ladder-choices button { width: 100%; margin: 0; padding: 10px; text-align: left; border: 2px solid var(--border); border-radius: 10px; background: var(--soft); color: inherit; box-shadow: none; }
+.ladder-choices code { font-size: 12px; }
+.ladder-choices button.right { border-color: #22a06b; }
+.ladder-choices button.wrong { border-color: #d64545; }
+.ladder-editor { width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; font-size: 16px; line-height: 1.5; padding: 10px; border-radius: 12px; white-space: pre; }

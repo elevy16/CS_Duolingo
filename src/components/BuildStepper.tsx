@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { litLines, type Build } from '../data/buildSteps';
 import { InlineCodeText } from './QuestionText';
+import { CodeLines } from './CodeLines';
 
 /** One step at a time: what happens, the boxes, and the line doing it. */
-export function BuildStepper({ build }: { build: Build }) {
+export function BuildStepper({ build, notes }: { build: Build; notes: string[] }) {
   const [at, setAt] = useState(0);
   const step = build.steps[at];
   const lit = litLines(build.code, step.at)[0];
   const last = at === build.steps.length - 1;
   return (
     <div className="stepper">
+      {build.intro && <p className="lesson-text"><InlineCodeText text={build.intro.replace(/\*\*/g, '')} /></p>}
       <p className="lesson-text"><InlineCodeText text={build.use} /></p>
       <p className="stepper-say" aria-live="polite">{step.say}</p>
       {step.rows.map(([label, items]) => (
@@ -26,11 +28,7 @@ export function BuildStepper({ build }: { build: Build }) {
           {!items && <span className="stepper-empty">empty</span>}
         </div>
       ))}
-      <pre className="code-block stepper-code">
-        {build.code.split('\n').map((line, i) => (
-          <span key={i} className={i === lit ? 'lit' : undefined}>{line || ' '}</span>
-        ))}
-      </pre>
+      <CodeLines code={build.code} notes={notes} lit={lit} />
       <div className="stepper-controls">
         <button type="button" className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
         <button type="button" className="primary" onClick={() => setAt(last ? 0 : at + 1)}>

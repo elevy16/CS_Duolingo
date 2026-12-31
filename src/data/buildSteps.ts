@@ -18,6 +18,8 @@ export interface Build {
   use: string;
   steps: BuildStep[];
   mistake: string;
+  /** Plain words to read before the first step. */
+  intro?: string;
 }
 
 /** The line a step points at: an exact line wins over a partial match. */
@@ -31,6 +33,7 @@ const s = (say: string, at: string, ...rows: [string, string][]): BuildStep => (
 
 export const builds: Record<string, Build> = {
   'stacks-queues': {
+    intro: 'A **stack** is a pile: you take the newest. A **queue** is a line: the oldest leaves first. We only have piles, so we use two: `inbox` for arrivals and `outbox` for leaving. We made up those names.',
     task: 'Make a queue (a line: oldest leaves first) using only two stacks (piles: newest leaves first).',
     code: `class Queue:
     def __init__(self):
@@ -54,10 +57,10 @@ export const builds: Record<string, Build> = {
       s('Call dequeue(). "out" is empty, so we must move things over.', 'if not self.outbox:', ['in', 'A B'], ['out', '']),
       s('Take B off the top of "in" and put it on "out".', 'self.outbox.append(x)', ['in', 'A'], ['out', 'B']),
       s('Then A. Now A is on top: the order flipped.', 'self.outbox.append(x)', ['in', ''], ['out', 'B A']),
-      s('Take the top of "out". You get A, who came first.', 'return self.outbox.pop()', ['in', ''], ['out', 'B'], ['served', 'A']),
-      s('Call enqueue("C"): new items still go on "in".', 'self.inbox.append(x)', ['in', 'C'], ['out', 'B'], ['served', 'A']),
-      s('Call dequeue(). "out" is not empty, so skip the moving.', 'if not self.outbox:', ['in', 'C'], ['out', 'B'], ['served', 'A']),
-      s('Take the top of "out": B. First in, first out.', 'return self.outbox.pop()', ['in', 'C'], ['out', ''], ['served', 'A B']),
+      s('Take the top of "out". You get A, who came first.', 'return self.outbox.pop()', ['in', ''], ['out', 'B'], ['given back', 'A']),
+      s('Call enqueue("C"): new items still go on "in".', 'self.inbox.append(x)', ['in', 'C'], ['out', 'B'], ['given back', 'A']),
+      s('Call dequeue(). "out" is not empty, so skip the moving.', 'if not self.outbox:', ['in', 'C'], ['out', 'B'], ['given back', 'A']),
+      s('Take the top of "out": B. First in, first out.', 'return self.outbox.pop()', ['in', 'C'], ['out', ''], ['given back', 'A B']),
     ],
     mistake: 'Moving items while "out" still has some. That buries older items under newer ones.',
   },

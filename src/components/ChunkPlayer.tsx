@@ -11,6 +11,9 @@ import { GradeFeedback } from './GradeFeedback';
 import { VoiceFlashcard } from './VoiceFlashcard';
 import { Explanation } from './Explanation';
 import { BuildStepper } from './BuildStepper';
+import { CodeLadder } from './CodeLadder';
+import { ladders } from '../data/ladders';
+import { lineNotes } from '../data/codeWords';
 import { outcomeKnown, type CardOutcome } from '../lib/flashcardVoice';
 import { gradeAnswer, reactToPrediction, verdictPasses, type AiGrade } from '../lib/tutor';
 import { quickCheck } from '../data/quickChecks';
@@ -635,7 +638,9 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
           <LessonText
             key={chunk.id}
             text={chunk.workedExample}
-            diagram={chunk.build && <BuildStepper build={chunk.build} />}
+            diagram={chunk.build && (ladders[topic.id]
+              ? <CodeLadder build={chunk.build} notes={lineNotes[topic.id]} ladder={ladders[topic.id]} />
+              : <BuildStepper build={chunk.build} notes={lineNotes[topic.id]} />)}
           />
         </section>
       )}

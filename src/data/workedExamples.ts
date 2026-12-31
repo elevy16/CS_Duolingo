@@ -168,7 +168,7 @@ function render(e: Example, build?: Build): string {
     parts.push(
       '### Build it (interviews)',
       `**Task:** ${build.task}`,
-      'Tap **Next** and watch the boxes. Then start over and guess each move before you tap.',
+      'New to these words? Tap any line of the code and it explains itself. Then tap **Next** and watch the boxes.',
       '[[diagram]]',
       `**Common mistake:** ${build.mistake}`,
     );
