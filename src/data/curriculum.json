@@ -7652,15 +7652,15 @@
      "explanation": "Landing on a match only proves the value exists. The first occurrence is a boundary, so on a match you record it and continue searching the left half."
     },
     {
-     "q": "A feasibility check for a candidate speed costs O(n). Binary searching speeds up to a million costs about what?",
+     "q": "A feasibility check for a candidate speed costs O(n). Binary searching over speeds from 1 to a million costs about what?",
      "choices": [
-      "O(n)",
-      "O(n log n)",
-      "O(log n)",
-      "O(1)"
+      "About a million checks of n steps, one for every speed",
+      "About 20 checks of n steps each",
+      "About 20 steps in total, however big n is",
+      "About n steps, because only one speed is checked"
      ],
      "answer": 1,
-     "explanation": "In plain English, there are about twenty checks because each halves the speed range, and each check scans n items. Twenty scans of n is O(n log n) in the range size."
+     "explanation": "In plain English, there are about twenty checks because each halves the speed range, and each check scans n items. So the total is about 20 times n steps."
     }
    ],
    "spot": {
