@@ -184,7 +184,7 @@ export function FreeTextCheck({
       {phase !== 'revealed' ? (
         <button
           className="primary"
-          disabled={answer.trim().length < 3 || phase === 'grading'}
+          disabled={!answer.trim() || phase === 'grading'}
           onClick={() => void check()}
         >
           {phase === 'grading' ? 'Grading your answer…' : 'Check my answer'}
@@ -492,7 +492,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
       {phase !== 'feedback' ? (
         <button
           className="primary"
-          disabled={answer.trim().length < 3 || phase === 'grading'}
+          disabled={!answer.trim() || phase === 'grading'}
           onClick={() => void check()}
         >
           {phase === 'grading' ? 'Grading your answer…' : 'Check my answer'}
@@ -596,7 +596,7 @@ function LearnChunk({ topic, chunk, outcome, flags }: { topic: Topic; chunk: Chu
         <QuestionText text={chunk.predict ?? ''} />
         <p className="hint">Guess first. Never graded.</p>
         <AnswerBox value={guess} onChange={setGuess} placeholder="Your best guess…" />
-        <button className="primary" disabled={guess.trim().length < 2} onClick={showLesson}>
+        <button className="primary" disabled={!guess.trim()} onClick={showLesson}>
           Show lesson
         </button>
         <TutorPanel topicTitle={topic.title} chunkTitle={chunk.title} prompt={chunk.predict} learnerAnswer={guess} context={chunk.body ?? undefined} />

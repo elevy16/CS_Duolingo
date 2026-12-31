@@ -1686,7 +1686,7 @@
      "kind": "learn",
      "title": "The base case is the stopping rule",
      "body": "Counting down only works if some number tells you to stop. In recursion, that stopping rule is the **base case**, the smallest version, answered directly without calling again.\n\n**Factorial** means multiplying a number by every smaller whole number down to 1, so 4 factorial is 4 times 3 times 2 times 1. Each call waits for the next smaller call.\n\n```\nfact(4)=4*fact(3)\nfact(3)=3*fact(2)\nfact(2)=2*fact(1)\nfact(1)=1\n```\n\n**In plain English:**\n\n| Call | What it does |\n| `fact(4)` | waits for `fact(3)` |\n| `fact(3)` | waits for `fact(2)` |\n| `fact(2)` | waits for `fact(1)` |\n| `fact(1)` | answers 1 directly: the **base case** |\n\nThen each waiting call multiplies and returns, from the bottom up.\n\nThen the answers unwind back up, multiplying until 4 factorial is 24. Every call must move closer to the base case, or it never reaches it.\n\n**So remember:** the base case is answered directly without calling again, and then the answers unwind back up.",
-     "predict": "Before reading: counting down from five, what number has to stop the countdown?"
+     "predict": "Before reading: a function keeps calling itself with a smaller number each time. What goes wrong if nothing ever tells it to stop?"
     },
     {
      "id": "learn-3",

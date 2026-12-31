@@ -144,7 +144,7 @@ export function VoiceFlashcard({
           onSubmit={(event) => {
             event.preventDefault();
             const said = typed.trim();
-            if (said.length < 3 || grading) return;
+            if (!said || grading) return;
             dictation.reset();
             void gradeSaid(said);
           }}
@@ -156,7 +156,7 @@ export function VoiceFlashcard({
             aria-label={`What ${card.front} means`}
             placeholder="Type it, or tap the mic on your keyboard and talk"
           />
-          <button type="submit" className="primary" disabled={grading || typed.trim().length < 3}>
+          <button type="submit" className="primary" disabled={grading || !typed.trim()}>
             Check my answer
           </button>
           <button type="button" className="secondary" onClick={() => { setTyping(false); setNote(''); }}>

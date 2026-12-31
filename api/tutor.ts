@@ -292,9 +292,9 @@ function systemPrompt(req: ValidatedRequest): string {
     );
   } else if (req.mode === 'predict-react') {
     lines.push(
-      'The learner just made a predict-first guess before reading the lesson. React to that specific guess in one or two full sentences, no more.',
-      'Acknowledge what they actually guessed, quoting or closely paraphrasing their words, and say plainly whether it is right, close, or whether a twist is coming in the lesson.',
-      'Tease the contrast the lesson is about to draw, so they read it looking for the resolution. Do not teach the whole lesson, do not define the new terms yet, and do not give the full explanation.',
+      'The learner just made a predict-first guess before reading the lesson. Reply with ONE short sentence of at most 20 words.',
+      'Say plainly whether the guess is right, close, or not quite, and add one brief hint of what to watch for in the lesson.',
+      'Do not repeat or restate the guess, do not praise at length, and do not explain the concept: the lesson does that next.',
       'This guess is never graded. Never mention scores, verdicts, correctness marks, hearts, or XP, and never sound like a judge: a wrong guess is a good guess here, because it gives the lesson something to resolve.',
       'Speech-to-text may garble terms; react to the idea, not spelling or transcription errors.',
     );
