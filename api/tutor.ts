@@ -445,6 +445,9 @@ async function callAnthropic(req: ValidatedRequest, apiKey: string): Promise<str
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
+        // Thinking is on by default and spends max_tokens, which left
+        // short answers cut off or empty. Tutor replies do not need it.
+        ...(model === 'claude-haiku-5-5' ? { thinking: { type: 'disabled' } } : {}),
         system: systemPrompt(req),
         messages: [{ role: 'user', content: userPrompt(req) }],
         // Plan proposals and grades must be machine-readable. Forcing a

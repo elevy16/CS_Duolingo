@@ -231,6 +231,8 @@ describe('AI individualized grading', () => {
 
   it('defaults to the current Haiku model, never the retired 3.5', () => {
     expect(tutorApiSource).toContain("process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5'");
+    // Thinking would spend the small reply budget and cut answers off.
+    expect(tutorApiSource).toContain("thinking: { type: 'disabled' }");
     expect(tutorApiSource).not.toMatch(/claude-3-5-haiku|haiku-3-5|claude-haiku-3/);
   });
 
