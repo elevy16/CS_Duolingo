@@ -564,7 +564,7 @@
     "Undo is a stack example and a printer line or scheduling is a queue example",
     "Both are access rules that can be built on an array or a linked list"
    ],
-   "teachBackPrompt": "Teach it back to me in your own words. What is the difference between a stack and a queue, and where do you see each one in real life?",
+   "teachBackPrompt": "Teach it back to me in your own words. What is the difference between a stack and a queue, and where does software use each one? Give one example of each, such as a feature in an app.",
    "interviewQuestion": "How would you use a stack to check whether the parentheses in a piece of code are balanced?",
    "reviewQuestion": "Quick review, in full sentences. You push A, then B, then C onto a stack, and then you pop twice. What comes out, and in what order?",
    "cards": [

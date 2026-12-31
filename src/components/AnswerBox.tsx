@@ -77,7 +77,9 @@ export function AnswerBox({
     syncMirrorScroll();
   });
 
-  const committedDisplay = value;
+  // While listening, the parent holds finished words plus the italic tail,
+  // so render the finished part from dictation itself.
+  const committedDisplay = listening ? dictation.committedText : value;
   const interimDisplay = listening ? interimText : '';
   const separator =
     committedDisplay && interimDisplay && !/[\s\n]$/.test(committedDisplay) &&
@@ -85,6 +87,13 @@ export function AnswerBox({
       ? ' '
       : '';
   const displayText = committedDisplay + separator + interimDisplay;
+
+  // Grade what is on screen: Check can be tapped before the last phrase
+  // has been finalized, and those words must not be left out.
+  useEffect(() => {
+    if (listening && displayText !== value) onChange(displayText);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayText, listening]);
 
   return (
     <div className="answer-box">
