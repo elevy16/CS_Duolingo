@@ -43,7 +43,7 @@ interface TutorApiResponse {
 // Avoids needing @types/node just to read environment variables.
 declare const process: { env: Record<string, string | undefined> };
 
-type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question';
+type TutorMode = 'hint' | 'feedback' | 'explain-differently' | 'question' | 'grade' | 'predict-react' | 'plan-personalize' | 'interview-followup' | 'ask-question' | 'code-review';
 type PlanFocus = 'interview' | 'mft' | 'balanced' | 'light';
 interface PlanPhase { label: string; start: string; end: string; chunksPerDay: number; focus: PlanFocus; }
 interface PlanContext {
@@ -73,7 +73,7 @@ interface ValidatedRequest {
   history?: Array<{ role: 'learner' | 'tutor'; text: string }>;
 }
 
-const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react', 'plan-personalize', 'interview-followup', 'ask-question'];
+const MODES: readonly TutorMode[] = ['hint', 'feedback', 'explain-differently', 'question', 'grade', 'predict-react', 'plan-personalize', 'interview-followup', 'ask-question', 'code-review'];
 const MAX_TITLE_CHARS = 200;
 const MAX_TEXT_CHARS = 4000;
 const MAX_OUTPUT_TOKENS = 700;
@@ -330,6 +330,16 @@ function systemPrompt(req: ValidatedRequest): string {
       'If the question is really asking you to complete graded work for them, decline that part and instead teach the underlying concept briefly.',
       'Speech-to-text may garble terms; answer the idea she meant, not the transcription.',
     );
+  } else if (req.mode === 'code-review') {
+    lines.push(
+      'The learner is a beginner practicing Python. You get the task, their code, and the tests it failed. This is self-practice, not graded work, so you may show the corrected line.',
+      'For this reply do not use an analogy, and be very short and kind. Plain text, no markdown headings, no code fences.',
+      'Reply with exactly three parts, each on its own line and separated by a blank line:',
+      'You got right: one sentence naming something specific in their code.',
+      'Fix this: quote the one line that is most responsible for the failure, say in one or two simple sentences why it goes wrong using one of the failing inputs, then show that line corrected.',
+      'Remember: one short rule to carry to the next problem.',
+      'Mention only the most important mistake. If there are others, they will show on the next run. Never rewrite the whole program.',
+    );
   } else if (req.mode === 'feedback') {
     lines.push(
       'The learner gave a teach-back, mock-interview, or teach-the-student answer and wants feedback on it.',
@@ -399,6 +409,7 @@ function userPrompt(req: ValidatedRequest): string {
 function attemptGate(req: ValidatedRequest): string | null {
   const hasAttempt = (req.learnerAnswer ?? '').trim().length > 0;
   if (hasAttempt) return null;
+  if (req.mode === 'code-review') return 'Write some code and run it first, then I can look at what happened.';
   if (req.mode === 'predict-react') {
     return 'No guess yet, and that is fine: take a genuine guess first, even a wrong one, and the lesson will have something to resolve.';
   }
@@ -974,7 +985,7 @@ export default async function handler(
   if (!validated) {
     res.status(400).json({
       error:
-        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, predict-react, plan-personalize, interview-followup, or ask-question), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
+        'Invalid request. Send JSON with mode (hint, feedback, explain-differently, question, grade, predict-react, plan-personalize, interview-followup, ask-question, or code-review), topicTitle, and optional chunkTitle, prompt, learnerAnswer, question, context (each at most 4000 characters), and hintLevel (1, 2, or 3).',
     });
     return;
   }

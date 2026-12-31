@@ -4,6 +4,7 @@ import { litLines } from '../data/buildSteps';
 import type { Ladder } from '../data/ladders';
 import { runPython, type RunResult } from '../lib/pyRunner';
 import { BuildStepper } from './BuildStepper';
+import { askTutor } from '../lib/tutor';
 
 const RUNGS = ['1. Watch', '2. Guess', '3. Fill in', '4. Write it'];
 
@@ -97,14 +98,32 @@ function Write({ ladder, task }: { ladder: Ladder; task: string }) {
   const [code, setCode] = useState(() => localStorage.getItem(key) ?? ladder.starter);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
+  const [help, setHelp] = useState('');
+  const [asking, setAsking] = useState(false);
   const change = (next: string) => { setCode(next); localStorage.setItem(key, next); };
   const run = async () => {
     setRunning(true);
     setResult(null);
+    setHelp('');
     setResult(await runPython(code, ladder.fname, ladder.tests));
     setRunning(false);
   };
   const failed = result?.kind === 'results' ? result.results.find((r) => !r.pass) : undefined;
+  const explain = async () => {
+    setAsking(true);
+    const outcome = result?.kind === 'results'
+      ? result.results.filter((r) => !r.pass).map((r) => `${r.call} gave ${r.got}, expected ${r.expected}`).join('\n')
+      : result?.message ?? '';
+    const reply = await askTutor({
+      mode: 'code-review',
+      topicTitle: 'Python practice',
+      prompt: task,
+      learnerAnswer: code,
+      context: `What went wrong:\n${outcome}`,
+    });
+    setHelp(reply.source === 'ai' ? reply.answer : 'I could not reach the AI tutor. Check your connection and try again.');
+    setAsking(false);
+  };
   return (
     <div className="stepper">
       <p className="stepper-say">{task}</p>
@@ -116,6 +135,12 @@ function Write({ ladder, task }: { ladder: Ladder; task: string }) {
         <button type="button" className="primary" disabled={running} onClick={run}>{running ? 'Running…' : 'Run my code'}</button>
       </div>
       <p className="code-hint">The first run downloads Python, so it takes a moment and needs internet.</p>
+      {(result?.kind === 'error' || failed) && (
+        <button type="button" className="secondary" disabled={asking} onClick={explain}>
+          {asking ? 'Reading your code…' : 'Tutor me on this'}
+        </button>
+      )}
+      {help && <p className="tutor-review" aria-live="polite">{help}</p>}
       <div aria-live="polite">
         {result?.kind === 'error' && <p>{result.message}</p>}
         {result?.kind === 'results' && (

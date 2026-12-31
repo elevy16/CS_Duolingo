@@ -522,3 +522,10 @@ describe('ask a question about this chunk', () => {
     expect(tutorApiSource).toContain('connecting the answer back to this chunk');
   });
 });
+
+describe('code review', () => {
+  it('is a mode the server accepts and keeps short', () => {
+    expect(tutorApiSource).toContain("'ask-question', 'code-review'");
+    expect(tutorApiSource).toContain('Mention only the most important mistake.');
+  });
+});
