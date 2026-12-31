@@ -39,7 +39,7 @@ function render(build?: Build): string {
     parts.push(
       '### Build it (interviews)',
       `**Task:** ${build.task}`,
-      'New to these words? Tap any line of the code and it explains itself. Then tap **Next** and watch the boxes.',
+      'New to these words? Tap any line of the code and it explains itself. Then tap **Next** to go step by step.',
       '[[diagram]]',
       `**Common mistake:** ${build.mistake}`,
     );

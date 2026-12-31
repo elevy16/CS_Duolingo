@@ -129,15 +129,15 @@ export const builds: Record<string, Build> = {
         answer = answer + n
     return answer`,
       notes: ['Define a function called total that takes a list.', 'Start the answer at 0.', 'Look at each number in turn.', 'Add it to the answer.', 'Hand back the answer.'],
-      then: 'Now the same job with recursion, only to practice it on something easy. Picture friends: you hold the 4 and ask a friend what the others add up to. That friend holds the 2 and asks another. Here a “friend” is another run of total. total is not built into Python: it is the function we are writing, and it is allowed to use itself.',
+      then: 'Now with recursion, just for practice. You hold the 4 and ask a friend what the rest adds up to. The friend is another run of total.',
     },
-    intro: '`nums[0]` is the first number. `nums[1:]` means the list from position 1 on, so everything after the first. For [4, 2, 3] those are 4, and [2, 3].',
+    intro: '`nums[0]` is the first number, 4. `nums[1:]` is the rest, [2, 3].',
     code: `def total(nums):
     if not nums:
         return 0
     rest = total(nums[1:])
     return nums[0] + rest`,
-    use: 'The idea: a total is the first number plus the total of the rest.',
+    use: 'Tap Next to watch each friend ask, then answer.',
     steps: [
       w('Total of [4,2,3] is 4 plus the total of [2,3]. We do not know that yet, so write ? and wait.', 'rest = total',
         '>total([4,2,3]) = 4 + ?'),
