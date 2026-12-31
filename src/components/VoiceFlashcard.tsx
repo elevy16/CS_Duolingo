@@ -43,7 +43,7 @@ export function VoiceFlashcard({
   const dictation = useDictation({
     onStop: (finalText) => {
       const said = finalText.trim();
-      if (said.length < 3) {
+      if (!said) {
         setNote('I did not catch that. Tap the mic and say what it means, or tap the card to flip it.');
         dictation.reset();
         return;
