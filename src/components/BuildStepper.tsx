@@ -11,6 +11,13 @@ export function BuildStepper({ build, notes }: { build: Build; notes: string[] }
   const last = at === build.steps.length - 1;
   return (
     <div className="stepper">
+      {build.easy && (
+        <>
+          <p className="lesson-text">{build.easy.say}</p>
+          <CodeLines code={build.easy.code} notes={build.easy.notes} />
+          <p className="lesson-text">{build.easy.then}</p>
+        </>
+      )}
       {build.intro && <p className="lesson-text"><InlineCodeText text={build.intro.replace(/\*\*/g, '')} /></p>}
       <p className="lesson-text"><InlineCodeText text={build.use} /></p>
       <p className="stepper-say" aria-live="polite">{step.say}</p>

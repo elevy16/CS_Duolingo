@@ -22,6 +22,8 @@ export interface Build {
   mistake: string;
   /** Plain words to read before the first step. */
   intro?: string;
+  /** The simpler way to do the same task, shown first. */
+  easy?: { say: string; code: string; notes: string[]; then: string };
 }
 
 /** The line a step points at: an exact line wins over a partial match. */
@@ -119,7 +121,17 @@ export const builds: Record<string, Build> = {
   },
   'recursion': {
     task: 'Add up a list using recursion (a function that calls itself).',
-    intro: '`nums[0]` is the first number. `nums[1:]` is everything after it. For [4, 2, 3] those are 4, and [2, 3].',
+    easy: {
+      say: 'The easy way first. For a list of numbers, a loop is all you need:',
+      code: `def total(nums):
+    answer = 0
+    for n in nums:
+        answer = answer + n
+    return answer`,
+      notes: ['Define a function called total that takes a list.', 'Start the answer at 0.', 'Look at each number in turn.', 'Add it to the answer.', 'Hand back the answer.'],
+      then: 'Now the same job with recursion, only to practice it on something easy. Picture friends: you hold the 4 and ask a friend what the others add up to. That friend holds the 2 and asks another. Here a “friend” is another run of total. total is not built into Python: it is the function we are writing, and it is allowed to use itself.',
+    },
+    intro: '`nums[0]` is the first number. `nums[1:]` means the list from position 1 on, so everything after the first. For [4, 2, 3] those are 4, and [2, 3].',
     code: `def total(nums):
     if not nums:
         return 0
