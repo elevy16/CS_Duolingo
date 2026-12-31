@@ -425,7 +425,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "2n times in total, which is O(n) because each loop contributes a factor of n",
       ],
       answer: 1,
-      explanation: "**What it does:** is a loop inside a loop where the inner one grows as `i` grows.\n| `i` | Times the inner line runs |\n| 0 | 0 |\n| 1 | 1 |\n| 2 | 2 |\n| ... | ... |\n| n - 1 | n - 1 |\n| total | **n(n - 1) / 2** |\n**Watch out:** That is about half of n squared. Big O drops the half, so it is still O(n squared).",
+      explanation: "**What it does:** a loop inside a loop. The inner one runs `i` times, so it gets longer each round.\n| `i` (when `n` = 4) | Inner loop prints | Total so far |\n| 0 | 0 times | 0 |\n| 1 | 1 time | 1 |\n| 2 | 2 times | 3 |\n| 3 | 3 times | **6** |\n6 is 4 × 3 / 2. For any `n` that is **n(n - 1) / 2**.\n**Watch out:** That is about half of n squared. Big O drops the half, so it is still O(n squared).",
     },
     {
       q: "An algorithm performs exactly 3n squared + 100n + 7 basic operations on an input of size n. What is its Big O?",
@@ -471,7 +471,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "36",
       ],
       answer: 2,
-      explanation: "**What it does:** multiplies every second number going down from `n`.\n| Call | Returns |\n| `f(6)` | 6 × f(4) = **48** |\n| `f(4)` | 4 × f(2) = 8 |\n| `f(2)` | 2 × f(0) = 2 |\n| `f(0)` | 1 (base case) |\n**Watch out:** 720 is 6 factorial, which steps down by 1. This steps down by 2.",
+      explanation: "**What it does:** multiplies every second number going down from `n`.\n| Going down | It needs |\n| `f(6)` | 6 × `f(4)` = 6 × ? |\n| `f(4)` | 4 × `f(2)` = 4 × ? |\n| `f(2)` | 2 × `f(0)` = 2 × ? |\n| `f(0)` | 0 is 1 or less, so it returns 1 |\nThen **come back up**, starting from the bottom answer:\n| Coming back up | Works out |\n| `f(2)` | 2 × 1 = 2 |\n| `f(4)` | 4 × 2 = 8 |\n| `f(6)` | 6 × 8 = **48** |\n**Watch out:** 720 is 6 factorial, which steps down by 1. This steps down by 2.",
     },
     {
       q: "Trace this function.\n\n```\ndef g(n):\n    if n < 2:\n        return n\n    return g(n - 1) + g(n - 2)\n```\n\nHow many calls to `g` are made in total when computing `g(4)`, including the first call?",
@@ -482,7 +482,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "15",
       ],
       answer: 1,
-      explanation: "**What it does:** is Fibonacci recursion: each call makes two smaller calls.\n| Call | Total calls it causes (including itself) |\n| `g(0)` or `g(1)` | 1 |\n| `g(2)` | 1 + g(1) + g(0) = 3 |\n| `g(3)` | 1 + g(2) + g(1) = 5 |\n| `g(4)` | 1 + g(3) + g(2) = **9** |\n**Watch out:** The same inputs get computed again and again, and every repeat counts as a call.",
+      explanation: "**What it does:** each call with `n` of 2 or more makes two more calls. We count every call.\n| Call | It calls | Calls counted, including itself |\n| `g(1)` or `g(0)` | nothing | 1 |\n| `g(2)` | `g(1)` and `g(0)` | 1 + 1 + 1 = 3 |\n| `g(3)` | `g(2)` and `g(1)` | 1 + 3 + 1 = 5 |\n| `g(4)` | `g(3)` and `g(2)` | 1 + 5 + 3 = **9** |\n**Watch out:** The same inputs show up again and again, and every repeat counts.",
     },
     {
       q: "Trace this function.\n\n```\ndef p(n):\n    if n == 0:\n        return\n    print(n)\n    p(n - 1)\n    print(n)\n```\n\nWhat does `p(2)` print, in order?",
@@ -493,7 +493,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "2, 1, 2",
       ],
       answer: 0,
-      explanation: "**What it does:** prints `n` before AND after the recursive call.\n| What happens | Printed so far |\n| `p(2)` prints 2 | 2 |\n| `p(1)` prints 1 | 2, 1 |\n| `p(0)` returns | 2, 1 |\n| back in `p(1)`, prints 1 | 2, 1, 1 |\n| back in `p(2)`, prints 2 | **2, 1, 1, 2** |\n**Watch out:** Lines after the recursive call still run, on the way back.",
+      explanation: "**What it does:** prints `n`, calls itself, then prints `n` again when that call comes back.\n| Step | Printed so far |\n| `p(2)`: print 2 | 2 |\n| `p(2)` calls `p(1)` and pauses | 2 |\n| `p(1)`: print 1 | 2, 1 |\n| `p(1)` calls `p(0)` and pauses | 2, 1 |\n| `p(0)`: `n` is 0, just return | 2, 1 |\n| back in `p(1)`: run its last line, print 1 | 2, 1, 1 |\n| back in `p(2)`: run its last line, print 2 | **2, 1, 1, 2** |\n**Watch out:** A paused call still has lines left to run when it wakes up.",
     },
     {
       q: "Trace this tail-recursive helper, which carries an accumulator named `acc`.\n\n```\ndef sumTo(n, acc):\n    if n == 0:\n        return acc\n    return sumTo(n - 1, acc + n)\n```\n\nWhat is `sumTo(4, 0)`, and what is special about the recursive call?",
@@ -504,7 +504,7 @@ export const extraQuestions: Record<string, Question[]> = {
         "10, and the recursive call is the last thing the function does",
       ],
       answer: 3,
-      explanation: "**What it does:** sums 4 + 3 + 2 + 1, carrying the running total in `acc`.\n| Call | `n` | `acc` |\n| 1 | 4 | 0 |\n| 2 | 3 | 4 |\n| 3 | 2 | 7 |\n| 4 | 1 | 9 |\n| 5 | 0 | returns **10** |\n**Watch out:** The recursive call is the last thing done (tail recursion), so nothing is left to add on the way back.",
+      explanation: "**What it does:** adds 4 + 3 + 2 + 1. `acc` is the total so far. Each call passes on `n - 1` and `acc + n`.\n| Call | `n` is 0? | Next call |\n| `sumTo(4, 0)` | no | `sumTo(3, 0 + 4)` |\n| `sumTo(3, 4)` | no | `sumTo(2, 4 + 3)` |\n| `sumTo(2, 7)` | no | `sumTo(1, 7 + 2)` |\n| `sumTo(1, 9)` | no | `sumTo(0, 9 + 1)` |\n| `sumTo(0, 10)` | yes | returns **10** |\n**Watch out:** The recursive call is the last thing done (tail recursion), so nothing is left to add on the way back.",
     },
     {
       q: "A recursive algorithm satisfies T(n) = T(n - 1) + O(n), doing linear work and then recursing on a problem one smaller. What is its running time?",

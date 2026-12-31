@@ -226,9 +226,9 @@ export const builds: Record<string, Build> = {
     steps: [
       s('Adding 7. Start at the top, 8.', 'def insert', ['at', '8'], ['adding', '7']),
       s('7 is smaller than 8, so go left.', 'n.left = insert', ['at', '3'], ['adding', '7']),
-      s('7 is bigger than 3, so go right.', 'n.right = insert', ['at', ''], ['adding', '7']),
-      s('That spot is empty: make the new node here.', 'return Node(v)', ['new node', '7']),
-      s('Each call hands its node back up, keeping the tree connected.', 'return n', ['path', '8 3 7']),
+      s('7 is bigger than 3, so go right. Nothing is there.', 'n.right = insert', ['at', ''], ['adding', '7']),
+      s('n is None means the spot is empty, so make the 7 node here.', 'return Node(v)', ['new node', '7']),
+      s('Go back up: 3 takes 7 as its right child, then 8 keeps 3 as its left child. Done.', 'return n', ['path', '8 3 7']),
     ],
     mistake: 'Calling `insert` but not saving the result into `left` or `right`, so the new node is lost.',
   },

@@ -76,6 +76,7 @@ import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
 import { InlineCodeText, QuestionText } from './components/QuestionText';
 import { CodeHelp } from './components/CodeHelp';
+import { RecallAnswer } from './components/RecallAnswer';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
 import { codingPatterns } from './data/coding';
@@ -2130,7 +2131,7 @@ function FlaggedReview({ progress, onExit, onAnswer, onFinish, flags }: {
             </>
           ) : (
             <div className="reveal">
-              <Explanation text={entry.explanation} />
+              <RecallAnswer entry={entry} />
               <CodeHelp text={entry.question} />
               <div className="button-row">
                 <button className="primary" onClick={() => setRecallCorrect(true)}>I had it</button>

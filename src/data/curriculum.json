@@ -1650,7 +1650,7 @@
       "6"
      ],
      "answer": 2,
-     "explanation": "**What it does:** adds all numbers from `n` down to 0, using recursion (a function calling itself).\n| Call | Waits for | Returns |\n| `f(4)` | `f(3)` | 4 + 6 = **10** |\n| `f(3)` | `f(2)` | 3 + 3 = 6 |\n| `f(2)` | `f(1)` | 2 + 1 = 3 |\n| `f(1)` | `f(0)` | 1 + 0 = 1 |\n| `f(0)` | nothing (base case) | 0 |\n**Watch out:** Read the table top to bottom to make calls, then bottom to top to get answers."
+     "explanation": "**What it does:** adds all numbers from `n` down to 0. It calls itself with a smaller number each time.\n| Going down | It needs |\n| `f(4)` | 4 + `f(3)` = 4 + ? |\n| `f(3)` | 3 + `f(2)` = 3 + ? |\n| `f(2)` | 2 + `f(1)` = 2 + ? |\n| `f(1)` | 1 + `f(0)` = 1 + ? |\n| `f(0)` | `n` is 0, so it returns 0 |\nThen **come back up**, starting from the bottom answer:\n| Coming back up | Works out |\n| `f(1)` | 1 + 0 = 1 |\n| `f(2)` | 2 + 1 = 3 |\n| `f(3)` | 3 + 3 = 6 |\n| `f(4)` | 4 + 6 = **10** |\n**Watch out:** No call can finish until the one below it has answered."
     },
     {
      "q": "What goes wrong if a recursive function never reaches its base case?",

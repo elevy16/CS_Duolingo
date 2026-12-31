@@ -119,7 +119,7 @@ export const tracingQuestions: Record<string, Question[]> = {
         "8"
       ],
       "answer": 3,
-      "explanation": "**What it does:** is Fibonacci-style: each value is the sum of the two before it.\n| `n` | `f(n)` |\n| 0 | 1 |\n| 1 | 1 |\n| 2 | 2 |\n| 3 | 3 |\n| 4 | 5 |\n| 5 | **8** |\n**Watch out:** Fill it in from the bottom cases up. It is faster than tracing every call."
+      "explanation": "**What it does:** `f(n)` is 1 when `n` is 0 or 1. Otherwise it adds the two smaller answers. Work from small to big.\n| Ask | Work | Answer |\n| `f(0)` | base case | 1 |\n| `f(1)` | base case | 1 |\n| `f(2)` | `f(1) + f(0)` = 1 + 1 | 2 |\n| `f(3)` | `f(2) + f(1)` = 2 + 1 | 3 |\n| `f(4)` | `f(3) + f(2)` = 3 + 2 | 5 |\n| `f(5)` | `f(4) + f(3)` = 5 + 3 | **8** |\n**Watch out:** Starting small means you never work out the same call twice."
     },
     {
       "q": "Trace this pseudocode, where the arrow means assignment.\n\n```\nvoid g ( int n )\n    if ( n > 0 )\n        g ( n - 1 )\n        print ( n )\n        g ( n - 1 )\n    end if\nend g\ng ( 3 )\n```\n\nPrinted values are shown in order. What is the output?",
@@ -130,7 +130,7 @@ export const tracingQuestions: Record<string, Question[]> = {
         "1 1 2 1 1 2 3"
       ],
       "answer": 0,
-      "explanation": "**What it does:** prints `n` in the middle of two recursive calls.\n| Call | Prints |\n| `g(0)` | nothing |\n| `g(1)` | 1 |\n| `g(2)` | g(1), 2, g(1) = 1 2 1 |\n| `g(3)` | g(2), 3, g(2) = **1 2 1 3 1 2 1** |\n**Watch out:** 3 is not printed first, because a recursive call comes before the print."
+      "explanation": "**What it does:** each call does three things in order: run `g(n - 1)`, print `n`, run `g(n - 1)` again. `g(0)` does nothing.\n| Call | Does | So it prints |\n| `g(1)` | nothing, **1**, nothing | 1 |\n| `g(2)` | `g(1)`, **2**, `g(1)` | 1 · 2 · 1 |\n| `g(3)` | `g(2)`, **3**, `g(2)` | **1 2 1 · 3 · 1 2 1** |\nWork from `g(1)` up, reusing each result.\n**Watch out:** 3 is not printed first, because a whole `g(2)` runs before the print."
     },
     {
       "q": "Trace this pseudocode, where the arrow means assignment.\n\n```\nint h ( int a, int b )\n    if ( b == 0 )\n        return a\n    end if\n    return h ( b, a mod b )\nend h\nprint ( h ( 48, 18 ) )\n```\n\nWhat is printed?",
@@ -141,7 +141,7 @@ export const tracingQuestions: Record<string, Question[]> = {
         "0"
       ],
       "answer": 2,
-      "explanation": "**What it does:** finds the greatest common divisor (Euclid's method). `mod` means remainder.\n| Call | `a mod b` | Next call |\n| `h(48, 18)` | 12 | `h(18, 12)` |\n| `h(18, 12)` | 6 | `h(12, 6)` |\n| `h(12, 6)` | 0 | `h(6, 0)` |\n| `h(6, 0)` | `b` is 0 | returns **6** |\n**Watch out:** Do not stop at the first remainder. Keep going until `b` is 0."
+      "explanation": "**What it does:** finds the biggest number that divides both (Euclid's method). `a mod b` is the remainder after dividing `a` by `b`.\n| Call | Is `b` 0? | Remainder | Next call |\n| `h(48, 18)` | no | 48 = 2 × 18 + **12** | `h(18, 12)` |\n| `h(18, 12)` | no | 18 = 1 × 12 + **6** | `h(12, 6)` |\n| `h(12, 6)` | no | 12 = 2 × 6 + **0** | `h(6, 0)` |\n| `h(6, 0)` | yes | none | returns **6** |\n**Watch out:** Each new call moves `b` into first place and puts the remainder second."
     }
   ],
   "sorting": [
@@ -283,7 +283,7 @@ export const tracingQuestions: Record<string, Question[]> = {
         "24"
       ],
       "answer": 3,
-      "explanation": "**What it does:** runs a doubling loop 8 times.\n| Inner `j` | Passes per outer round |\n| 1, then 2, then 4 (stops at 8) | 3 |\n| 8 outer rounds | 8 × 3 = **24** |\n**Watch out:** 64 would mean `j` goes up by 1. It doubles."
+      "explanation": "**What it does:** the outer loop runs 8 times. Each time, `j` starts again at 1 and doubles until it reaches 8.\n| `j` | Is `j` < 8? | `count` adds |\n| 1 | yes | 1 |\n| 2 | yes | 1 |\n| 4 | yes | 1 |\n| 8 | no, stop | 0 |\nThat adds 3 each trip of the outer loop. 8 trips × 3 = **24**.\n**Watch out:** 64 would mean `j` goes up by 1. It doubles."
     }
   ]
 };

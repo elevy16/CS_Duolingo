@@ -349,3 +349,4 @@ h2 { letter-spacing: -0.015em; }
 .trace-state div { display: flex; gap: 10px; align-items: baseline; }
 .trace-state dt { min-width: 76px; font-size: 12px; font-weight: 800; color: var(--muted); }
 .trace-state dd { margin: 0; font-weight: 800; }
+.recall-points { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 8px; line-height: 1.55; }
