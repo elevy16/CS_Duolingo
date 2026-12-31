@@ -3,6 +3,7 @@ import { extraQuestions } from './extraQuestions';
 import { tracingQuestions } from './tracingQuestions';
 import { workedExamples } from './workedExamples';
 import { builds } from './buildSteps';
+import { mftExamples } from './mftExamples';
 import type { Chunk, Topic, Unit } from '../lib/types';
 
 /**
@@ -27,7 +28,7 @@ export function orderChunks(chunks: Chunk[]): Chunk[] {
 
 /** The last lesson of a topic carries its worked example, if it has one. */
 function withExample(topicId: string, chunks: Chunk[]): Chunk[] {
-  const example = workedExamples[topicId];
+  const example = [workedExamples[topicId], mftExamples[topicId]].filter(Boolean).join('\n\n');
   if (!example) return chunks;
   const last = chunks.map((c) => c.kind).lastIndexOf('learn');
   return chunks.map((c, i) => (i === last ? { ...c, workedExample: example, build: builds[topicId] } : c));
