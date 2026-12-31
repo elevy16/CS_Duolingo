@@ -1288,7 +1288,7 @@
      "q": "Why do balanced search trees perform rotations?",
      "choices": [
       "To save memory",
-      "To make the tree a heap",
+      "To keep every parent larger than its children, so the tree also works as a heap",
       "To keep the tree height logarithmic so operations stay fast",
       "To sort the values"
      ],
@@ -1686,7 +1686,7 @@
      "kind": "learn",
      "title": "The base case is the stopping rule",
      "body": "Counting down only works if some number tells you to stop. In recursion, that stopping rule is the **base case**, the smallest version, answered directly without calling again.\n\n**Factorial** means multiplying a number by every smaller whole number down to 1, so 4 factorial is 4 times 3 times 2 times 1. Each call waits for the next smaller call.\n\n```\nfact(4)=4*fact(3)\nfact(3)=3*fact(2)\nfact(2)=2*fact(1)\nfact(1)=1\n```\n\n**In plain English:**\n\n| Call | What it does |\n| `fact(4)` | waits for `fact(3)` |\n| `fact(3)` | waits for `fact(2)` |\n| `fact(2)` | waits for `fact(1)` |\n| `fact(1)` | answers 1 directly: the **base case** |\n\nThen each waiting call multiplies and returns, from the bottom up.\n\nThen the answers unwind back up, multiplying until 4 factorial is 24. Every call must move closer to the base case, or it never reaches it.\n\n**So remember:** the base case is answered directly without calling again, and then the answers unwind back up.",
-     "predict": "Before reading: a function keeps calling itself with a smaller number each time. What goes wrong if nothing ever tells it to stop?"
+     "predict": "Before reading: you want your place in a line, so you ask the person ahead, who asks the person ahead of them, and so on. Who is the first one able to answer?"
     },
     {
      "id": "learn-3",
@@ -1990,7 +1990,7 @@
       "Because the leftmost value is always the answer",
       "Because every other partner for it is smaller than the current right value",
       "Because two pointers only work on even-length lists",
-      "Because the list is about to be sorted again"
+      "Because the list gets sorted again after each step, which puts that value back later on"
      ],
      "answer": 1,
      "explanation": "The right pointer already holds the largest available partner. If even that sum is too small, no smaller partner can fix it, so the leftmost value belongs to no valid pair and can be discarded forever. That safe discarding is the whole engine of the pattern."
@@ -2000,7 +2000,7 @@
      "choices": [
       "O(n), because total pointer movement is bounded by a small multiple of n",
       "O(1), because windows are fixed size",
-      "O(n squared), because the window keeps moving",
+      "O(n squared), because each time the window moves it must rescan everything inside it from the start",
       "O(log n)"
      ],
      "answer": 0,
@@ -2011,7 +2011,7 @@
      "choices": [
       "Sort a list of names alphabetically",
       "Check whether a binary tree is balanced",
-      "Find the shortest path in a weighted graph",
+      "Find the shortest route between two places in a weighted road map with many junctions",
       "Find the longest stretch of a string with no repeated characters"
      ],
      "answer": 3,
@@ -2383,7 +2383,7 @@
      "q": "Which problem shape points most strongly at divide and conquer?",
      "choices": [
       "The data is already sorted",
-      "There is only one possible answer",
+      "The problem has only one possible answer, which can be checked directly in a single step",
       "The problem splits into independent smaller copies of itself",
       "The best choice is always obvious locally"
      ],
@@ -2770,7 +2770,7 @@
       "Memoization is top-down recursion with a cache, tabulation is bottom-up table filling",
       "Memoization is always faster",
       "Memoization uses no memory",
-      "Tabulation only works on sorted data"
+      "Memoization fills a table from the smallest case upward, tabulation recurses from the top with a cache"
      ],
      "answer": 0,
      "explanation": "Memoization starts from the big problem and recurses down, caching answers as they are computed. Tabulation starts from the smallest subproblems and fills a table upward until it reaches the answer. They solve the same overlapping subproblems, just in opposite directions."
@@ -2779,7 +2779,7 @@
      "q": "Which problem shape most strongly signals dynamic programming?",
      "choices": [
       "Finding one element in sorted data",
-      "Reversing a linked list",
+      "Reversing a linked list by walking through it once and flipping each arrow to point backward",
       "Counting the number of ways to reach a goal where smaller counts combine",
       "Checking whether brackets are balanced"
      ],
@@ -2791,7 +2791,7 @@
      "choices": [
       "The best total value achievable using some of the first 3 items within capacity 7",
       "The number of items that fit exactly",
-      "The average value per unit weight",
+      "The average value per unit of weight across the first 3 items, scaled up to a capacity of 7",
       "The weight of the third item"
      ],
      "answer": 0,
@@ -2941,7 +2941,7 @@
       "They are swapped",
       "They are unchanged, because the function only swapped copies",
       "They are both zero",
-      "It depends on the loop"
+      "Each holds the sum of the two, because copies are added back into the originals on return"
      ],
      "answer": 1,
      "explanation": "They are unchanged, because pass by value hands the function copies of a and b. Swapping the copies does nothing to the originals, which is exactly why the MFT pseudocode marks parameters as pass-by-reference when a swap is meant to stick."
@@ -2961,7 +2961,7 @@
      "q": "What does a promise represent in asynchronous code?",
      "choices": [
       "A loop that runs forever",
-      "A guarantee the program will never crash",
+      "A guarantee that the program will pause every other task until the slow operation is done",
       "A value that will arrive later, once a slow operation finishes",
       "A variable that cannot change"
      ],
@@ -2972,7 +2972,7 @@
      "q": "Code inside a try block throws an exception and no catch block handles it. What happens?",
      "choices": [
       "The exception is silently ignored",
-      "The try block restarts automatically",
+      "The try block restarts from its first line and keeps retrying until no exception is thrown",
       "It travels up through the calling functions and can crash the program",
       "The variable becomes zero"
      ],
@@ -4002,7 +4002,7 @@
       "It lets the database jump to matching rows instead of scanning all of them",
       "It removes the need for keys",
       "It backs up the data",
-      "It makes the table smaller"
+      "It compresses the whole table so that every full scan has far less data to read from disk"
      ],
      "answer": 0,
      "explanation": "An index lets the database jump straight to matching rows, the way alphabetical tabs let you jump to a folder. The trade-off is extra storage and a little more work on every write."
@@ -4035,7 +4035,7 @@
       "SELECT student_id FROM Enrollments ORDER BY COUNT(*) > 2",
       "SELECT DISTINCT student_id FROM Enrollments",
       "SELECT student_id FROM Enrollments WHERE COUNT(*) > 2",
-      "SELECT student_id FROM Enrollments GROUP BY customer_id HAVING COUNT(*) > 2"
+      "SELECT student_id FROM Enrollments GROUP BY student_id HAVING COUNT(*) > 2"
      ],
      "answer": 3,
      "explanation": "Filtering on an aggregate needs HAVING after GROUP BY. WHERE runs before grouping and cannot see COUNT(*)."
@@ -4696,7 +4696,7 @@
       "To replace the CPU",
       "To connect to the network",
       "To keep recently used data close to the CPU because main memory is slower",
-      "To store files permanently"
+      "To store files permanently so that they are still there quickly after the machine restarts"
      ],
      "answer": 2,
      "explanation": "Cache keeps recently used data close to the CPU, because main memory cannot keep up with how fast the CPU works. Programs tend to reuse recent data, so the cache usually has what is needed."
@@ -6848,7 +6848,7 @@
       "Any one of mutual exclusion, hold and wait, no preemption, or circular wait",
       "Only mutual exclusion",
       "None of them, deadlock is unavoidable",
-      "Only circular wait"
+      "Only circular wait, because the other three conditions can never be broken in a real operating system"
      ],
      "answer": 0,
      "explanation": "Breaking any one of the four conditions prevents deadlock, because all four must hold at once for the circle to freeze. Real systems often attack hold and wait or circular wait by ordering resource requests."
@@ -6991,7 +6991,7 @@
      "q": "Partial failure means what in a distributed system?",
      "choices": [
       "The whole system is down",
-      "The network is slow but perfect",
+      "The network delivers every message correctly but slowly, so each machine eventually gets the same view",
       "Only the database fails",
       "Some machines fail while others keep running, and nobody is sure who is actually gone"
      ],
@@ -7146,7 +7146,7 @@
     {
      "q": "A website stores salted hashes of passwords instead of the passwords themselves because what?",
      "choices": [
-      "Hashes are shorter",
+      "Hashes can be turned back into the original password quickly by the server, but not by anyone who steals the database",
       "Encryption is illegal for passwords",
       "Users forget passwords anyway",
       "Hashing is one-way, so a leaked database does not reveal the passwords, and login only needs a fingerprint match"
@@ -7169,7 +7169,7 @@
      "q": "Why are passwords stored as salted hashes instead of encrypted?",
      "choices": [
       "Hashes take more space",
-      "Hashing is faster to reverse",
+      "A hash can be decrypted by the server with a secret key, and the salt is that key, kept beside each password",
       "Encryption is illegal for passwords",
       "A hash cannot be reversed to the password, and the salt defeats precomputed rainbow tables"
      ],
@@ -7315,7 +7315,7 @@
       "Memorized the training examples instead of learning the general pattern",
       "Used too little data storage",
       "Trained too quickly",
-      "Learned the general pattern perfectly"
+      "Learned the general pattern so well that it now does better on new data than on its training data"
      ],
      "answer": 0,
      "explanation": "It memorized the training data, including its noise, instead of the underlying pattern. That is why training accuracy looks great while new examples fail."
@@ -7468,7 +7468,7 @@
      "q": "What does a depth buffer do in graphics?",
      "choices": [
       "Remembers the closest surface at each pixel so nearer objects hide farther ones",
-      "Compresses images",
+      "Stores the color of every pixel from the previous frame so that moving objects can be blurred smoothly",
       "Schedules threads",
       "Stores passwords"
      ],
@@ -7635,7 +7635,7 @@
       "Both halves are sorted",
       "One half is always sorted, so you can tell whether the target can be inside it",
       "The pivot is always in the middle",
-      "Rotation preserves the original indexes of every element"
+      "Rotation keeps every element at its original index, so ordinary binary search works with no changes at all"
      ],
      "answer": 1,
      "explanation": "Rotation cuts a sorted array once, so at least one side of the midpoint is a clean sorted run. If the target fits that run's range you search there, otherwise it must be in the other half."
@@ -7979,7 +7979,7 @@
     {
      "q": "Intervals 1 to 4, 3 to 6, and 8 to 9 merge into what?",
      "choices": [
-      "Sorting removes overlaps before the sweep even begins",
+      "1 to 6, 8 to 9",
       "1 to 9",
       "1 to 4, 3 to 6, 8 to 9",
       "3 to 9"

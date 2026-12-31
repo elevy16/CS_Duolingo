@@ -1733,7 +1733,7 @@ export const extraQuestions: Record<string, Question[]> = {
       q: "A sender transmits a TCP segment starting at sequence number 1000 with 1000 bytes of data. The receiver replies with an acknowledgment number of 2000. What does that acknowledgment mean?",
       choices: [
         "All bytes before 2000 arrived, and 2000 is the next byte expected",
-        "The receiver is asking for byte 2000 to be sent again",
+        "The receiver got only the first 1000 bytes and is asking for that same segment to be sent again",
         "Exactly 2000 bytes were lost and must be retransmitted",
         "The connection will close after 2000 more bytes",
       ],
@@ -1790,7 +1790,7 @@ export const extraQuestions: Record<string, Question[]> = {
       q: "A table has columns (order_id, product_id, product_name, quantity), its key is (order_id, product_id), and product_name depends only on product_id. Which normal form does this table violate?",
       choices: [
         "First normal form, because the table contains repeating groups",
-        "Third normal form only, because the dependency is transitive",
+        "Third normal form only, because product_name depends on the key through another non-key column",
         "No normal form, because the key uniquely identifies every row",
         "Second normal form, because of the partial dependency on part of the key",
       ],
