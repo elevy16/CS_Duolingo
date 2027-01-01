@@ -519,7 +519,7 @@ describe('ask a question about this chunk', () => {
     expect(tutorApiSource).toContain('ask-question');
     expect(tutorApiSource).toContain('Answer that exact question directly');
     expect(tutorApiSource).toContain('Suggest nothing extra');
-    expect(tutorApiSource).toContain('connecting the answer back to this chunk');
+    expect(tutorApiSource).toContain('35 words at most');
   });
 });
 
