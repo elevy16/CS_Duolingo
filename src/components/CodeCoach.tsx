@@ -11,7 +11,8 @@ import { twins } from '../data/codeCoach';
 export function CodeCoach({ text }: { text: string }) {
   const code = /```\w*\n([\s\S]*?)```/.exec(text)?.[1].trimEnd();
   const [open, setOpen] = useState(false);
-  const [shown, setShown] = useState(0);
+  const [meaning, setMeaning] = useState(false);
+  const [example, setExample] = useState(false);
   if (!code || !codeNotes[code]) return null;
   const twin = twins[code];
   return (
@@ -21,20 +22,25 @@ export function CodeCoach({ text }: { text: string }) {
       </button>
       {open && (
         <div className="stepper">
+          {twin && (
+            <>
+              <p>
+                What does{' '}
+                <button type="button" className="term" aria-expanded={meaning} onClick={() => setMeaning(!meaning)}>
+                  {twin.name}
+                </button>{' '}
+                mean?
+              </p>
+              {meaning && <p className="term-what">{twin.means}</p>}
+            </>
+          )}
           <CodeLines code={code} notes={codeNotes[code]} />
           {twin && (
             <>
-              <p><b>Watch it run on a smaller one: <code>{twin.call}</code></b></p>
-              <ol className="twin-steps">
-                {twin.steps.slice(0, shown).map((step) => <li key={step}>{step}</li>)}
-              </ol>
-              {shown < twin.steps.length ? (
-                <button type="button" className="secondary" onClick={() => setShown(shown + 1)}>
-                  {shown === 0 ? 'Show the first step' : 'Next step'}
-                </button>
-              ) : (
-                <p className="code-hint">Now try the question the same way.</p>
-              )}
+              <button type="button" className="secondary" aria-expanded={example} onClick={() => setExample(!example)}>
+                {example ? 'Hide example' : `Picture a smaller one: ${twin.call}`}
+              </button>
+              {example && <pre className="code-block">{twin.picture}</pre>}
             </>
           )}
         </div>
