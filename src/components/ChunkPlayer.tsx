@@ -213,7 +213,7 @@ export function FreeTextCheck({
             <>
             <div className="button-row">
               <button
-                className="primary"
+                className={attempts >= 2 ? 'secondary' : 'primary'}
                 onClick={() => {
                   setPhase('answering');
                   setGrade(null);
@@ -225,7 +225,7 @@ export function FreeTextCheck({
               </button>
               {attempts >= 2 && (
                 <button
-                  className="secondary"
+                  className="primary"
                   onClick={() => {
                     onPass({ outcome: 'marked-complete', failures: attempts });
                     flagForReview(
@@ -234,11 +234,11 @@ export function FreeTextCheck({
                     );
                   }}
                 >
-                  Mark complete
+                  Move on for now
                 </button>
               )}
             </div>
-            {attempts >= 2 && <p className="hint">Review tomorrow.</p>}
+            {attempts >= 2 && <p className="hint">Two real tries is plenty. Move on and it comes back tomorrow.</p>}
             </>
           )}
         </div>
@@ -519,7 +519,7 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
             <>
             <div className="button-row">
               <button
-                className="primary"
+                className={attempts >= 2 ? 'secondary' : 'primary'}
                 onClick={() => {
                   setPhase('answering');
                   setFeedback(null);
@@ -529,12 +529,12 @@ function TeachBackCheck({ topic, chunk, outcome, flags }: { topic: Topic; chunk:
                 Retry
               </button>
               {attempts >= 2 && (
-                <button className="secondary" onClick={moveOn}>
-                  Move on
+                <button className="primary" onClick={moveOn}>
+                  Move on for now
                 </button>
               )}
             </div>
-            {attempts >= 2 && <p className="hint">Review tomorrow.</p>}
+            {attempts >= 2 && <p className="hint">Two real tries is plenty. Move on and it comes back tomorrow.</p>}
             </>
           )}
         </div>
