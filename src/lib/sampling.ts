@@ -1,5 +1,6 @@
 import type { Difficulty, Progress, Question, Topic } from './types';
 import { seededShuffle, shuffleChoices } from './shuffle';
+import { twins } from '../data/codeCoach';
 
 /**
  * Shared question sampling for checkpoints, mixed review, boss levels,
@@ -101,6 +102,19 @@ function interleaveSubtopics(questions: Question[]): Question[] {
   return out;
 }
 
+/** How much code a question asks you to hold at once; 0 for no code. */
+export function codeLevel(question: Question): number {
+  const code = /```\w*\n([\s\S]*?)```/.exec(question.q)?.[1].trimEnd();
+  return (code && twins[code]?.level) || 0;
+}
+
+/** The code questions trade places among themselves, easiest first. */
+function easiestCodeFirst(questions: Question[]): Question[] {
+  const codes = questions.filter((q) => codeLevel(q)).sort((a, b) => codeLevel(a) - codeLevel(b));
+  let next = 0;
+  return questions.map((q) => (codeLevel(q) ? codes[next++] : q));
+}
+
 /**
  * A topic's questions in sampling order: stable shuffle first (base
  * and extra questions equally reachable), subtopics interleaved, then
@@ -112,7 +126,7 @@ export function orderedTopicQuestions(
   progress?: Progress,
 ): Question[] {
   const shuffled = seededShuffle(topic.questions, `question-order-${topic.id}`);
-  return interleaveSubtopics(shuffled)
+  return easiestCodeFirst(interleaveSubtopics(shuffled))
     .map((question, index) => ({ question, index }))
     .sort(
       (a, b) =>

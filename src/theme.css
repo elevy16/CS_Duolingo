@@ -355,3 +355,5 @@ h2 { letter-spacing: -0.015em; }
 .code-coach { margin: 0 0 12px; }
 .question-text button.term, .code-coach button.term { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: #a99cff; text-decoration: underline dotted 2px; text-underline-offset: 4px; cursor: pointer; }
 .term-what { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft); line-height: 1.5; font-size: 14px; }
+.code-coach .code-chips { align-items: center; margin-bottom: 8px; }
+.code-coach > .secondary { display: block; }
