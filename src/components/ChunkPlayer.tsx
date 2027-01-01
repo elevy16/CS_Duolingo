@@ -22,7 +22,6 @@ import { LessonText, hasDiagramMarker } from './LessonText';
 import { InlineCodeText, QuestionText } from './QuestionText';
 import { StepTrace } from './StepTrace';
 import { CodeHelp } from './CodeHelp';
-import { CodeCoach } from './CodeCoach';
 import { traces } from '../data/traces';
 import { examples } from '../data/workedExamples';
 import { ComeBackFlag } from './ComeBackFlag';
@@ -862,8 +861,7 @@ function MultipleChoice({
   return (
     <div>
       {flag && <ComeBackFlag flagged={flag.flagged} onToggle={flag.onToggle} />}
-      <QuestionText text={question} />
-      {picked === null && <CodeCoach key={question} text={question} />}
+      <QuestionText text={question} answered={picked !== null} />
       <div className="choices">
         {shuffled.choices.map((choice, i) => (
           <button
@@ -885,7 +883,7 @@ function MultipleChoice({
       {picked !== null && (
         <div className="reveal">
           <Explanation text={explanation} lead={correct ? 'Right.' : 'Not quite.'} />
-          <CodeHelp text={question} />
+          <CodeHelp text={question} wrong={!correct} />
           {reviewOnWrong && !correct && <p className="hint">Review tomorrow.</p>}
           <button className="primary" onClick={() => onDone(correct)}>
             Continue

@@ -76,7 +76,6 @@ import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
 import { InlineCodeText, QuestionText } from './components/QuestionText';
 import { CodeHelp } from './components/CodeHelp';
-import { CodeCoach } from './components/CodeCoach';
 import { RecallAnswer } from './components/RecallAnswer';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
@@ -1830,8 +1829,7 @@ function Checkpoint({
           }
         />
       )}
-      <QuestionText text={question.q} />
-      {picked === null && <CodeCoach key={question.q} text={question.q} />}
+      <QuestionText text={question.q} answered={picked !== null} />
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button
@@ -1851,7 +1849,7 @@ function Checkpoint({
       {picked !== null && (
         <div className="reveal">
           <Explanation text={question.explanation} />
-          <CodeHelp text={question.q} />
+          <CodeHelp text={question.q} wrong={picked !== question.answer} />
           <button
             className="primary"
             onClick={() => {
@@ -2047,8 +2045,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
             : undefined
         }
       />
-      <QuestionText text={error.question} />
-      {picked === null && <CodeCoach key={error.question} text={error.question} />}
+      <QuestionText text={error.question} answered={picked !== null} />
       <div className="choices">
         {choices.map((choice) => (
           <button key={choice} disabled={picked !== null}
@@ -2059,7 +2056,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
       {picked !== null && (
         <div className="reveal">
           <Explanation text={error.explanation} />
-          <CodeHelp text={error.question} />
+          <CodeHelp text={error.question} wrong={picked !== error.correct} />
           <button className="primary" onClick={() => { setPicked(null); if (index + 1 >= errors.length) onExit(); else setIndex(index + 1); }}>
             {index + 1 >= errors.length ? 'Done' : 'Next mistake'}
           </button>

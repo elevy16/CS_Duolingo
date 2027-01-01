@@ -352,8 +352,6 @@ h2 { letter-spacing: -0.015em; }
 .recall-points { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 8px; line-height: 1.55; }
 .explain-table td code { font-size: 12px; padding: 1px 2px; }
 .explain-table td { padding-left: 4px; padding-right: 4px; }
-.code-coach { margin: 0 0 12px; }
-.question-text button.term, .code-coach button.term { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: #a99cff; text-decoration: underline dotted 2px; text-underline-offset: 4px; cursor: pointer; }
+.question-text button.term { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: #a99cff; text-decoration: underline dotted 2px; text-underline-offset: 4px; cursor: pointer; }
 .term-what { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft); line-height: 1.5; font-size: 14px; }
-.code-coach .code-chips { align-items: center; margin-bottom: 8px; }
-.code-coach > .secondary { display: block; }
+.question-text .question-code button.term { font-weight: 800; }

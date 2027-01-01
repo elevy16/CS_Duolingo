@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { terms } from '../data/codeCoach';
+import { CodeWithWords } from './CodeWithWords';
 
 /**
  * Question rendering: English and code never share a paragraph.
@@ -125,7 +126,7 @@ function Prompt({ text }: { text: string }) {
  * line breaks and indentation preserved, then the question itself as
  * its own paragraph. Plain questions render as a single prompt line.
  */
-export function QuestionText({ text, plain = false }: { text: string; plain?: boolean }) {
+export function QuestionText({ text, plain = false, answered = false }: { text: string; plain?: boolean; answered?: boolean }) {
   const blocks: ReactNode[] = [];
   const lines = text.split('\n');
   let paragraph: string[] = [];
@@ -142,11 +143,10 @@ export function QuestionText({ text, plain = false }: { text: string; plain?: bo
   };
   const flushCode = () => {
     if (code && code.length > 0) {
-      blocks.push(
-        <pre key={key++} className="code-block question-code">
-          {code.join('\n')}
-        </pre>,
-      );
+      const source = code.join('\n').trimEnd();
+      blocks.push(plain || answered
+        ? <pre key={key++} className="code-block question-code">{source}</pre>
+        : <CodeWithWords key={`${key++}-${source}`} code={source} />);
     }
     code = null;
   };
