@@ -76,6 +76,7 @@ import { mftGapAdvice, type BehindHole } from './lib/mftGap';
 import { AnswerBox } from './components/AnswerBox';
 import { InlineCodeText, QuestionText } from './components/QuestionText';
 import { CodeHelp } from './components/CodeHelp';
+import { CodeCoach } from './components/CodeCoach';
 import { RecallAnswer } from './components/RecallAnswer';
 import { promptConcepts, keyPointsForConcepts } from './lib/grading';
 import { shuffleChoices, seededShuffle } from './lib/shuffle';
@@ -1830,6 +1831,7 @@ function Checkpoint({
         />
       )}
       <QuestionText text={question.q} />
+      {picked === null && <CodeCoach key={question.q} text={question.q} />}
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button
@@ -2046,6 +2048,7 @@ function ErrorReview({ progress, onExit, onRetest, flags }: {
         }
       />
       <QuestionText text={error.question} />
+      {picked === null && <CodeCoach key={error.question} text={error.question} />}
       <div className="choices">
         {choices.map((choice) => (
           <button key={choice} disabled={picked !== null}

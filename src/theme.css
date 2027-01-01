@@ -352,3 +352,5 @@ h2 { letter-spacing: -0.015em; }
 .recall-points { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 8px; line-height: 1.55; }
 .explain-table td code { font-size: 12px; padding: 1px 2px; }
 .explain-table td { padding-left: 4px; padding-right: 4px; }
+.code-coach { margin: 0 0 12px; }
+.twin-steps { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
