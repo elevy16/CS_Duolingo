@@ -358,3 +358,6 @@ h2 { letter-spacing: -0.015em; }
 .ask-bubble.tutor .lesson-text { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
 .ask-bubble.tutor > :last-child { margin-bottom: 0; }
 .ask-bubble.tutor .code-block { margin: 0 0 8px; font-size: 13px; }
+.scratch { margin: 0 0 14px; }
+.scratch canvas { display: block; width: 100%; margin: 8px 0; border: 2px dashed var(--border); border-radius: 14px; background: var(--soft); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.scratch .button-row button { margin: 0; }

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { terms } from '../data/codeCoach';
 import { CodeWithWords } from './CodeWithWords';
+import { ScratchPad } from './ScratchPad';
 
 /**
  * Question rendering: English and code never share a paragraph.
@@ -147,6 +148,8 @@ export function QuestionText({ text, plain = false, answered = false }: { text: 
       blocks.push(plain || answered
         ? <pre key={key++} className="code-block question-code">{source}</pre>
         : <CodeWithWords key={`${key++}-${source}`} code={source} />);
+      // Scrap paper sits right under the code, and stays after answering.
+      blocks.push(<ScratchPad key={`pad-${source}`} />);
     }
     code = null;
   };
