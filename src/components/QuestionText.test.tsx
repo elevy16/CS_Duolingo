@@ -16,7 +16,7 @@ describe('QuestionText', () => {
     expect(html).not.toContain('```');
     // Indentation survives inside the code block.
     expect(html).toContain('    counts[word]');
-    const promptAt = html.indexOf('Trace this pseudocode');
+    const promptAt = html.indexOf('this pseudocode');
     const codeAt = html.indexOf('for word in');
     const questionAt = html.indexOf('at the end?');
     expect(promptAt).toBeGreaterThanOrEqual(0);

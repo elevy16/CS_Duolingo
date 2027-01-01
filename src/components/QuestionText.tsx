@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { terms } from '../data/codeCoach';
 
 /**
  * Question rendering: English and code never share a paragraph.
@@ -91,12 +92,40 @@ export function InlineCodeText({ text }: { text: string }) {
   return <>{nodes}</>;
 }
 
+const TERM = new RegExp(`(${terms.map((t) => t.match.source).join('|')})`, 'gi');
+
+/** A question paragraph whose jargon can be tapped for what it means. */
+function Prompt({ text }: { text: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  // Backticked code is left whole; only the English around it is searched.
+  const parts = text.split(/(`[^`]*`)/).flatMap((chunk) => (chunk.startsWith('`') ? [chunk] : chunk.split(TERM)));
+  const picked = terms.find((t) => t.label === open);
+  return (
+    <>
+      <p className="lesson-text prompt">
+        {parts.map((part, i) => {
+          const term = part.startsWith('`') ? undefined : terms.find((t) => part.match(t.match)?.[0] === part);
+          return term ? (
+            <button type="button" key={i} className="term" aria-expanded={open === term.label}
+              onClick={() => setOpen(open === term.label ? null : term.label)}>
+              {part}
+            </button>
+          ) : (
+            <InlineCodeText key={i} text={part} />
+          );
+        })}
+      </p>
+      {picked && <p className="term-what" aria-live="polite"><b>{picked.label}:</b> {picked.what}</p>}
+    </>
+  );
+}
+
 /**
  * Full question: English prompt paragraph, monospace code block with
  * line breaks and indentation preserved, then the question itself as
  * its own paragraph. Plain questions render as a single prompt line.
  */
-export function QuestionText({ text }: { text: string }) {
+export function QuestionText({ text, plain = false }: { text: string; plain?: boolean }) {
   const blocks: ReactNode[] = [];
   const lines = text.split('\n');
   let paragraph: string[] = [];
@@ -107,11 +136,9 @@ export function QuestionText({ text }: { text: string }) {
     const joined = paragraph.join(' ').trim();
     paragraph = [];
     if (!joined) return;
-    blocks.push(
-      <p key={key++} className="lesson-text prompt">
-        <InlineCodeText text={joined} />
-      </p>,
-    );
+    blocks.push(plain
+      ? <p key={key++} className="lesson-text prompt"><InlineCodeText text={joined} /></p>
+      : <Prompt key={`${key++}-${joined}`} text={joined} />);
   };
   const flushCode = () => {
     if (code && code.length > 0) {

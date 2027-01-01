@@ -1,10 +1,10 @@
 /** Words a code question may use before any lesson has explained them. */
 export const terms: { label: string; match: RegExp; what: string }[] = [
   { label: 'trace', match: /\btrace\b/i, what: 'Run the code by hand, one line at a time, and write down the values as they change.' },
-  { label: 'tail recursive', match: /tail[- ]recurs/i, what: 'The function calls itself as its very last step, so nothing is left to do when that call comes back.' },
-  { label: 'accumulator', match: /accumulator|\bacc\b/i, what: 'A running total (or running result) that gets passed along to the next call.' },
-  { label: 'recursive call', match: /recurs/i, what: 'The line where a function runs itself again, usually with a smaller number.' },
-  { label: 'base case', match: /recurs|\b([fghp]|sumTo)\(n/i, what: 'The input small enough to answer right away. It is what stops the calls.' },
+  { label: 'tail recursive', match: /\btail[- ]recursi(?:ve|on)\b/i, what: 'The function calls itself as its very last step, so nothing is left to do when that call comes back.' },
+  { label: 'accumulator', match: /\baccumulator\b/i, what: 'A running total (or running result) that gets passed along to the next call.' },
+  { label: 'recursive call', match: /\brecursive calls?\b/i, what: 'The line where a function runs itself again, usually with a smaller number.' },
+  { label: 'base case', match: /\bbase case\b/i, what: 'The input small enough to answer right away. It is what stops the calls.' },
   { label: 'mod', match: /\bmod\b/, what: 'The remainder after dividing. 7 mod 3 is 1.' },
 ];
 

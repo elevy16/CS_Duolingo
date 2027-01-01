@@ -1951,7 +1951,7 @@ function QuizRunner({ title, items, onExit, onFinish, onWrong, timedMinutes, fla
             : undefined
         }
       />
-      <QuestionText text={question.q} />
+      <QuestionText text={question.q} plain={!!timedMinutes} />
       <div className="choices">
         {question.choices.map((choice, i) => (
           <button key={i} disabled={picked !== null}
