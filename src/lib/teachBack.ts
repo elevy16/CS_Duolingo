@@ -328,6 +328,26 @@ const PIECE_OVERRIDES: Record<string, PieceOverride> = {
   ] },
 };
 
+/**
+ * Follow-ups that lean on the question before them ("one", "it", "that").
+ * A piece can be skipped, so each one has to make sense on its own.
+ */
+const STANDALONE: Record<string, Record<number, string>> = {
+  'linked-list': { 2: 'When would you pick a linked list, and when an ArrayList?' },
+  'stacks-queues': { 1: 'Where does software use a stack, and where a queue? Give one example of each, such as a feature in an app?' },
+  trees: { 1: 'Why does a binary search tree make searching fast?' },
+  'tree-traversals': { 1: 'Which would you use to find the closest exit, BFS or DFS?' },
+  graphs: { 1: 'How is a graph different from a tree?' },
+  recursion: { 2: 'What happens to a recursive function that has no base case?' },
+  sorting: { 1: 'How do merge sort and quick sort work differently from bubble sort?' },
+  polymorphism: { 1: 'How do a dog and a cat show polymorphism?' },
+  'discrete-math': { 1: 'How is induction like recursion?' },
+  'complexity-classes': { 1: 'Why does anyone care whether P equals NP?' },
+  automata: { 1: 'What can a finite state machine not do?' },
+  'heap-top-k': { 1: 'When a heap is keeping the K largest items, what gets thrown out?' },
+  'prefix-sums': { 1: 'How does a hash map help running totals count subarrays?' },
+};
+
 /** The two or three short questions for a topic's teach-back. */
 export function teachBackPieces(topic: Topic): TeachBackPiece[] {
   const concepts = promptConcepts(topic, 'teachback');
@@ -343,15 +363,10 @@ export function teachBackPieces(topic: Topic): TeachBackPiece[] {
     ];
   }
   const override = PIECE_OVERRIDES[topic.id];
-  if (override && override.concepts.length === questions.length) {
-    return questions.map((question, index) => ({
-      question: override.questions?.[index] ?? question,
-      concepts: override.concepts[index],
-    }));
-  }
-  const assigned = assignConcepts(questions, concepts);
+  const fits = override && override.concepts.length === questions.length;
+  const assigned = fits ? override.concepts : assignConcepts(questions, concepts);
   return questions.map((question, index) => ({
-    question,
+    question: STANDALONE[topic.id]?.[index] ?? (fits ? override.questions?.[index] : undefined) ?? question,
     concepts: assigned[index],
   }));
 }
