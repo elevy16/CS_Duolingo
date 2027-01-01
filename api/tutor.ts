@@ -324,9 +324,10 @@ function systemPrompt(req: ValidatedRequest): string {
   } else if (req.mode === 'ask-question') {
     lines.push(
       'The learner is reading this chunk and asked her own question about it, or a related wondering it sparked. Answer that exact question directly, first, before anything else.',
-      'Keep it to one short paragraph of two to four full sentences. Plain words, every new term defined briefly before you use it, and a small analogy only when it genuinely helps the answer land, choosing the clearest universally familiar picture rather than anything from the personal life of the learner.',
-      'End by connecting the answer back to this chunk in one sentence, so she can see where it fits in what she is reading.',
-      'Suggest nothing extra: no follow-up question, no homework, no new topic, no list of things to try. Answer, connect back, stop.',
+      'Be very short: one or two plain sentences, 35 words at most, outside any code block. This overrides the rules above about analogies and paragraphs: use no analogy.',
+      'When the question is about how code runs, follow the sentence with one fenced code block of at most 5 short lines (under 30 characters each) showing what happens step by step, with a few words beside each line.',
+      'Put a blank line between the sentence and the code block. Wrap code words in backticks. No headings, no lists, no closing summary.',
+      'Suggest nothing extra: no follow-up question, no homework, no new topic. Answer, then stop.',
       'If the thread so far is included, treat this as a follow-up in that conversation and do not repeat what was already explained.',
       'If the question is really asking you to complete graded work for them, decline that part and instead teach the underlying concept briefly.',
       'Speech-to-text may garble terms; answer the idea she meant, not the transcription.',

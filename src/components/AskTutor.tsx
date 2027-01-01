@@ -8,6 +8,7 @@ import {
   type DictationSession,
   type SpeechResultSegment,
 } from '../lib/speech';
+import { LessonText } from './LessonText';
 
 /**
  * Ask a question about this chunk: a slim pill at the bottom of Tutor
@@ -239,7 +240,7 @@ export function AskTutor({
                 {m.role === 'tutor' && m.source === 'fallback' && (
                   <span className="ask-source">Built-in check</span>
                 )}
-                <p>{m.text}</p>
+                {m.role === 'tutor' ? <LessonText text={m.text} /> : <p>{m.text}</p>}
               </div>
             ))}
             {busy && (
