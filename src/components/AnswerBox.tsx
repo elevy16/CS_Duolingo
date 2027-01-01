@@ -73,7 +73,10 @@ export function AnswerBox({
     }
   }
 
+  // While talking, keep the newest words in view once they pass the box.
   useEffect(() => {
+    const ta = textareaRef.current;
+    if (listening && ta) ta.scrollTop = ta.scrollHeight;
     syncMirrorScroll();
   });
 

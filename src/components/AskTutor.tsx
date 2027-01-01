@@ -75,6 +75,7 @@ export function AskTutor({
   const [note, setNote] = useState('');
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mirrorRef = useRef<HTMLDivElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<RecognitionLike | null>(null);
   const sessionRef = useRef<DictationSession>(startDictationSession(''));
@@ -226,6 +227,15 @@ export function AskTutor({
     }
   }
 
+  // While talking, keep the newest words in view; the visible text is a
+  // mirror behind the textarea, so it has to scroll along with it.
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta || !mirrorRef.current) return;
+    if (listening) ta.scrollTop = ta.scrollHeight;
+    mirrorRef.current.scrollTop = ta.scrollTop;
+  });
+
   const separator =
     draft && interim && !/\s$/.test(draft) && !/^[.,!?;:]/.test(interim) ? ' ' : '';
   const displayText = draft + separator + (listening ? interim : '');
@@ -261,7 +271,7 @@ export function AskTutor({
       )}
       <div className={`ask-pill${listening ? ' listening' : ''}`}>
         <div className="ask-field">
-          <div className="ask-mirror" aria-hidden="true">
+          <div className="ask-mirror" ref={mirrorRef} aria-hidden="true">
             {displayText ? (
               <>
                 <span>{draft}</span>
@@ -276,6 +286,7 @@ export function AskTutor({
           </div>
           <textarea
             ref={textareaRef}
+            onScroll={(e) => { if (mirrorRef.current) mirrorRef.current.scrollTop = e.currentTarget.scrollTop; }}
             value={displayText}
             rows={1}
             readOnly={listening}
